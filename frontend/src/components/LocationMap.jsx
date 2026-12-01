@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faLocationDot, faMapLocationDot } from '@fortawesome/free-solid-svg-icons'
+import api from '../api/client'
+
+const cardClass =
+  'rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900'
+
+export default function LocationMap() {
+  const { t, i18n } = useTranslation()
+  const isAr = i18n.language === 'ar'
+  const [location, setLocation] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api
+      .get('/locations/')
+      .then((res) => {
+        const items = Array.isArray(res.data) ? res.data : res.data.results ?? []
+        setLocation(items[0] || null)
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) {
+    return (
+      <div className={cardClass}>
+        <p className="text-slate-500 dark:text-slate-400">{t('contact.loading')}</p>
+      </div>
+    )
+  }
+
+  if (!location) {
+    return (
+      <div className={cardClass}>
+        <h2 className="text-xl font-bold mb-3">{t('contact.locationTitle')}</h2>
+        <p className="text-slate-500 dark:text-slate-400">{t('contact.noLocation')}</p>
+      </div>
+    )
+  }
+
+  const name = isAr ? location.name_ar : (location.name_en || location.name_ar)
+  const address = isAr ? location.address_ar : (location.address_en || location.address_ar)
+  const embedSrc = location.embed_url
+
+  return (
+    <div className={cardClass}>
+      <h2 className="text-xl font-bold mb-3">{t('contact.locationTitle')}</h2>
+      <div className="mb-4">
+        <div className="flex items-start gap-3">
+          <span className="text-amber-500 mt-0.5">
+            <FontAwesomeIcon icon={faLocationDot} />
+          </span>
+          <div>
+            <div className="font-semibold">{name}</div>
+            <div className="text-slate-600 dark:text-slate-300 text-sm">{address}</div>
+            {location.phone && (
+              <div className="mt-1 text-slate-600 dark:text-slate-300 text-sm dir-ltr">
+                {location.phone}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="mb-4 rounded-xl border border-slate-200 overflow-hidden aspect-video dark:border-slate-800">
+        {embedSrc ? (
+          <iframe
+            src={embedSrc}
+            title={name}
+            className="w-full h-full"
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        ) : (
+          <div className="h-full flex items-center justify-center text-slate-500 dark:text-slate-400">
+            {t('contact.noMap')}
+          </div>
+        )}
+      </div>
+      {location.google_maps_url && (
+        <a
+          href={location.google_maps_url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          <span>
+            <FontAwesomeIcon icon={faMapLocationDot} />
+          </span>
+          {t('contact.openInMaps')}
+        </a>
+      )}
+    </div>
+  )
+}

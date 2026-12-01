@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import api from '../api/client'
+import { waLink } from '../utils/whatsapp'
+
+const inputClass =
+  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+
+const emptyForm = {
+  name: '',
+  phone: '',
+  car_type: '',
+  car_model: '',
+  plate_number: '',
+  notes: '',
+  next_maintenance_date: '',
+}
+
+export default function CustomersPanel() {
+  const { t } = useTranslation()
+  const [customers, setCustomers] = useState([])
+  const [listState, setListState] = useState('loading')
+  const [search, setSearch] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState(null)
+  const [form, setForm] = useState(emptyForm)
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const [sending, setSending] = useState({})
+
+  const load = useCallback(() => {
+    setListState('loading')
+    const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
+    api
+      .get(`/admin/customers/${query}`)
+      .then((res) => {
+        setCustomers(res.data)
+        setListState('ready')
+      })
+      .catch(() => setListState('error'))
+  }, [search])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  const openAdd = () => {
+    setForm(emptyForm)
+    setEditingId(null)
+    setFormError('')
+    setShowForm(true)
+  }
+
+  const openEdit = (c) => {
+    setForm({
+      name: c.name,
+      phone: c.phone,
+      car_type: c.car_type,
+      car_model: c.car_model,
+      plate_number: c.plate_number,
+      notes: c.notes,
+      next_maintenance_date: c.next_maintenance_date || '',
+    })
+    setEditingId(c.id)
+    setFormError('')
+    setShowForm(true)
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!form.name.trim() || !form.phone.trim() || !form.car_type.trim() || !form.car_model.trim()) {
+      setFormError(t('customers.required'))
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    const payload = { ...form, next_maintenance_date: form.next_maintenance_date || null }
+    try {
+      if (editingId) {
+        await api.patch(`/admin/customers/${editingId}/`, payload)
+      } else {
+        await api.post('/admin/customers/', payload)
+      }
+      setShowForm(false)
+      load()
+    } catch {
+      setFormError(t('customers.saveError'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const remove = async (c) => {
+    if (!window.confirm(t('customers.confirmDelete', { name: c.name }))) return
+    await api.delete(`/admin/customers/${c.id}/`)
+    load()
+  }
+
+  const sendDirect = async (c) => {
+    setSending({ ...sending, [c.id]: true })
+    try {
+      await api.post('/admin/send-whatsapp/', {
+        phone: c.phone,
+        message: welcomeMsg(c),
+      })
+      window.alert(t('customers.sent'))
+    } catch {
+      window.alert(t('customers.sendError'))
+    } finally {
+      const next = { ...sending }
+      delete next[c.id]
+      setSending(next)
+    }
+  }
+
+  const welcomeMsg = (c) =>
+    t('customers.welcomeMsg', { name: c.name, car: `${c.car_type} ${c.car_model}` })
+
+  return (
+    <div>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <input
+          className={`${inputClass} max-w-xs`}
+          placeholder={t('customers.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <button
+          onClick={openAdd}
+          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
+        >
+          {t('customers.add')}
+        </button>
+      </div>
+
+      {showForm && (
+        <form
+          onSubmit={submit}
+          className="mt-5 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900"
+        >
+          <h3 className="font-bold sm:col-span-2">
+            {editingId ? t('customers.editTitle') : t('customers.addTitle')}
+          </h3>
+          <input className={inputClass} placeholder={t('customers.name')} value={form.name} onChange={set('name')} />
+          <input className={inputClass} placeholder={t('customers.phone')} dir="ltr" value={form.phone} onChange={set('phone')} />
+          <input className={inputClass} placeholder={t('customers.carType')} value={form.car_type} onChange={set('car_type')} />
+          <input className={inputClass} placeholder={t('customers.carModel')} value={form.car_model} onChange={set('car_model')} />
+          <input className={inputClass} placeholder={t('customers.plate')} value={form.plate_number} onChange={set('plate_number')} />
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {t('customers.nextMaintenance')}
+            </label>
+            <input className={inputClass} type="date" value={form.next_maintenance_date} onChange={set('next_maintenance_date')} />
+          </div>
+          <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={t('customers.notes')} value={form.notes} onChange={set('notes')} />
+          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
+          <div className="flex gap-2 sm:col-span-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+            >
+              {saving ? t('customers.saving') : t('customers.save')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="rounded-xl border border-slate-300 px-6 py-2 text-sm font-semibold dark:border-slate-700"
+            >
+              {t('customers.cancel')}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
+      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {listState === 'ready' && customers.length === 0 && (
+        <p className="mt-8 text-slate-500">{t('customers.empty')}</p>
+      )}
+
+      {listState === 'ready' && customers.length > 0 && (
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="bg-slate-50 dark:bg-slate-900">
+              <tr>
+                {['name', 'car', 'plate', 'nextMaintenance', 'tools'].map((h) => (
+                  <th key={h} className="px-4 py-3 text-start font-bold">
+                    {t(`customers.${h}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {customers.map((c) => (
+                <tr key={c.id} className="bg-white dark:bg-slate-950">
+                  <td className="px-4 py-3">
+                    <div className="font-semibold">{c.name}</div>
+                    <div dir="ltr" className="text-slate-500">{c.phone}</div>
+                  </td>
+                  <td className="px-4 py-3">{c.car_type} {c.car_model}</td>
+                  <td className="px-4 py-3">{c.plate_number || '—'}</td>
+                  <td className="px-4 py-3" dir="ltr">{c.next_maintenance_date || '—'}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        href={waLink(c.phone, welcomeMsg(c))}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-700"
+                      >
+                        {t('customers.whatsapp')}
+                      </a>
+                      <button
+                        disabled={sending[c.id]}
+                        onClick={() => sendDirect(c)}
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700 disabled:opacity-50"
+                      >
+                        {sending[c.id] ? t('admin.sending') : t('customers.sendDirect')}
+                      </button>
+                      <button
+                        onClick={() => openEdit(c)}
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700"
+                      >
+                        {t('customers.edit')}
+                      </button>
+                      <button
+                        onClick={() => remove(c)}
+                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900"
+                      >
+                        {t('customers.delete')}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
