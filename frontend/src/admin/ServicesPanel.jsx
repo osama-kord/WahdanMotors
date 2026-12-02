@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { money } from '../utils/money'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -110,7 +111,7 @@ export default function ServicesPanel() {
       <h1 className="text-3xl font-black mb-6">{t('service.title')}</h1>
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('service.subtitle')}</p>
 
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
           className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
@@ -208,7 +209,7 @@ export default function ServicesPanel() {
       )}
 
       {listState === 'ready' && services.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
           <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
@@ -226,7 +227,7 @@ export default function ServicesPanel() {
                     <div className="font-semibold">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</div>
                   </td>
                   <td className="px-4 py-3">{s.duration_minutes} {t('service.minutes')}</td>
-                  <td className="px-4 py-3 dir-ltr">{s.price ? s.price + ' ج.م' : '—'}</td>
+                  <td className="px-4 py-3 dir-ltr">{s.price ? money(s.price) + ' ج.م' : '—'}</td>
                   <td className="px-4 py-3">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input

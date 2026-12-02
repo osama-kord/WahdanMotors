@@ -281,7 +281,7 @@ export default function InvoicesPanel() {
                 {inv.work_order_number && <span className="ms-2 text-xs text-slate-500">({inv.work_order_number})</span>}
                 <span className="ms-2 text-xs text-slate-500">{inv.issued_at}</span>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span>
                 <span className="text-sm font-bold">{Number(inv.total).toLocaleString()} EGP</span>
                 {Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-500">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
@@ -312,7 +312,7 @@ export default function InvoicesPanel() {
             {selected?.id === inv.id && (
               <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <h4 className="text-sm font-black">{L.lines}</h4>
-                <table className="mt-2 w-full text-sm">
+                <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
                   <tbody>
                     {selected.lines.map((l) => (
                       <tr key={l.id} className="border-b border-slate-100 dark:border-slate-800">
@@ -326,7 +326,7 @@ export default function InvoicesPanel() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
                   <input className={`${inputClass} w-24`} type="number" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />

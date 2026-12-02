@@ -190,3 +190,10 @@ button:disabled {
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* ── Mobile text floor ──
+   The dashboard's smallest labels are 12px, which is hard to read on a phone.
+   Lift them a notch below the sm breakpoint without changing desktop density. */
+@media (max-width: 639px) {
+  .text-xs { font-size: 0.8125rem; line-height: 1.2rem; }
+}
