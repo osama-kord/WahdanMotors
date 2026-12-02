@@ -5,6 +5,8 @@ import api from '../api/client'
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
+
 const T = {
   ar: {
     title: 'مخزن قطع الغيار',
@@ -211,42 +213,49 @@ export default function PartsPanel() {
       {state === 'error' && <p className="mt-4 text-sm text-red-500">{L.error}</p>}
       {state === 'ready' && parts.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
 
-      {state === 'ready' && parts.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-start text-xs text-slate-500 dark:border-slate-800">
-                <th className="py-2 text-start">{L.code}</th>
-                <th className="py-2 text-start">{L.name}</th>
-                <th className="py-2 text-center">{L.stock}</th>
-                <th className="py-2 text-center">{L.reorder}</th>
-                <th className="py-2 text-end">{L.price}</th>
-                <th className="py-2 text-end">{L.value}</th>
-                <th className="py-2 text-start">{L.location}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {parts.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100 dark:border-slate-800">
-                  <td className="py-2 font-mono text-xs">{p.code}</td>
-                  <td className="py-2">
-                    {p.name_ar}
-                    {p.low_stock && <span className="ms-2 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.low}</span>}
-                  </td>
-                  <td className={`py-2 text-center font-bold ${p.low_stock ? 'text-red-500' : ''}`}>{p.stock_qty}</td>
-                  <td className="py-2 text-center text-slate-500">{p.reorder_level}</td>
-                  <td className="py-2 text-end">{Number(p.sale_price).toLocaleString()}</td>
-                  <td className="py-2 text-end">{Number(p.stock_value).toLocaleString()}</td>
-                  <td className="py-2 text-xs text-slate-500">{p.location}</td>
-                  <td className="py-2 text-end whitespace-nowrap">
-                    <button onClick={() => { setMove(p); setFormError('') }} className="me-2 text-xs font-bold text-amber-600">{L.adjust}</button>
-                    <button onClick={() => openEdit(p)} className="text-xs font-bold text-slate-500">{L.edit} ✎</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            {state === 'ready' && parts.length > 0 && (
+        <div className="mt-4 grid gap-3">
+          {parts.map((p) => (
+            <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-base font-black leading-tight">{p.name_ar}</div>
+                  <div dir="ltr" className="mt-1 inline-block whitespace-nowrap font-mono text-sm text-slate-500">{p.code}</div>
+                </div>
+                {p.low_stock && (
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.low}</span>
+                )}
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div>
+                  <dt className={labelClass}>{L.stock}</dt>
+                  <dd className={`mt-0.5 font-bold ${p.low_stock ? 'text-red-500' : ''}`}>{p.stock_qty}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{L.reorder}</dt>
+                  <dd className="mt-0.5 text-slate-500">{p.reorder_level}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{L.price}</dt>
+                  <dd className="mt-0.5">{Number(p.sale_price).toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{L.value}</dt>
+                  <dd className="mt-0.5">{Number(p.stock_value).toLocaleString()}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{L.location}</dt>
+                  <dd className="mt-0.5">{p.location || '—'}</dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <button onClick={() => { setMove(p); setFormError('') }} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-amber-600 dark:border-amber-800">{L.adjust}</button>
+                <button onClick={() => openEdit(p)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{L.edit}</button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

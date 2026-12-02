@@ -5,6 +5,8 @@ import api from '../api/client'
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
+
 const emptyForm = {
   name_ar: '',
   name_en: '',
@@ -207,75 +209,56 @@ export default function LocationPanel() {
         <p className="mt-8 text-slate-500">{t('location.empty')}</p>
       )}
 
-      {listState === 'ready' && locations.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
-            <thead className="bg-slate-50 dark:bg-slate-900">
-              <tr>
-                {['name', 'address', 'phone', 'maps', 'active', 'actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-start font-bold">
-                    {t(`location.${h}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {locations.map((l) => (
-                <tr key={l.id} className="bg-white dark:bg-slate-950">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{isAr ? l.name_ar : (l.name_en || l.name_ar)}</div>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                    {isAr ? l.address_ar : (l.address_en || l.address_ar)}
-                  </td>
-                  <td className="px-4 py-3 dir-ltr">{l.phone || '—'}</td>
-                  <td className="px-4 py-3">
+            {listState === 'ready' && locations.length > 0 && (
+        <div className="mt-6 grid gap-3">
+          {locations.map((l) => (
+            <div key={l.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="min-w-0">
+                <div className="text-base font-black leading-tight">{isAr ? l.name_ar : (l.name_en || l.name_ar)}</div>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('location.address')}</dt>
+                  <dd className="mt-0.5">{isAr ? l.address_ar : (l.address_en || l.address_ar)}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('location.phone')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.phone || '—'}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('location.maps')}</dt>
+                  <dd className="mt-0.5">
                     {l.google_maps_url ? (
-                      <a
-                        href={l.google_maps_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-amber-600 hover:underline dark:text-amber-400"
-                      >
-                        {t('location.openMaps')}
-                      </a>
-                    ) : (
-                      <span className="text-xs text-slate-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <label className="flex items-center gap-2 cursor-pointer">
+                      <a href={l.google_maps_url} target="_blank" rel="noreferrer" className="text-sm text-amber-600 hover:underline dark:text-amber-400">{t('location.openMaps')}</a>
+                    ) : ('—')}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('location.active')}</dt>
+                  <dd className="mt-1">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
                       <input
                         type="checkbox"
                         checked={l.is_active}
                         onChange={() => toggleActive(l)}
-                        className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
+                        className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
                       />
                       {l.is_active ? t('location.yes') : t('location.no')}
                     </label>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        onClick={() => openEdit(l)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700"
-                      >
-                        {t('location.edit')}
-                      </button>
-                      <button
-                        onClick={() => remove(l)}
-                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900"
-                      >
-                        {t('location.delete')}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <button onClick={() => openEdit(l)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{t('location.edit')}</button>
+                <button onClick={() => remove(l)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900">{t('location.delete')}</button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
+
     </section>
   )
 }
