@@ -129,7 +129,6 @@ export default function SettingsPanel() {
 
   return (
     <div className="mt-6 max-w-3xl">
-      <h2 className="text-xl font-black">{L.title}</h2>
       <p className="mt-1 text-sm text-slate-500">{L.subtitle}</p>
 
       <form onSubmit={save} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">

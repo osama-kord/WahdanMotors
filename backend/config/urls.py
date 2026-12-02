@@ -88,6 +88,7 @@ urlpatterns = [
     path('api/auth/login/', auth_views.login_view),
     path('api/auth/logout/', auth_views.logout_view),
     path('api/auth/me/', auth_views.me),
+    path('api/auth/register/', auth_views.register_view),
 ]
 
 SPA_DIR = settings.BASE_DIR / 'spa'

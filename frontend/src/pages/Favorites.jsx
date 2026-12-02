@@ -103,7 +103,6 @@ export default function Favorites() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-12">
-      <h1 className="text-3xl font-black mb-6">{t('favorites.title')}</h1>
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('favorites.subtitle')}</p>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">

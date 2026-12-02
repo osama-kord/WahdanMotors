@@ -27,6 +27,15 @@ def logout_view(request):
     return JsonResponse({'ok': True})
 
 
+@require_POST
+def register_view(request):
+    """التسجيل العام مقفول. الحسابات بتتعمل من إدارة الورشة فقط."""
+    return JsonResponse(
+        {'detail': 'التسجيل العام مقفول. الحسابات بتتعمل من إدارة الورشة فقط.'},
+        status=403,
+    )
+
+
 @require_GET
 def me(request):
     if request.user.is_authenticated and request.user.is_staff:
