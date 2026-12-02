@@ -8,6 +8,11 @@ import RemindersPanel from './RemindersPanel'
 import LocationPanel from './LocationPanel'
 import ServicesPanel from './ServicesPanel'
 import GalleryPanel from './GalleryPanel'
+import WorkOrdersPanel from './WorkOrdersPanel'
+import VehiclesPanel from './VehiclesPanel'
+import PartsPanel from './PartsPanel'
+import InvoicesPanel from './InvoicesPanel'
+import SettingsPanel from './SettingsPanel'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -66,7 +71,7 @@ export default function AdminDashboard() {
   const { t } = useTranslation()
   const [auth, setAuth] = useState('checking')
   const [role, setRole] = useState('staff')
-  const [tab, setTab] = useState('bookings')
+  const [tab, setTab] = useState('workOrders')
 
   useEffect(() => {
     api
@@ -100,8 +105,12 @@ export default function AdminDashboard() {
 
   const isAdmin = role === 'admin'
   const tabs = [
+    { key: 'workOrders', label: t('admin.tabWorkOrders') },
     { key: 'bookings', label: t('admin.tabBookings') },
     { key: 'customers', label: t('admin.tabCustomers') },
+    { key: 'vehicles', label: t('admin.tabVehicles') },
+    { key: 'parts', label: t('admin.tabParts') },
+    { key: 'invoices', label: t('admin.tabInvoices') },
     { key: 'reminders', label: t('admin.tabReminders') },
     { key: 'favorites', label: t('admin.tabFavorites') },
     ...(isAdmin
@@ -109,6 +118,7 @@ export default function AdminDashboard() {
           { key: 'location', label: t('admin.tabLocation') },
           { key: 'services', label: t('admin.tabServices') },
           { key: 'gallery', label: t('admin.tabGallery') },
+          { key: 'settings', label: t('admin.tabSettings') },
         ]
       : []),
   ]
@@ -116,7 +126,11 @@ export default function AdminDashboard() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-black">{t(`admin.title_${tab}`)}</h1>
+        {['workOrders', 'vehicles', 'parts', 'invoices'].includes(tab) ? (
+          <span className="text-sm font-bold text-slate-500">{t('admin.title_' + tab)}</span>
+        ) : (
+          <h1 className="text-3xl font-black">{t(`admin.title_${tab}`)}</h1>
+        )}
         <button
           onClick={logout}
           className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
@@ -125,12 +139,12 @@ export default function AdminDashboard() {
         </button>
       </div>
 
-      <div className="mt-6 flex gap-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+      <div className="mt-6 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
         {tabs.map((tb) => (
           <button
             key={tb.key}
             onClick={() => setTab(tb.key)}
-            className={`whitespace-nowrap rounded-t-xl px-5 py-2.5 text-sm font-bold transition ${
+            className={`whitespace-nowrap rounded-t-xl px-3 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${
               tab === tb.key
                 ? 'border-b-2 border-amber-500 text-amber-600 dark:text-amber-400'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -141,6 +155,10 @@ export default function AdminDashboard() {
         ))}
       </div>
 
+      {tab === 'workOrders' && <WorkOrdersPanel />}
+      {tab === 'vehicles' && <VehiclesPanel />}
+      {tab === 'parts' && <PartsPanel />}
+      {tab === 'invoices' && <InvoicesPanel />}
       {tab === 'bookings' && <BookingsPanel />}
       {tab === 'customers' && <CustomersPanel />}
       {tab === 'reminders' && <RemindersPanel />}
@@ -148,6 +166,7 @@ export default function AdminDashboard() {
       {tab === 'location' && <LocationPanel />}
       {tab === 'services' && <ServicesPanel />}
       {tab === 'gallery' && <GalleryPanel />}
+      {tab === 'settings' && <SettingsPanel />}
     </section>
   )
 }

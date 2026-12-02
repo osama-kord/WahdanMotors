@@ -83,11 +83,6 @@ export default function Home() {
 
   const serviceIcons = [faOilCan, faWrench, faCarBattery, faBrush, faScrewdriverWrench, faCar]
 
-  const testimonials = [
-    { name: 'محمد السيد',  car: 'تويوتا كورولا',  text: 'خدمة ممتازة وسريعة، الورشة نظيفة والأسعار كويسة جداً. هرجع تاني أكيد!', stars: 5 },
-    { name: 'أحمد عبدالله', car: 'هيونداي إلنترا', text: 'صيانة احترافية وفريق متخصص. مشكلة الكاربوريتور اتحلت في نفس اليوم!',  stars: 5 },
-    { name: 'عمر حسين',    car: 'كيا سيراتو',    text: 'بقالي 3 سنين بجيب عربيتي هنا. أمانة في الشغل وسعر عادل. الله ينور!',    stars: 5 },
-  ]
 
   const steps = [
     { n: '01', icon: faPhone,             ar: 'احجز أونلاين أو اتصل بينا',     en: 'Book online or call us' },
@@ -190,15 +185,13 @@ export default function Home() {
       <section className="relative z-10 mx-auto max-w-6xl px-4">
         <div className="-mt-10 grid grid-cols-3 gap-4 rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-2xl backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
           {[
-            { value: services.length || 20, suffix: '+', label: t('landing.statServices') },
-            { value: 1000,                  suffix: '+', label: t('landing.statCustomers') },
-            { value: 15,                    suffix: '+', label: t('landing.statExperience') },
+            { icon: faPhone, ar: 'حجز أونلاين على مدار الساعة', en: 'Book online any time' },
+            { icon: faScrewdriverWrench, ar: 'لوحة إدارة للورشة', en: 'Workshop admin panel' },
+            { icon: faCheckCircle, ar: 'تذكيرات صيانة للعملاء', en: 'Customer maintenance reminders' },
           ].map((s) => (
-            <div key={s.label} className="reveal text-center">
-              <div className="text-3xl font-black text-amber-500 md:text-4xl animate-count-up">
-                <Counter to={s.value} suffix={s.suffix} />
-              </div>
-              <div className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-400">{s.label}</div>
+            <div key={s.en} className="reveal flex flex-col items-center gap-2 text-center">
+              <FontAwesomeIcon icon={s.icon} className="text-2xl text-amber-500" />
+              <div className="text-sm font-bold text-slate-700 dark:text-slate-200">{isAr ? s.ar : s.en}</div>
             </div>
           ))}
         </div>
@@ -286,8 +279,8 @@ export default function Home() {
             </p>
             <ul className="space-y-2">
               {(isAr
-                ? ['كمبيوتر تشخيص متطور', 'قطع غيار أصلية 100%', 'ضمان على كل إصلاح']
-                : ['Advanced diagnostic computer', '100% genuine spare parts', 'Warranty on every repair']
+                ? ['تتبع حالة كل حجز من الاستلام للتسليم', 'سجل عملاء وسيارات قابل للبحث', 'تذكير العميل بموعد الصيانة الجاي']
+                : ['Track every booking from intake to handover', 'Searchable customer and car records', 'Remind customers of their next service']
               ).map((item) => (
                 <li key={item} className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
                   <FontAwesomeIcon icon={faCheckCircle} className="text-amber-500 flex-shrink-0" />
@@ -361,44 +354,6 @@ export default function Home() {
           </div>
         </section>
       )}
-
-      {/* ══════════════════ TESTIMONIALS ══════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 py-24">
-        <div className="mb-14 text-center reveal">
-          <span className="inline-block rounded-full bg-amber-100 px-4 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 mb-3">
-            {isAr ? 'آراء عملاؤنا' : 'Customer Reviews'}
-          </span>
-          <h2 className="text-3xl font-black text-slate-900 dark:text-white md:text-4xl">
-            {isAr ? 'بيقولوا عنا إيه؟' : 'What Our Customers Say'}
-          </h2>
-        </div>
-        <div className="grid gap-6 md:grid-cols-3">
-          {testimonials.map((r, i) => (
-            <div
-              key={r.name}
-              className="reveal card-shine rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
-              style={{ transitionDelay: `${i * 90}ms` }}
-            >
-              <FontAwesomeIcon icon={faQuoteLeft} className="text-amber-300 text-3xl mb-4 opacity-60" />
-              <p className="text-slate-600 dark:text-slate-300 leading-relaxed mb-5 text-sm">"{r.text}"</p>
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-white font-black text-sm">
-                  {r.name[0]}
-                </div>
-                <div>
-                  <div className="font-bold text-slate-800 dark:text-slate-100 text-sm">{r.name}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{r.car}</div>
-                </div>
-                <div className="ms-auto flex gap-0.5">
-                  {Array.from({ length: r.stars }).map((_, j) => (
-                    <FontAwesomeIcon key={j} icon={faStar} className="text-amber-400 text-xs" />
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* ══════════════════ GALLERY ══════════════════ */}
       <section className="bg-slate-50 dark:bg-slate-900/50 py-16">

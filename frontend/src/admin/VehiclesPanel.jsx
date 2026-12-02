@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import api from '../api/client'
+
+const inputClass =
+  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+
+const T = {
+  ar: {
+    title: 'سيارات العملاء',
+    subtitle: 'كل عميل ممكن يكون عنده أكتر من عربية، وكل عربية ليها سجل صيانة كامل.',
+    add: 'إضافة عربية',
+    search: 'بحث باللوحة أو الماركة أو اسم العميل',
+    customer: 'العميل',
+    make: 'الماركة',
+    model: 'الموديل',
+    year: 'سنة الصنع',
+    plate: 'رقم اللوحة',
+    vin: 'رقم الشاسيه',
+    mileage: 'العداد (كم)',
+    history: 'سجل الصيانة',
+    close: 'إغلاق',
+    save: 'حفظ',
+    cancel: 'إلغاء',
+    empty: 'مفيش سيارات',
+    error: 'حصلت مشكلة، جرّب تاني',
+    required: 'العميل والماركة والموديل مطلوبين',
+    pickCustomer: 'اختار العميل',
+    orders: 'أوامر الشغل',
+    invoices: 'الفواتير',
+    spent: 'إجمالي المصروف',
+    noHistory: 'مفيش سجل صيانة للعربية دي لسه',
+    noOrders: 'مفيش أوامر شغل',
+    noInvoices: 'مفيش فواتير',
+    cars: 'عربية',
+  },
+  en: {
+    title: 'Customer cars',
+    subtitle: 'A customer can have more than one car, and each car keeps a full service history.',
+    add: 'Add car',
+    search: 'Search plate, make or customer name',
+    customer: 'Customer',
+    make: 'Make',
+    model: 'Model',
+    year: 'Year',
+    plate: 'Plate',
+    vin: 'VIN',
+    mileage: 'Mileage (km)',
+    history: 'Service history',
+    close: 'Close',
+    save: 'Save',
+    cancel: 'Cancel',
+    empty: 'No cars yet',
+    error: 'Something went wrong, try again',
+    required: 'Customer, make and model are required',
+    pickCustomer: 'Pick the customer',
+    orders: 'Work orders',
+    invoices: 'Invoices',
+    spent: 'Total spent',
+    noHistory: 'No service history for this car yet',
+    noOrders: 'No work orders',
+    noInvoices: 'No invoices',
+    cars: 'cars',
+  },
+}
+
+const emptyForm = { customer: '', make: '', model: '', year: '', plate_number: '', vin: '', mileage: '' }
+
+export default function VehiclesPanel() {
+  const { i18n } = useTranslation()
+  const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const [vehicles, setVehicles] = useState([])
+  const [state, setState] = useState('loading')
+  const [search, setSearch] = useState('')
+  const [customers, setCustomers] = useState([])
+  const [showForm, setShowForm] = useState(false)
+  const [form, setForm] = useState(emptyForm)
+  const [formError, setFormError] = useState('')
+  const [history, setHistory] = useState(null)
+  const [historyFor, setHistoryFor] = useState(null)
+
+  const load = useCallback(() => {
+    setState('loading')
+    api
+      .get(`/admin/vehicles/${search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''}`)
+      .then((res) => {
+        setVehicles(res.data)
+        setState('ready')
+      })
+      .catch(() => setState('error'))
+  }, [search])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  useEffect(() => {
+    api.get('/admin/customers/').then((r) => setCustomers(r.data)).catch(() => {})
+  }, [])
+
+  const openHistory = (v) => {
+    if (historyFor === v.id) {
+      setHistoryFor(null)
+      setHistory(null)
+      return
+    }
+    setHistoryFor(v.id)
+    setHistory(null)
+    api.get(`/admin/vehicles/${v.id}/history/`).then((r) => setHistory(r.data)).catch(() => setHistory(null))
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!form.customer || !form.make.trim() || !form.model.trim()) {
+      setFormError(L.required)
+      return
+    }
+    try {
+      await api.post('/admin/vehicles/', {
+        ...form,
+        year: form.year || null,
+        mileage: form.mileage || null,
+      })
+      setShowForm(false)
+      setForm(emptyForm)
+      load()
+    } catch {
+      setFormError(L.error)
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-black">{L.title}</h2>
+          <p className="text-sm text-slate-500">{L.subtitle}</p>
+        </div>
+        <button onClick={() => setShowForm((v) => !v)} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-600">
+          {L.add}
+        </button>
+      </div>
+
+      {showForm && (
+        <form onSubmit={submit} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:grid-cols-3">
+          <select className={inputClass} value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
+            <option value="">{L.pickCustomer}</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
+            ))}
+          </select>
+          <input className={inputClass} placeholder={L.make} value={form.make} onChange={(e) => setForm({ ...form, make: e.target.value })} />
+          <input className={inputClass} placeholder={L.model} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+          <input className={inputClass} type="number" placeholder={L.year} value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} />
+          <input className={inputClass} placeholder={L.plate} value={form.plate_number} onChange={(e) => setForm({ ...form, plate_number: e.target.value })} />
+          <input className={inputClass} placeholder={L.vin} value={form.vin} onChange={(e) => setForm({ ...form, vin: e.target.value })} />
+          <input className={inputClass} type="number" placeholder={L.mileage} value={form.mileage} onChange={(e) => setForm({ ...form, mileage: e.target.value })} />
+          {formError && <p className="text-sm text-red-500 sm:col-span-3">{formError}</p>}
+          <div className="flex gap-2 sm:col-span-3">
+            <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white">{L.save}</button>
+            <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
+          </div>
+        </form>
+      )}
+
+      <input className={`${inputClass} mt-4 sm:w-80`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />
+
+      {state === 'error' && <p className="mt-4 text-sm text-red-500">{L.error}</p>}
+      {state === 'ready' && vehicles.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
+
+      <div className="mt-4 grid gap-2">
+        {vehicles.map((v) => (
+          <div key={v.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="font-black">{v.make} {v.model}</span>
+                {v.year && <span className="ms-1 text-sm text-slate-500">({v.year})</span>}
+                <span className="mx-2 text-slate-400">|</span>
+                <span className="font-mono text-sm">{v.plate_number || '—'}</span>
+                <span className="mx-2 text-slate-400">|</span>
+                <span className="text-sm text-slate-600 dark:text-slate-300">{v.customer_name}</span>
+                {v.mileage && <span className="ms-2 text-xs text-slate-500">{Number(v.mileage).toLocaleString()} km</span>}
+              </div>
+              <button onClick={() => openHistory(v)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
+                {historyFor === v.id ? L.close : L.history}
+              </button>
+            </div>
+
+            {historyFor === v.id && (
+              <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+                {!history && <p className="text-sm text-slate-500">...</p>}
+                {history && (
+                  <>
+                    <p className="text-sm font-bold">{L.spent}: {Number(history.total_spent).toLocaleString()} EGP</p>
+                    <h5 className="mt-3 text-xs font-black text-slate-500">{L.orders}</h5>
+                    {history.work_orders.length === 0 && <p className="text-sm text-slate-500">{L.noOrders}</p>}
+                    {history.work_orders.map((o) => (
+                      <div key={o.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
+                        <span><b>{o.number}</b> — {o.complaint || '—'}</span>
+                        <span className="text-xs text-slate-500">{o.status_label} · {Number(o.total).toLocaleString()} EGP · {o.opened_at?.slice(0, 10)}</span>
+                      </div>
+                    ))}
+                    <h5 className="mt-3 text-xs font-black text-slate-500">{L.invoices}</h5>
+                    {history.invoices.length === 0 && <p className="text-sm text-slate-500">{L.noInvoices}</p>}
+                    {history.invoices.map((i) => (
+                      <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
+                        <span><b>{i.number}</b> — {i.issued_at}</span>
+                        <span className="text-xs text-slate-500">{i.status_label} · {Number(i.total).toLocaleString()} EGP</span>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

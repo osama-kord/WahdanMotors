@@ -30,11 +30,34 @@ export default function Booking() {
   })
   const [errors, setErrors] = useState({})
   const [state, setState] = useState('idle')
+  const [submitError, setSubmitError] = useState('')
   const [bookingId, setBookingId] = useState(null)
+  const [slots, setSlots] = useState(null)
+  const [slotsState, setSlotsState] = useState('idle')
 
   useEffect(() => {
     api.get('/services/').then((res) => setServices(res.data)).catch(() => {})
   }, [])
+
+  // المواعيد المتاحة: بنسأل الورشة عن سعة اليوم المختار
+  useEffect(() => {
+    if (!form.preferred_date) {
+      setSlots(null)
+      setSlotsState('idle')
+      return
+    }
+    setSlotsState('loading')
+    api
+      .get('/availability/', { params: { date: form.preferred_date } })
+      .then((res) => {
+        setSlots(res.data)
+        setSlotsState('ready')
+      })
+      .catch(() => {
+        setSlots(null)
+        setSlotsState('error')
+      })
+  }, [form.preferred_date])
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
 
@@ -50,7 +73,23 @@ export default function Booking() {
     if (form.preferred_date && form.preferred_date < todayStr()) {
       errs.preferred_date = t('booking.pastDate')
     }
+    if (slots && form.preferred_time) {
+      const chosen = slots.slots.find((s) => s.time === form.preferred_time)
+      if (!chosen || !chosen.available) {
+        errs.preferred_time = isAr ? 'الميعاد ده مكتمل، اختار ميعاد تاني' : 'That slot is full, pick another'
+      }
+    }
     setErrors(errs)
+    if (Object.keys(errs).length > 0) {
+      setSubmitError(
+        isAr
+          ? `فيه ${Object.keys(errs).length} حقل مطلوب ناقص أو غلط — الحقول المعلّمة بالأحمر`
+          : `${Object.keys(errs).length} required field(s) missing or invalid — see the red fields`,
+      )
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else {
+      setSubmitError('')
+    }
     return Object.keys(errs).length === 0
   }
 
@@ -58,11 +97,36 @@ export default function Booking() {
     e.preventDefault()
     if (!validate()) return
     setState('submitting')
+    setSubmitError('')
     try {
       const res = await api.post('/bookings/', form)
       setBookingId(res.data.id)
       setState('success')
-    } catch {
+    } catch (err) {
+      if (err.response) {
+        const data = err.response.data
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          const fieldErrors = {}
+          Object.keys(data).forEach((key) => {
+            const v = data[key]
+            fieldErrors[key] = Array.isArray(v) ? v[0] : String(v)
+          })
+          setErrors(fieldErrors)
+          setSubmitError(
+            isAr ? 'السيرفر رفض البيانات — راجع الحقول المعلّمة بالأحمر' : 'The server rejected the data — check the red fields',
+          )
+        } else {
+          setSubmitError(`${isAr ? 'خطأ من السيرفر' : 'Server error'} (${err.response.status})`)
+        }
+      } else if (err.code === 'ECONNABORTED') {
+        setSubmitError(isAr ? 'الإرسال خد وقت طويل — جرّب تاني' : 'The request timed out — please try again')
+      } else {
+        setSubmitError(
+          isAr
+            ? 'مش قادرين نوصل للسيرفر — اتأكد من اتصال النت وجرّب تاني. بياناتك لسه موجودة.'
+            : 'Could not reach the server — check your connection and try again. Your details are still here.',
+        )
+      }
       setState('error')
     }
   }
@@ -91,9 +155,12 @@ export default function Booking() {
     )
   }
 
-  const field = (key, label, props = {}) => (
+  const field = (key, label, props = {}, required = true) => (
     <div>
-      <label className="mb-1 block text-sm font-semibold">{label}</label>
+      <label className="mb-1 block text-sm font-semibold">
+        {label}
+        {required && <span className="text-red-500"> *</span>}
+      </label>
       <input className={inputClass} value={form[key]} onChange={set(key)} {...props} />
       {errors[key] && <p className="mt-1 text-sm text-red-500">{errors[key]}</p>}
     </div>
@@ -106,7 +173,10 @@ export default function Booking() {
 
       <form onSubmit={submit} className="mt-8 grid gap-5 sm:grid-cols-2" noValidate>
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-sm font-semibold">{t('booking.service')}</label>
+          <label className="mb-1 block text-sm font-semibold">
+            {t('booking.service')}
+            <span className="text-red-500"> *</span>
+          </label>
           <select className={inputClass} value={form.service} onChange={set('service')}>
             <option value="">{t('booking.chooseService')}</option>
             {services.map((s) => (
@@ -119,26 +189,78 @@ export default function Booking() {
         </div>
 
         {field('preferred_date', t('booking.date'), { type: 'date', min: todayStr() })}
-        {field('preferred_time', t('booking.time'), { type: 'time' })}
+        <div className="sm:col-span-2">
+          <label className="mb-1 block text-sm font-semibold">
+            {t('booking.time')}
+            <span className="text-red-500"> *</span>
+          </label>
+          {!form.preferred_date && (
+            <p className="text-sm text-slate-500">{isAr ? 'اختار التاريخ الأول عشان نشوف المواعيد المتاحة' : 'Pick the date first to see open slots'}</p>
+          )}
+          {slotsState === 'loading' && <p className="text-sm text-slate-500">{isAr ? 'بنجيب المواعيد...' : 'Loading slots...'}</p>}
+          {slotsState === 'error' && (
+            <p className="text-sm text-red-500">{isAr ? 'مش قادرين نجيب المواعيد — جرّب تاني' : 'Could not load slots — try again'}</p>
+          )}
+          {slots && !slots.is_working_day && (
+            <p className="text-sm font-semibold text-red-500">
+              {isAr ? 'الورشة مغلقة في اليوم ده — اختار يوم تاني' : 'The workshop is closed that day — pick another day'}
+            </p>
+          )}
+          {slots && slots.is_working_day && (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {slots.slots.map((s) => {
+                  const selected = form.preferred_time === s.time
+                  return (
+                    <button
+                      key={s.time}
+                      type="button"
+                      disabled={!s.available}
+                      onClick={() => setForm({ ...form, preferred_time: s.time })}
+                      className={`rounded-xl border px-4 py-2 text-sm font-bold transition ${
+                        selected
+                          ? 'border-amber-500 bg-amber-500 text-white'
+                          : s.available
+                            ? 'border-slate-300 hover:border-amber-500 dark:border-slate-700'
+                            : 'cursor-not-allowed border-slate-200 text-slate-400 line-through dark:border-slate-800'
+                      }`}
+                    >
+                      {s.time}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                {isAr
+                  ? `مواعيد العمل ${slots.open_time} — ${slots.close_time}. الأوقات المشطوبة مكتملة.`
+                  : `Working hours ${slots.open_time} — ${slots.close_time}. Crossed-out slots are full.`}
+              </p>
+            </>
+          )}
+          {errors.preferred_time && <p className="mt-1 text-sm text-red-500">{errors.preferred_time}</p>}
+        </div>
         {field('customer_name', t('booking.name'), { type: 'text' })}
         {field('phone', t('booking.phone'), { type: 'tel', dir: 'ltr', placeholder: '01xxxxxxxxx' })}
         {field('car_type', t('booking.carType'), { type: 'text', placeholder: t('booking.carTypePlaceholder') })}
         {field('car_model', t('booking.carModel'), { type: 'text', placeholder: t('booking.carModelPlaceholder') })}
-        {field('plate_number', t('booking.plate'), { type: 'text' })}
+        {field('plate_number', t('booking.plate'), { type: 'text' }, false)}
 
         <div className="sm:col-span-2">
           <label className="mb-1 block text-sm font-semibold">{t('booking.notes')}</label>
           <textarea
             className={inputClass}
             rows={3}
+            maxLength={1000}
             value={form.notes}
             onChange={set('notes')}
             placeholder={t('booking.notesPlaceholder')}
           />
         </div>
 
-        {state === 'error' && (
-          <p className="text-sm text-red-500 sm:col-span-2">{t('booking.error')}</p>
+        {submitError && (
+          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:bg-red-950 dark:text-red-300 sm:col-span-2">
+            {submitError}
+          </p>
         )}
 
         <button

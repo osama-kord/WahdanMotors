@@ -21,6 +21,44 @@ class BookingSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('لا يمكن الحجز في تاريخ سابق')
         return value
 
+    def validate(self, attrs):
+        from workshop.availability import check_slot
+        day = attrs.get('preferred_date') or getattr(self.instance, 'preferred_date', None)
+        slot = attrs.get('preferred_time') or getattr(self.instance, 'preferred_time', None)
+        if day and slot and self.instance is None:
+            ok, reason = check_slot(day, slot)
+            if not ok:
+                raise serializers.ValidationError({'preferred_time': reason})
+        return attrs
+
+    def validate_customer_name(self, value):
+        v = (value or '').strip()
+        if len(v) < 2:
+            raise serializers.ValidationError('الاسم قصير جدًا')
+        if len(v) > 80:
+            raise serializers.ValidationError('الاسم طويل جدًا (٨٠ حرف كحد أقصى)')
+        return v
+
+    def validate_car_type(self, value):
+        if value and len(value) > 60:
+            raise serializers.ValidationError('اسم العربية طويل جدًا')
+        return value
+
+    def validate_car_model(self, value):
+        if value and len(value) > 60:
+            raise serializers.ValidationError('الموديل طويل جدًا')
+        return value
+
+    def validate_plate_number(self, value):
+        if value and len(value) > 30:
+            raise serializers.ValidationError('رقم اللوحة طويل جدًا')
+        return value
+
+    def validate_notes(self, value):
+        if value and len(value) > 1000:
+            raise serializers.ValidationError('الملاحظات طويلة جدًا (١٠٠٠ حرف كحد أقصى)')
+        return value
+
     def validate_phone(self, value):
         cleaned = value.replace(' ', '').replace('-', '')
         if not cleaned.isdigit() or len(cleaned) < 10:

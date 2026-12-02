@@ -1,0 +1,118 @@
+from rest_framework import serializers
+
+from .models import (Invoice, InvoiceLine, Part, PartUsage, StockMovement, Vehicle,
+                     WorkOrder, WorkOrderItem)
+
+
+class VehicleSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source='customer.name', read_only=True)
+    label = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = Vehicle
+        fields = ['id', 'customer', 'customer_name', 'label', 'make', 'model', 'year',
+                  'plate_number', 'vin', 'color', 'mileage', 'notes', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
+class PartSerializer(serializers.ModelSerializer):
+    low_stock = serializers.BooleanField(read_only=True)
+    stock_value = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = Part
+        fields = ['id', 'code', 'name_ar', 'name_en', 'unit', 'cost_price', 'sale_price',
+                  'stock_qty', 'reorder_level', 'location', 'is_active', 'low_stock',
+                  'stock_value', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
+class StockMovementSerializer(serializers.ModelSerializer):
+    part_name = serializers.CharField(source='part.name_ar', read_only=True)
+
+    class Meta:
+        model = StockMovement
+        fields = ['id', 'part', 'part_name', 'kind', 'quantity', 'reason', 'work_order', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
+class WorkOrderItemSerializer(serializers.ModelSerializer):
+    total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = WorkOrderItem
+        fields = ['id', 'work_order', 'service', 'description', 'quantity', 'unit_price', 'total']
+        read_only_fields = ['id']
+
+
+class PartUsageSerializer(serializers.ModelSerializer):
+    part_name = serializers.CharField(source='part.name_ar', read_only=True)
+    total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = PartUsage
+        fields = ['id', 'work_order', 'part', 'part_name', 'quantity', 'unit_price', 'total']
+        read_only_fields = ['id']
+
+    def validate(self, attrs):
+        part = attrs.get('part') or getattr(self.instance, 'part', None)
+        qty = attrs.get('quantity') or getattr(self.instance, 'quantity', 1)
+        if self.instance is None and part and part.stock_qty < qty:
+            raise serializers.ValidationError(
+                {'quantity': f'الرصيد المتاح من {part.name_ar} هو {part.stock_qty} فقط'}
+            )
+        return attrs
+
+
+class WorkOrderSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source='customer.name', read_only=True)
+    customer_phone = serializers.CharField(source='customer.phone', read_only=True)
+    vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
+    items = WorkOrderItemSerializer(many=True, read_only=True)
+    part_usages = PartUsageSerializer(many=True, read_only=True)
+    status_label = serializers.CharField(source='get_status_display', read_only=True)
+    labor_total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    parts_total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    subtotal = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    tax_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    invoice_count = serializers.IntegerField(source='invoices.count', read_only=True)
+
+    class Meta:
+        model = WorkOrder
+        fields = ['id', 'number', 'customer', 'customer_name', 'customer_phone', 'vehicle',
+                  'vehicle_label', 'booking', 'status', 'status_label', 'technician', 'mileage_in',
+                  'complaint', 'diagnosis', 'notes', 'discount', 'tax_rate', 'opened_at',
+                  'closed_at', 'items', 'part_usages', 'labor_total', 'parts_total', 'subtotal',
+                  'tax_amount', 'total', 'invoice_count']
+        read_only_fields = ['id', 'number', 'opened_at', 'closed_at']
+
+
+class InvoiceLineSerializer(serializers.ModelSerializer):
+    total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = InvoiceLine
+        fields = ['id', 'invoice', 'description', 'quantity', 'unit_price', 'total']
+        read_only_fields = ['id']
+
+
+class InvoiceSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source='customer.name', read_only=True)
+    customer_phone = serializers.CharField(source='customer.phone', read_only=True)
+    vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
+    work_order_number = serializers.CharField(source='work_order.number', read_only=True, default='')
+    lines = InvoiceLineSerializer(many=True, read_only=True)
+    status_label = serializers.CharField(source='get_status_display', read_only=True)
+    subtotal = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    tax_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    balance = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = Invoice
+        fields = ['id', 'number', 'public_token', 'work_order', 'work_order_number', 'customer', 'customer_name',
+                  'customer_phone', 'vehicle', 'vehicle_label', 'issued_at', 'due_at', 'status',
+                  'status_label', 'tax_rate', 'discount', 'amount_paid', 'notes', 'lines',
+                  'subtotal', 'tax_amount', 'total', 'balance', 'created_at']
+        read_only_fields = ['id', 'number', 'created_at']

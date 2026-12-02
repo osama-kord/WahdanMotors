@@ -1,0 +1,438 @@
+from datetime import date
+from decimal import Decimal
+
+from django.db.models import F, ProtectedError, Q
+from django.shortcuts import get_object_or_404
+from rest_framework import generics, status, views
+from rest_framework.response import Response
+
+from bookings.models import Booking
+from common.permissions import IsAdminUser, IsStaffUser
+
+from .availability import slots_for
+from .models import (Invoice, InvoiceLine, Part, PartUsage, StockMovement, Vehicle,
+                     WorkOrder, WorkOrderItem, WorkshopSettings)
+from .serializers import (InvoiceLineSerializer, InvoiceSerializer, PartSerializer,
+                          PartUsageSerializer, StockMovementSerializer, VehicleSerializer,
+                          WorkOrderItemSerializer, WorkOrderSerializer)
+
+
+class AvailabilityView(views.APIView):
+    """المواعيد المتاحة في يوم معين — متاح للجميع (نموذج الحجز)."""
+    permission_classes = []
+
+    def get(self, request):
+        raw = request.query_params.get('date')
+        try:
+            day = date.fromisoformat(raw)
+        except (TypeError, ValueError):
+            return Response({'detail': 'تاريخ غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
+        s = WorkshopSettings.get_solo()
+        return Response({
+            'date': day.isoformat(),
+            'open_time': s.open_time.strftime('%H:%M'),
+            'close_time': s.close_time.strftime('%H:%M'),
+            'is_working_day': str(day.weekday()) in s.day_list,
+            'slots': slots_for(day, s),
+        })
+
+
+class VehicleListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = VehicleSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Vehicle.objects.select_related('customer')
+        customer = self.request.query_params.get('customer')
+        if customer:
+            qs = qs.filter(customer_id=customer)
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            qs = qs.filter(Q(make__icontains=search) | Q(model__icontains=search) |
+                           Q(plate_number__icontains=search) | Q(customer__name__icontains=search))
+        return qs
+
+
+class VehicleDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = VehicleSerializer
+    queryset = Vehicle.objects.select_related('customer')
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response({'detail': 'مش ممكن نحذف العربية لأن عليها أوامر شغل مسجلة.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+
+class VehicleHistoryView(views.APIView):
+    """سجل الصيانة الكامل للسيارة: أوامر الشغل + الفواتير."""
+    permission_classes = [IsStaffUser]
+
+    def get(self, request, pk):
+        vehicle = get_object_or_404(Vehicle.objects.select_related('customer'), pk=pk)
+        orders = vehicle.work_orders.all().prefetch_related('items', 'part_usages')
+        invoices = vehicle.invoices.all()
+        return Response({
+            'vehicle': VehicleSerializer(vehicle).data,
+            'work_orders': WorkOrderSerializer(orders, many=True).data,
+            'invoices': InvoiceSerializer(invoices, many=True).data,
+            'total_spent': sum((i.total for i in invoices if i.status != Invoice.Status.VOID), Decimal('0')),
+        })
+
+
+class PartListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = PartSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Part.objects.all()
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            qs = qs.filter(Q(name_ar__icontains=search) | Q(name_en__icontains=search) | Q(code__icontains=search))
+        if self.request.query_params.get('low') == '1':
+            qs = qs.filter(stock_qty__lte=F('reorder_level'))
+        return qs
+
+
+class PartDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = PartSerializer
+    queryset = Part.objects.all()
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response({'detail': 'مش ممكن نحذف القطعة دي لأنها مصروفة على أوامر شغل. '
+                                       'خليها غير متاحة بدل ما تحذفها.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+
+class PartAdjustView(views.APIView):
+    """إضافة أو صرف أو تسوية رصيد قطعة غيار."""
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        part = get_object_or_404(Part, pk=pk)
+        kind = request.data.get('kind')
+        if kind not in StockMovement.Kind.values:
+            return Response({'detail': 'نوع الحركة غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            qty = int(request.data.get('quantity') or 0)
+        except (TypeError, ValueError):
+            return Response({'detail': 'الكمية غير صحيحة'}, status=status.HTTP_400_BAD_REQUEST)
+        if qty <= 0:
+            return Response({'detail': 'الكمية لازم تكون أكبر من صفر'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if kind == StockMovement.Kind.IN:
+            part.stock_qty += qty
+        elif kind == StockMovement.Kind.OUT:
+            if part.stock_qty < qty:
+                return Response({'detail': f'الرصيد المتاح {part.stock_qty} فقط'}, status=status.HTTP_400_BAD_REQUEST)
+            part.stock_qty -= qty
+        else:  # adjust = الرصيد الفعلي بعد الجرد
+            part.stock_qty = qty
+        part.save(update_fields=['stock_qty'])
+        movement = StockMovement.objects.create(
+            part=part, kind=kind, quantity=qty, reason=request.data.get('reason', ''),
+        )
+        return Response({'part': PartSerializer(part).data, 'movement': StockMovementSerializer(movement).data})
+
+
+class WorkOrderListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = WorkOrderSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = WorkOrder.objects.select_related('customer', 'vehicle', 'booking').prefetch_related('items', 'part_usages')
+        st = self.request.query_params.get('status')
+        if st in WorkOrder.Status.values:
+            qs = qs.filter(status=st)
+        if self.request.query_params.get('open') == '1':
+            qs = qs.exclude(status__in=[WorkOrder.Status.DELIVERED, WorkOrder.Status.CANCELLED])
+        customer = self.request.query_params.get('customer')
+        if customer:
+            qs = qs.filter(customer_id=customer)
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            qs = qs.filter(Q(number__icontains=search) | Q(customer__name__icontains=search) |
+                           Q(customer__phone__icontains=search) | Q(vehicle__plate_number__icontains=search))
+        return qs
+
+
+class WorkOrderDetailView(generics.RetrieveUpdateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = WorkOrderSerializer
+    queryset = WorkOrder.objects.select_related('customer', 'vehicle').prefetch_related('items', 'part_usages')
+
+
+class WorkOrderItemListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = WorkOrderItemSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return WorkOrderItem.objects.filter(work_order_id=self.kwargs['pk'])
+
+
+class WorkOrderItemDetailView(generics.DestroyAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = WorkOrderItemSerializer
+    queryset = WorkOrderItem.objects.all()
+    lookup_url_kwarg = 'item_id'
+
+
+class WorkOrderPartListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = PartUsageSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return PartUsage.objects.filter(work_order_id=self.kwargs['pk']).select_related('part')
+
+
+class WorkOrderPartDetailView(views.APIView):
+    """حذف قطعة مصروفة وإرجاعها للمخزن."""
+    permission_classes = [IsStaffUser]
+
+    def delete(self, request, pk, usage_id):
+        usage = get_object_or_404(PartUsage.objects.select_related('part', 'work_order'), pk=usage_id, work_order_id=pk)
+        part = usage.part
+        part.stock_qty += usage.quantity
+        part.save(update_fields=['stock_qty'])
+        StockMovement.objects.create(part=part, kind=StockMovement.Kind.IN, quantity=usage.quantity,
+                                     reason=f'إرجاع من أمر شغل {usage.work_order.number}')
+        usage.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkOrderInvoiceView(views.APIView):
+    """إنشاء فاتورة من أمر شغل ببنود الأجرة وقطع الغيار."""
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        wo = get_object_or_404(WorkOrder.objects.prefetch_related('items', 'part_usages'), pk=pk)
+        existing = wo.invoices.first()
+        if existing:
+            return Response({'detail': f'فيه فاتورة بالفعل لأمر الشغل ده: {existing.number}'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        invoice = Invoice.objects.create(
+            work_order=wo, customer=wo.customer, vehicle=wo.vehicle,
+            tax_rate=wo.tax_rate, discount=wo.discount,
+        )
+        for item in wo.items.all():
+            InvoiceLine.objects.create(invoice=invoice, description=item.description,
+                                       quantity=item.quantity, unit_price=item.unit_price)
+        for usage in wo.part_usages.all():
+            InvoiceLine.objects.create(invoice=invoice, description=f'{usage.part.name_ar} ({usage.part.code})',
+                                       quantity=usage.quantity, unit_price=usage.unit_price)
+        return Response(InvoiceSerializer(invoice).data, status=status.HTTP_201_CREATED)
+
+
+class InvoiceListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = InvoiceSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Invoice.objects.select_related('customer', 'vehicle', 'work_order').prefetch_related('lines')
+        st = self.request.query_params.get('status')
+        if st in Invoice.Status.values:
+            qs = qs.filter(status=st)
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            qs = qs.filter(Q(number__icontains=search) | Q(customer__name__icontains=search))
+        return qs
+
+
+class InvoiceDetailView(generics.RetrieveUpdateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = InvoiceSerializer
+    queryset = Invoice.objects.select_related('customer', 'vehicle').prefetch_related('lines')
+
+
+class InvoiceLineListCreateView(generics.ListCreateAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = InvoiceLineSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return InvoiceLine.objects.filter(invoice_id=self.kwargs['pk'])
+
+
+class InvoiceLineDetailView(generics.DestroyAPIView):
+    permission_classes = [IsStaffUser]
+    serializer_class = InvoiceLineSerializer
+    queryset = InvoiceLine.objects.all()
+    lookup_url_kwarg = 'line_id'
+
+
+class InvoicePayView(views.APIView):
+    """تسجيل دفعة على الفاتورة."""
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        invoice = get_object_or_404(Invoice.objects.prefetch_related('lines'), pk=pk)
+        try:
+            amount = Decimal(str(request.data.get('amount') or invoice.balance))
+        except Exception:
+            return Response({'detail': 'المبلغ غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
+        invoice.amount_paid = (invoice.amount_paid or Decimal('0')) + amount
+        if invoice.amount_paid >= invoice.total:
+            invoice.status = Invoice.Status.PAID
+        invoice.save()
+        return Response(InvoiceSerializer(invoice).data)
+
+
+class WorkshopStatsView(views.APIView):
+    """أرقام سريعة للوحة الورشة."""
+    permission_classes = [IsStaffUser]
+
+    def get(self, request):
+        today = date.today()
+        open_orders = WorkOrder.objects.exclude(status__in=[WorkOrder.Status.DELIVERED, WorkOrder.Status.CANCELLED])
+        low = Part.objects.filter(stock_qty__lte=F('reorder_level'), is_active=True)
+        unpaid = list(Invoice.objects.prefetch_related('lines').exclude(
+            status__in=[Invoice.Status.PAID, Invoice.Status.VOID]))
+        return Response({
+            'open_work_orders': open_orders.count(),
+            'in_progress': open_orders.filter(status=WorkOrder.Status.IN_PROGRESS).count(),
+            'waiting_parts': open_orders.filter(status=WorkOrder.Status.WAITING_PARTS).count(),
+            'today_bookings': Booking.objects.filter(preferred_date=today).exclude(status=Booking.Status.CANCELLED).count(),
+            'pending_bookings': Booking.objects.filter(status=Booking.Status.PENDING).count(),
+            'low_stock_parts': low.count(),
+            'low_stock_names': [p.name_ar for p in low[:5]],
+            'unpaid_invoices': len(unpaid),
+            'unpaid_total': sum((i.balance for i in unpaid), Decimal('0')),
+        })
+
+
+class WorkshopSettingsView(views.APIView):
+    permission_classes = [IsAdminUser]
+
+    def _payload(self, s):
+        return {
+            'daily_capacity': s.daily_capacity, 'max_per_slot': s.max_per_slot,
+            'slot_minutes': s.slot_minutes,
+            'open_time': s.open_time.strftime('%H:%M'), 'close_time': s.close_time.strftime('%H:%M'),
+            'working_days': s.day_list,
+        }
+
+    def get(self, request):
+        return Response(self._payload(WorkshopSettings.get_solo()))
+
+    def patch(self, request):
+        from datetime import time as clock
+
+        s = WorkshopSettings.get_solo()
+        data = request.data
+        errors = {}
+
+        limits = {
+            'daily_capacity': (1, 60, 'عدد السيارات في اليوم'),
+            'max_per_slot': (1, 20, 'أقصى عدد في نفس الميعاد'),
+            'slot_minutes': (15, 240, 'مدة الميعاد'),
+        }
+        numbers = {}
+        for field, (low, high, _label) in limits.items():
+            if field in data:
+                try:
+                    value = int(data[field])
+                except (TypeError, ValueError):
+                    errors[field] = 'لازم رقم صحيح'
+                    continue
+                if not (low <= value <= high):
+                    errors[field] = f'القيمة لازم تكون بين {low} و {high}'
+                else:
+                    numbers[field] = value
+
+        def parse_clock(value):
+            parts = str(value).split(':')
+            return clock(int(parts[0]), int(parts[1]))
+
+        times = {}
+        for field in ('open_time', 'close_time'):
+            if field in data:
+                try:
+                    times[field] = parse_clock(data[field])
+                except (ValueError, IndexError, TypeError):
+                    errors[field] = 'صيغة الوقت غلط، استخدم HH:MM'
+
+        days = None
+        if 'working_days' in data:
+            raw = data['working_days']
+            if isinstance(raw, str):
+                raw = [d for d in raw.split(',') if d.strip()]
+            try:
+                days = sorted({int(d) for d in raw})
+            except (TypeError, ValueError):
+                errors['working_days'] = 'أيام العمل لازم تكون أرقام من 0 لـ 6'
+            else:
+                if not days:
+                    errors['working_days'] = 'اختار يوم عمل واحد على الأقل'
+                elif any(d < 0 or d > 6 for d in days):
+                    errors['working_days'] = 'أيام العمل لازم تكون من 0 (الاثنين) لـ 6 (الأحد)'
+
+        open_at = times.get('open_time', s.open_time)
+        close_at = times.get('close_time', s.close_time)
+        if close_at <= open_at:
+            errors['close_time'] = 'نهاية العمل لازم تكون بعد بدايتها'
+        else:
+            span = (close_at.hour * 60 + close_at.minute) - (open_at.hour * 60 + open_at.minute)
+            if span < numbers.get('slot_minutes', s.slot_minutes):
+                errors['slot_minutes'] = 'مدة الميعاد أطول من يوم العمل كله'
+
+        if errors:
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+        for field, value in numbers.items():
+            setattr(s, field, value)
+        for field, value in times.items():
+            setattr(s, field, value)
+        if days is not None:
+            s.working_days = ','.join(str(d) for d in days)
+        s.save()
+        return Response(self._payload(s))
+
+
+class PublicInvoiceView(views.APIView):
+    """فاتورة للعميل بلينك عام — قراءة فقط، من غير تسجيل دخول."""
+    permission_classes = []
+    authentication_classes = []
+
+    def get(self, request, token):
+        invoice = get_object_or_404(
+            Invoice.objects.select_related('customer', 'vehicle', 'work_order').prefetch_related('lines'),
+            public_token=token,
+        )
+        if invoice.status == Invoice.Status.VOID:
+            return Response({'detail': 'الفاتورة دي ملغية'}, status=status.HTTP_404_NOT_FOUND)
+        return Response({
+            'number': invoice.number,
+            'issued_at': invoice.issued_at,
+            'due_at': invoice.due_at,
+            'status': invoice.status,
+            'status_label': invoice.get_status_display(),
+            'customer_name': invoice.customer.name,
+            'customer_phone': invoice.customer.phone,
+            'vehicle_label': invoice.vehicle.label if invoice.vehicle else '',
+            'work_order_number': invoice.work_order.number if invoice.work_order else '',
+            'lines': [
+                {'description': l.description, 'quantity': str(l.quantity),
+                 'unit_price': str(l.unit_price), 'total': str(l.total)}
+                for l in invoice.lines.all()
+            ],
+            'subtotal': str(invoice.subtotal),
+            'tax_rate': str(invoice.tax_rate),
+            'tax_amount': str(invoice.tax_amount),
+            'discount': str(invoice.discount),
+            'amount_paid': str(invoice.amount_paid),
+            'total': str(invoice.total),
+            'balance': str(invoice.balance),
+            'notes': invoice.notes,
+        })

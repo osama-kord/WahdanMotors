@@ -1,7 +1,8 @@
 from datetime import timedelta
 
 from django.utils import timezone
-from rest_framework import generics, views
+from django.db.models import ProtectedError
+from rest_framework import generics, status, views
 from rest_framework.response import Response
 
 from common.permissions import IsStaffUser
@@ -44,6 +45,16 @@ class CustomerDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = CustomerSerializer
     queryset = Customer.objects.all()
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {'detail': 'مش ممكن نحذف العميل ده لأن عليه أوامر شغل أو فواتير مسجلة. '
+                           'اقفلهم أو احذفهم الأول، أو سيبه في القاعدة.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
 
 class UpcomingMaintenanceView(views.APIView):

@@ -148,13 +148,7 @@ export default function Login() {
             </button>
           </form>
 
-          {/* footer links */}
-          <div className="mt-6 text-center text-sm text-slate-400">
-            {isAr ? 'مش عندك حساب؟' : "Don't have an account?"}{' '}
-            <Link to="/register" className="font-bold text-amber-400 hover:text-amber-300 transition-colors">
-              {isAr ? 'سجل دلوقتي' : 'Register now'}
-            </Link>
-          </div>
+
           <div className="mt-3 text-center">
             <Link to="/" className="text-xs text-slate-500 hover:text-slate-400 transition-colors">
               {isAr ? '← الرجوع للموقع' : '← Back to website'}

@@ -1,0 +1,464 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import api from '../api/client'
+
+const inputClass =
+  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+
+const STATUS_COLORS = {
+  draft: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  open: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
+  in_progress: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  waiting_parts: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
+  done: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  delivered: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
+  cancelled: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
+}
+
+const T = {
+  ar: {
+    title: 'أوامر الشغل',
+    subtitle: 'كل عربية داخلة الورشة ليها أمر شغل: الشكوى، الأجرة، قطع الغيار، والفاتورة.',
+    newOrder: 'أمر شغل جديد',
+    cancel: 'إلغاء',
+    number: 'رقم الأمر',
+    customer: 'العميل',
+    vehicle: 'العربية',
+    status: 'الحالة',
+    technician: 'الفني',
+    complaint: 'شكوى العميل',
+    diagnosis: 'التشخيص',
+    mileage: 'العداد (كم)',
+    total: 'الإجمالي',
+    none: 'كل الحالات',
+    filters: {
+      open: 'المفتوحة',
+      in_progress: 'شغال عليها',
+      waiting_parts: 'مستني قطع غيار',
+      done: 'خلصان',
+      delivered: 'اتسلم',
+    },
+    openOnly: 'المفتوحة فقط',
+    save: 'حفظ',
+    saving: 'بيتحفظ...',
+    empty: 'مفيش أوامر شغل بالفلتر ده',
+    pickCustomer: 'اختار العميل',
+    pickVehicle: 'اختار العربية',
+    noVehicle: 'من غير عربية محددة',
+    items: 'بنود الأجرة',
+    addItem: 'إضافة بند',
+    description: 'الوصف',
+    qty: 'الكمية',
+    price: 'سعر الوحدة',
+    parts: 'قطع الغيار المصروفة',
+    addPart: 'صرف قطعة',
+    part: 'القطعة',
+    stock: 'المتاح',
+    labor: 'أجرة',
+    partsTotal: 'قطع غيار',
+    subtotal: 'قبل الضريبة',
+    tax: 'ضريبة %',
+    grand: 'الإجمالي',
+    discount: 'خصم',
+    makeInvoice: 'إنشاء فاتورة',
+    invoiced: 'الفاتورة',
+    details: 'تفاصيل',
+    close: 'إغلاق',
+    delete: 'حذف',
+    required: 'العميل والشكوى مطلوبين',
+    error: 'حصلت مشكلة، جرّب تاني',
+    add: 'إضافة',
+    invoiceDone: 'الفاتورة اتعملت',
+    notes: 'ملاحظات داخلية',
+  },
+  en: {
+    title: 'Work orders',
+    subtitle: 'Every car in the workshop gets a job card: complaint, labour, parts and invoice.',
+    newOrder: 'New work order',
+    cancel: 'Cancel',
+    number: 'Order #',
+    customer: 'Customer',
+    vehicle: 'Car',
+    status: 'Status',
+    technician: 'Technician',
+    complaint: 'Customer complaint',
+    diagnosis: 'Diagnosis',
+    mileage: 'Mileage (km)',
+    total: 'Total',
+    none: 'All statuses',
+    filters: {
+      open: 'Open',
+      in_progress: 'In progress',
+      waiting_parts: 'Waiting for parts',
+      done: 'Done',
+      delivered: 'Delivered',
+    },
+    openOnly: 'Open only',
+    save: 'Save',
+    saving: 'Saving...',
+    empty: 'No work orders match this filter',
+    pickCustomer: 'Pick the customer',
+    pickVehicle: 'Pick the car',
+    noVehicle: 'No specific car',
+    items: 'Labour lines',
+    addItem: 'Add line',
+    description: 'Description',
+    qty: 'Qty',
+    price: 'Unit price',
+    parts: 'Parts used',
+    addPart: 'Use a part',
+    part: 'Part',
+    stock: 'In stock',
+    labor: 'Labour',
+    partsTotal: 'Parts',
+    subtotal: 'Subtotal',
+    tax: 'Tax %',
+    grand: 'Total',
+    discount: 'Discount',
+    makeInvoice: 'Create invoice',
+    invoiced: 'Invoice',
+    details: 'Details',
+    close: 'Close',
+    delete: 'Delete',
+    required: 'Customer and complaint are required',
+    error: 'Something went wrong, try again',
+    add: 'Add',
+    invoiceDone: 'Invoice created',
+    notes: 'Internal notes',
+  },
+}
+
+export default function WorkOrdersPanel() {
+  const { i18n } = useTranslation()
+  const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const [orders, setOrders] = useState([])
+  const [state, setState] = useState('loading')
+  const [filter, setFilter] = useState('open')
+  const [customers, setCustomers] = useState([])
+  const [vehicles, setVehicles] = useState([])
+  const [parts, setParts] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [showForm, setShowForm] = useState(false)
+  const [form, setForm] = useState({ customer: '', vehicle: '', technician: '', mileage_in: '', complaint: '' })
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [itemForm, setItemForm] = useState({ description: '', quantity: 1, unit_price: '' })
+  const [partForm, setPartForm] = useState({ part: '', quantity: 1 })
+  const [notice, setNotice] = useState('')
+
+  const load = useCallback(() => {
+    setState('loading')
+    const q = filter === 'open' ? '?open=1' : filter === 'all' ? '' : `?status=${filter}`
+    api
+      .get(`/admin/work-orders/${q}`)
+      .then((res) => {
+        setOrders(res.data)
+        setState('ready')
+      })
+      .catch(() => setState('error'))
+  }, [filter])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  useEffect(() => {
+    api.get('/admin/customers/').then((r) => setCustomers(r.data)).catch(() => {})
+    api.get('/admin/vehicles/').then((r) => setVehicles(r.data)).catch(() => {})
+    api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
+  }, [])
+
+  const refreshSelected = (id) => {
+    api.get(`/admin/work-orders/${id}/`).then((r) => setSelected(r.data)).catch(() => {})
+    load()
+  }
+
+  const createOrder = async (e) => {
+    e.preventDefault()
+    if (!form.customer || !form.complaint.trim()) {
+      setFormError(L.required)
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    try {
+      const payload = {
+        customer: form.customer,
+        vehicle: form.vehicle || null,
+        technician: form.technician,
+        mileage_in: form.mileage_in || null,
+        complaint: form.complaint,
+        status: 'open',
+      }
+      const res = await api.post('/admin/work-orders/', payload)
+      setShowForm(false)
+      setForm({ customer: '', vehicle: '', technician: '', mileage_in: '', complaint: '' })
+      load()
+      setSelected(res.data)
+    } catch {
+      setFormError(L.error)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const patch = async (data) => {
+    if (!selected) return
+    try {
+      const res = await api.patch(`/admin/work-orders/${selected.id}/`, data)
+      setSelected(res.data)
+      load()
+    } catch {
+      setNotice(L.error)
+    }
+  }
+
+  const addItem = async () => {
+    if (!itemForm.description.trim()) return
+    try {
+      await api.post(`/admin/work-orders/${selected.id}/items/`, {
+        work_order: selected.id,
+        description: itemForm.description,
+        quantity: itemForm.quantity,
+        unit_price: itemForm.unit_price || 0,
+      })
+      setItemForm({ description: '', quantity: 1, unit_price: '' })
+      refreshSelected(selected.id)
+    } catch {
+      setNotice(L.error)
+    }
+  }
+
+  const removeItem = async (itemId) => {
+    await api.delete(`/admin/work-orders/${selected.id}/items/${itemId}/`).catch(() => {})
+    refreshSelected(selected.id)
+  }
+
+  const addPart = async () => {
+    if (!partForm.part) return
+    try {
+      await api.post(`/admin/work-orders/${selected.id}/parts/`, {
+        work_order: selected.id,
+        part: partForm.part,
+        quantity: partForm.quantity,
+      })
+      setPartForm({ part: '', quantity: 1 })
+      refreshSelected(selected.id)
+      api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
+    } catch (err) {
+      const detail = err?.response?.data?.quantity?.[0] || err?.response?.data?.detail || L.error
+      setNotice(detail)
+    }
+  }
+
+  const removePart = async (usageId) => {
+    await api.delete(`/admin/work-orders/${selected.id}/parts/${usageId}/`).catch(() => {})
+    refreshSelected(selected.id)
+    api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
+  }
+
+  const makeInvoice = async () => {
+    try {
+      const res = await api.post(`/admin/work-orders/${selected.id}/invoice/`)
+      setNotice(`${L.invoiceDone}: ${res.data.number}`)
+      refreshSelected(selected.id)
+    } catch (err) {
+      setNotice(err?.response?.data?.detail || L.error)
+    }
+  }
+
+  const customerVehicles = vehicles.filter((v) => String(v.customer) === String(form.customer))
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-black">{L.title}</h2>
+          <p className="text-sm text-slate-500">{L.subtitle}</p>
+        </div>
+        <button
+          onClick={() => setShowForm((v) => !v)}
+          className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-600"
+        >
+          {L.newOrder}
+        </button>
+      </div>
+
+      {showForm && (
+        <form onSubmit={createOrder} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:grid-cols-2">
+          <select className={inputClass} value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value, vehicle: '' })}>
+            <option value="">{L.pickCustomer}</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
+            ))}
+          </select>
+          <select className={inputClass} value={form.vehicle} onChange={(e) => setForm({ ...form, vehicle: e.target.value })}>
+            <option value="">{L.noVehicle}</option>
+            {customerVehicles.map((v) => (
+              <option key={v.id} value={v.id}>{v.label}</option>
+            ))}
+          </select>
+          <input className={inputClass} placeholder={L.technician} value={form.technician} onChange={(e) => setForm({ ...form, technician: e.target.value })} />
+          <input className={inputClass} type="number" placeholder={L.mileage} value={form.mileage_in} onChange={(e) => setForm({ ...form, mileage_in: e.target.value })} />
+          <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={L.complaint} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
+          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
+          <div className="flex gap-2 sm:col-span-2">
+            <button type="submit" disabled={saving} className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60">
+              {saving ? L.saving : L.save}
+            </button>
+            <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">
+              {L.cancel}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {['open', 'all', 'in_progress', 'waiting_parts', 'done', 'delivered'].map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+          >
+            {f === 'open' ? L.openOnly : f === 'all' ? L.none : (L.filters?.[f] || f)}
+          </button>
+        ))}
+      </div>
+
+      {state === 'loading' && <p className="mt-6 text-sm text-slate-500">...</p>}
+      {state === 'error' && <p className="mt-6 text-sm text-red-500">{L.error}</p>}
+      {state === 'ready' && orders.length === 0 && <p className="mt-6 text-sm text-slate-500">{L.empty}</p>}
+
+      <div className="mt-4 grid gap-2">
+        {orders.map((o) => (
+          <div key={o.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="font-black">{o.number}</span>
+                <span className="mx-2 text-slate-400">|</span>
+                <span className="font-semibold">{o.customer_name}</span>
+                <span className="mx-2 text-slate-400">|</span>
+                <span className="text-sm text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</span>
+                {o.technician && <span className="ms-2 text-xs text-slate-500">({o.technician})</span>}
+              </div>
+              <div className="flex items-center gap-3">
+                <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span>
+                <span className="text-sm font-bold">{Number(o.total).toLocaleString()} EGP</span>
+                <button
+                  onClick={() => { setNotice(''); setSelected(selected?.id === o.id ? null : o); refreshSelected(o.id) }}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
+                >
+                  {selected?.id === o.id ? L.close : L.details}
+                </button>
+              </div>
+            </div>
+
+            {selected?.id === o.id && (
+              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-bold text-slate-500">{L.status}</label>
+                    <select className={inputClass} value={selected.status} onChange={(e) => patch({ status: e.target.value })}>
+                      {['draft', 'open', 'in_progress', 'waiting_parts', 'done', 'delivered', 'cancelled'].map((s) => (
+                        <option key={s} value={s}>{L.filters?.[s] || s}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500">{L.technician}</label>
+                    <input
+                      className={inputClass}
+                      defaultValue={selected.technician}
+                      onBlur={(e) => e.target.value !== selected.technician && patch({ technician: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500">{L.complaint}</label>
+                    <textarea
+                      className={inputClass}
+                      rows={2}
+                      defaultValue={selected.complaint}
+                      onBlur={(e) => e.target.value !== selected.complaint && patch({ complaint: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500">{L.diagnosis}</label>
+                    <textarea
+                      className={inputClass}
+                      rows={2}
+                      defaultValue={selected.diagnosis}
+                      onBlur={(e) => e.target.value !== selected.diagnosis && patch({ diagnosis: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <h4 className="mt-5 text-sm font-black">{L.items}</h4>
+                <table className="mt-2 w-full text-sm">
+                  <tbody>
+                    {selected.items.map((it) => (
+                      <tr key={it.id} className="border-b border-slate-100 dark:border-slate-800">
+                        <td className="py-1.5">{it.description}</td>
+                        <td className="py-1.5 text-center">{Number(it.quantity)}</td>
+                        <td className="py-1.5 text-end">{Number(it.unit_price).toLocaleString()}</td>
+                        <td className="py-1.5 text-end font-bold">{Number(it.total).toLocaleString()}</td>
+                        <td className="py-1.5 text-end">
+                          <button onClick={() => removeItem(it.id)} className="text-xs text-red-500">{L.delete}</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
+                  <input className={`${inputClass} w-24`} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
+                  <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
+                  <button onClick={addItem} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addItem}</button>
+                </div>
+
+                <h4 className="mt-5 text-sm font-black">{L.parts}</h4>
+                <table className="mt-2 w-full text-sm">
+                  <tbody>
+                    {selected.part_usages.map((u) => (
+                      <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800">
+                        <td className="py-1.5">{u.part_name}</td>
+                        <td className="py-1.5 text-center">{u.quantity}</td>
+                        <td className="py-1.5 text-end">{Number(u.unit_price).toLocaleString()}</td>
+                        <td className="py-1.5 text-end font-bold">{Number(u.total).toLocaleString()}</td>
+                        <td className="py-1.5 text-end">
+                          <button onClick={() => removePart(u.id)} className="text-xs text-red-500">{L.delete}</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <select className={`${inputClass} sm:w-72`} value={partForm.part} onChange={(e) => setPartForm({ ...partForm, part: e.target.value })}>
+                    <option value="">{L.part}</option>
+                    {parts.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name_ar} — {L.stock} {p.stock_qty}</option>
+                    ))}
+                  </select>
+                  <input className={`${inputClass} w-24`} type="number" min="1" value={partForm.quantity} onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })} />
+                  <button onClick={addPart} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
+                  <div className="flex flex-wrap gap-4">
+                    <span>{L.labor}: <b>{Number(selected.labor_total).toLocaleString()}</b></span>
+                    <span>{L.partsTotal}: <b>{Number(selected.parts_total).toLocaleString()}</b></span>
+                    <span>{L.subtotal}: <b>{Number(selected.subtotal).toLocaleString()}</b></span>
+                    <span className="text-base">{L.grand}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
+                  </div>
+                  <button onClick={makeInvoice} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                    {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
+                  </button>
+                </div>
+                {notice && <p className="mt-2 text-sm font-semibold text-amber-600">{notice}</p>}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

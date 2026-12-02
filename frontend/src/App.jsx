@@ -9,11 +9,11 @@ import Contact from './pages/Contact'
 import Favorites from './pages/Favorites'
 import Home from './pages/Home'
 import Login from './pages/Login'
-import Register from './pages/Register'
+import PublicInvoice from './pages/PublicInvoice'
 import Services from './pages/Services'
 
-const NO_FOOTER_PATHS = ['/login', '/register', '/admin']
-const NO_NAVBAR_PATHS = ['/login', '/register']
+const NO_FOOTER_PATHS = ['/login', '/admin', '/invoice']
+const NO_NAVBAR_PATHS = ['/login', '/invoice']
 
 export default function App() {
   const { i18n } = useTranslation()
@@ -35,6 +35,11 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-white flex flex-col">
+      <div className="w-full bg-amber-500 px-3 py-1.5 text-center text-[11px] font-bold leading-tight text-slate-950 sm:text-xs">
+        نسخة تجريبية للعرض — البيانات كلها وهمية ومش بيانات الورشة الحقيقية
+        <span className="mx-2 opacity-40">|</span>
+        Demo preview — all data is sample data
+      </div>
       {!hideNavbar && (
         <Navbar theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
       )}
@@ -47,7 +52,7 @@ export default function App() {
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/admin"     element={<AdminDashboard />} />
           <Route path="/login"     element={<Login />} />
-          <Route path="/register"  element={<Register />} />
+          <Route path="/invoice/:token" element={<PublicInvoice />} />
         </Routes>
       </main>
       {!hideFooter && <Footer />}
