@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { money } from '../utils/money'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -329,7 +330,7 @@ export default function Home() {
                   </p>
                   {s.price && (
                     <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 w-fit">
-                      {s.price} {isAr ? 'ج.م' : 'EGP'}
+                      {money(s.price)} {isAr ? 'ج.م' : 'EGP'}
                     </div>
                   )}
                   <Link

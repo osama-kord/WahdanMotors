@@ -113,7 +113,7 @@ export default function LocationPanel() {
       <h1 className="text-3xl font-black mb-6">{t('location.title')}</h1>
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('location.subtitle')}</p>
 
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
           className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
@@ -208,7 +208,7 @@ export default function LocationPanel() {
       )}
 
       {listState === 'ready' && locations.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
           <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>

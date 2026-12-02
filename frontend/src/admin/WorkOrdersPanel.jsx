@@ -341,7 +341,7 @@ export default function WorkOrdersPanel() {
                 <span className="text-sm text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</span>
                 {o.technician && <span className="ms-2 text-xs text-slate-500">({o.technician})</span>}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span>
                 <span className="text-sm font-bold">{Number(o.total).toLocaleString()} EGP</span>
                 <button
@@ -393,7 +393,7 @@ export default function WorkOrdersPanel() {
                 </div>
 
                 <h4 className="mt-5 text-sm font-black">{L.items}</h4>
-                <table className="mt-2 w-full text-sm">
+                <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
                   <tbody>
                     {selected.items.map((it) => (
                       <tr key={it.id} className="border-b border-slate-100 dark:border-slate-800">
@@ -407,7 +407,7 @@ export default function WorkOrdersPanel() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
                   <input className={`${inputClass} w-24`} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
@@ -416,7 +416,7 @@ export default function WorkOrdersPanel() {
                 </div>
 
                 <h4 className="mt-5 text-sm font-black">{L.parts}</h4>
-                <table className="mt-2 w-full text-sm">
+                <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
                   <tbody>
                     {selected.part_usages.map((u) => (
                       <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800">
@@ -430,7 +430,7 @@ export default function WorkOrdersPanel() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <select className={`${inputClass} sm:w-72`} value={partForm.part} onChange={(e) => setPartForm({ ...partForm, part: e.target.value })}>
                     <option value="">{L.part}</option>

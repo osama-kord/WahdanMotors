@@ -129,7 +129,7 @@ export default function AdminDashboard() {
         {['workOrders', 'vehicles', 'parts', 'invoices'].includes(tab) ? (
           <span className="text-sm font-bold text-slate-500">{t('admin.title_' + tab)}</span>
         ) : (
-          <h1 className="text-3xl font-black">{t(`admin.title_${tab}`)}</h1>
+          <h1 className="min-w-0 text-2xl font-black sm:text-3xl">{t(`admin.title_${tab}`)}</h1>
         )}
         <button
           onClick={logout}

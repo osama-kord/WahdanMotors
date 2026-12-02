@@ -11,6 +11,8 @@ const badgeClass = {
   cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300',
 }
 
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
+
 export default function BookingsPanel() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
@@ -46,7 +48,7 @@ export default function BookingsPanel() {
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
               filter === s
                 ? 'bg-amber-500 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
@@ -64,41 +66,55 @@ export default function BookingsPanel() {
       )}
 
       {listState === 'ready' && bookings.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-900">
-              <tr>
-                {['customer', 'car', 'service', 'appointment', 'status', 'actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-start font-bold">
-                    {t(`admin.${h}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {bookings.map((b) => (
-                <tr key={b.id} className="bg-white dark:bg-slate-950">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{b.customer_name}</div>
-                    <div dir="ltr" className="text-slate-500">{b.phone}</div>
-                  </td>
-                  <td className="px-4 py-3">
+        <div className="mt-6 grid gap-3">
+          {bookings.map((b) => (
+            <div
+              key={b.id}
+              className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-base font-black leading-tight">{b.customer_name}</div>
+                  <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
+                    {b.phone}
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}
+                >
+                  {t(`admin.${b.status}`)}
+                </span>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div>
+                  <dt className={labelClass}>{t('admin.car')}</dt>
+                  <dd className="mt-0.5">
                     {b.car_type} {b.car_model}
-                    {b.plate_number && <div className="text-slate-500">{b.plate_number}</div>}
-                  </td>
-                  <td className="px-4 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
-                  <td className="px-4 py-3">
-                    <div dir="ltr">{b.preferred_date}</div>
-                    <div dir="ltr" className="text-slate-500">{b.preferred_time?.slice(0, 5)}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}>
-                      {t(`admin.${b.status}`)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
+                  </dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('customers.plate')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap font-mono">
+                    {b.plate_number || '—'}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('admin.service')}</dt>
+                  <dd className="mt-0.5">{isAr ? b.service_name_ar : b.service_name_en}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('admin.appointment')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
+                    {b.preferred_date}
+                    <span className="ms-1 text-slate-500">{b.preferred_time?.slice(0, 5)}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('admin.actions')}</dt>
+                  <dd className="mt-1">
                     <select
-                      className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
                       value={b.status}
                       onChange={(e) => changeStatus(b.id, e.target.value)}
                     >
@@ -108,11 +124,11 @@ export default function BookingsPanel() {
                         </option>
                       ))}
                     </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ))}
         </div>
       )}
     </div>

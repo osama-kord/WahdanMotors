@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { money } from '../utils/money'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faScrewdriverWrench, faClock, faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons'
@@ -54,7 +55,7 @@ export default function Services() {
               </div>
               {s.price && (
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200 dir-ltr">
-                  {s.price} {isAr ? 'ج.م' : 'EGP'}
+                  {money(s.price)} {isAr ? 'ج.م' : 'EGP'}
                 </span>
               )}
             </div>
