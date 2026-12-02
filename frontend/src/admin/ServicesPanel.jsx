@@ -6,6 +6,8 @@ import { money } from '../utils/money'
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
+
 const emptyForm = {
   name_ar: '',
   name_en: '',
@@ -208,59 +210,48 @@ export default function ServicesPanel() {
         <p className="mt-8 text-slate-500">{t('service.empty')}</p>
       )}
 
-      {listState === 'ready' && services.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
-            <thead className="bg-slate-50 dark:bg-slate-900">
-              <tr>
-                {['name', 'duration', 'price', 'active', 'actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-start font-bold">
-                    {t(`service.${h}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {services.map((s) => (
-                <tr key={s.id} className="bg-white dark:bg-slate-950">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</div>
-                  </td>
-                  <td className="px-4 py-3">{s.duration_minutes} {t('service.minutes')}</td>
-                  <td className="px-4 py-3 dir-ltr">{s.price ? money(s.price) + ' ج.م' : '—'}</td>
-                  <td className="px-4 py-3">
-                    <label className="flex items-center gap-2 cursor-pointer">
+            {listState === 'ready' && services.length > 0 && (
+        <div className="mt-6 grid gap-3">
+          {services.map((s) => (
+            <div key={s.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="min-w-0">
+                <div className="text-base font-black leading-tight">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</div>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div>
+                  <dt className={labelClass}>{t('service.duration')}</dt>
+                  <dd className="mt-0.5">{s.duration_minutes} {t('service.minutes')}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('service.price')}</dt>
+                  <dd className="mt-0.5">{s.price ? money(s.price) + ' ج.م' : '—'}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('service.active')}</dt>
+                  <dd className="mt-1">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
                       <input
                         type="checkbox"
                         checked={s.is_active}
                         onChange={() => toggleActive(s)}
-                        className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
+                        className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
                       />
                       {s.is_active ? t('service.yes') : t('service.no')}
                     </label>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        onClick={() => openEdit(s)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700"
-                      >
-                        {t('service.edit')}
-                      </button>
-                      <button
-                        onClick={() => remove(s)}
-                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900"
-                      >
-                        {t('service.delete')}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <button onClick={() => openEdit(s)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{t('service.edit')}</button>
+                <button onClick={() => remove(s)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900">{t('service.delete')}</button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
+
     </section>
   )
 }

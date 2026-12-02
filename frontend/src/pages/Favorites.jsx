@@ -6,6 +6,8 @@ import { waLink } from '../utils/whatsapp'
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
+
 const emptyForm = {
   name: '',
   phone: '',
@@ -159,58 +161,47 @@ export default function Favorites() {
         <p className="mt-8 text-slate-500">{t('favorites.empty')}</p>
       )}
 
-      {listState === 'ready' && favorites.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-900">
-              <tr>
-                {['name', 'car', 'plate', 'phone', 'actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-start font-bold">
-                    {t(`favorites.${h}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {favorites.map((f) => (
-                <tr key={f.id} className="bg-white dark:bg-slate-950">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{f.name}</div>
-                    {f.notes && <div className="text-slate-500 text-xs">{f.notes}</div>}
-                  </td>
-                  <td className="px-4 py-3">{f.car_type} {f.car_model}</td>
-                  <td className="px-4 py-3">{f.plate_number || '—'}</td>
-                  <td className="px-4 py-3 dir-ltr">{f.phone}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={waLink(f.phone, t('favorites.welcomeMsg', { name: f.name }))}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-700"
-                      >
-                        {t('favorites.whatsapp')}
-                      </a>
-                      <button
-                        onClick={() => openEdit(f)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700"
-                      >
-                        {t('favorites.edit')}
-                      </button>
-                      <button
-                        onClick={() => remove(f)}
-                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900"
-                      >
-                        {t('favorites.delete')}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            {listState === 'ready' && favorites.length > 0 && (
+        <div className="mt-6 grid gap-3">
+          {favorites.map((f) => (
+            <div key={f.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="min-w-0">
+                <div className="text-base font-black leading-tight">{f.name}</div>
+                {f.notes && <div className="mt-1 text-sm text-slate-500">{f.notes}</div>}
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div>
+                  <dt className={labelClass}>{t('favorites.car')}</dt>
+                  <dd className="mt-0.5">{f.car_type} {f.car_model}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('favorites.plate')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap font-mono">{f.plate_number || '—'}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('favorites.phone')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap font-mono">{f.phone}</dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <a
+                  href={waLink(f.phone, t('favorites.welcomeMsg', { name: f.name }))}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg bg-green-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-green-700"
+                >
+                  {t('favorites.whatsapp')}
+                </a>
+                <button onClick={() => openEdit(f)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{t('favorites.edit')}</button>
+                <button onClick={() => remove(f)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900">{t('favorites.delete')}</button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
+
     </section>
   )
 }
