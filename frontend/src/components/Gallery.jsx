@@ -96,6 +96,8 @@ export default function Gallery() {
   const photos = items.filter((x) => x.kind === 'photo')
   const videos = items.filter((x) => x.kind === 'video' && x.embed_url)
 
+  if (photos.length === 0 && videos.length === 0) return null
+
   return (
     <div className="mt-16 space-y-14">
       {photos.length > 0 && (

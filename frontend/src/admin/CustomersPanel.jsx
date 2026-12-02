@@ -17,7 +17,8 @@ const emptyForm = {
 }
 
 export default function CustomersPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isAr = i18n.language === 'ar'
   const [customers, setCustomers] = useState([])
   const [listState, setListState] = useState('loading')
   const [search, setSearch] = useState('')
@@ -29,20 +30,45 @@ export default function CustomersPanel() {
 
   const [sending, setSending] = useState({})
 
+  const [listError, setListError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+
   const load = useCallback(() => {
-    setListState('loading')
-    const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
-    api
-      .get(`/admin/customers/${query}`)
-      .then((res) => {
-        setCustomers(res.data)
-        setListState('ready')
-      })
-      .catch(() => setListState('error'))
-  }, [search])
+    let cancelled = false
+    const run = (attempt) => {
+      setListState('loading')
+      const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
+      api
+        .get(`/admin/customers/${query}`)
+        .then((res) => {
+          if (cancelled) return
+          if (!Array.isArray(res.data)) {
+            setListError(isAr ? 'رد غير متوقع من السيرفر' : 'Unexpected response from the server')
+            setListState('error')
+            return
+          }
+          setCustomers(res.data)
+          setListError('')
+          setListState('ready')
+        })
+        .catch((err) => {
+          if (cancelled) return
+          if (attempt < 1) {
+            setTimeout(() => !cancelled && run(attempt + 1), 1500)
+            return
+          }
+          const status = err?.response?.status
+          setListError(status ? `${isAr ? 'خطأ' : 'Error'} ${status}` : (isAr ? 'مش قادرين نوصل للسيرفر' : 'Could not reach the server'))
+          setListState('error')
+        })
+    }
+    run(0)
+    return () => { cancelled = true }
+  }, [search, reloadKey, isAr])
 
   useEffect(() => {
-    load()
+    const cleanup = load()
+    return typeof cleanup === 'function' ? cleanup : undefined
   }, [load])
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
@@ -95,8 +121,13 @@ export default function CustomersPanel() {
 
   const remove = async (c) => {
     if (!window.confirm(t('customers.confirmDelete', { name: c.name }))) return
-    await api.delete(`/admin/customers/${c.id}/`)
-    load()
+    try {
+      await api.delete(`/admin/customers/${c.id}/`)
+      load()
+    } catch (err) {
+      const detail = err?.response?.data?.detail
+      window.alert(detail || t('admin.error'))
+    }
   }
 
   const sendDirect = async (c) => {
@@ -177,7 +208,17 @@ export default function CustomersPanel() {
       )}
 
       {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {listState === 'error' && (
+        <div className="mt-8">
+          <p className="text-red-500">{t('admin.error')}{listError ? ` — ${listError}` : ''}</p>
+          <button
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="mt-3 rounded-xl border border-slate-300 px-5 py-2 text-sm font-bold dark:border-slate-700"
+          >
+            {t('admin.retry')}
+          </button>
+        </div>
+      )}
       {listState === 'ready' && customers.length === 0 && (
         <p className="mt-8 text-slate-500">{t('customers.empty')}</p>
       )}

@@ -1,8 +1,10 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.http import JsonResponse
-from django.urls import path
+import mimetypes
+
+from django.http import FileResponse, HttpResponse, JsonResponse
+from django.urls import re_path, path
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 import json
@@ -12,6 +14,14 @@ from customers.views import CustomerDetailView, CustomerListCreateView, Upcoming
 from favorites.views import FavoriteDetailView, FavoriteListCreateView
 from locations.views import LocationDetailView, LocationListView, LocationListCreateView
 from reminders.views import SendWhatsAppView
+from workshop.views import (AvailabilityView, InvoiceDetailView, InvoiceLineDetailView,
+                           InvoiceLineListCreateView, InvoiceListCreateView, InvoicePayView,
+                           PartAdjustView, PartDetailView, PartListCreateView,
+                           VehicleDetailView, VehicleHistoryView, VehicleListCreateView,
+                           WorkOrderDetailView, WorkOrderInvoiceView, WorkOrderItemDetailView,
+                           WorkOrderItemListCreateView, WorkOrderListCreateView,
+                           PublicInvoiceView, WorkOrderPartDetailView, WorkOrderPartListCreateView,
+                           WorkshopSettingsView, WorkshopStatsView)
 from services.views import GalleryItemDetailView, GalleryItemListCreateView, GalleryListView, ServiceDetailView, ServiceListCreateView, ServiceListView
 
 from . import auth_views
@@ -31,7 +41,7 @@ def test_whatsapp(request):
 
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path('django-admin/', admin.site.urls),
     path('api/health/', health),
     path('api/services/', ServiceListView.as_view()),
     path('api/gallery/', GalleryListView.as_view()),
@@ -52,11 +62,56 @@ urlpatterns = [
     path('api/admin/reminders/', UpcomingMaintenanceView.as_view()),
     path('api/admin/send-whatsapp/', SendWhatsAppView.as_view()),
     path('api/admin/test-whatsapp/', test_whatsapp),
+    path('api/availability/', AvailabilityView.as_view()),
+    path('api/invoices/<str:token>/', PublicInvoiceView.as_view()),
+    path('api/admin/vehicles/', VehicleListCreateView.as_view()),
+    path('api/admin/vehicles/<int:pk>/', VehicleDetailView.as_view()),
+    path('api/admin/vehicles/<int:pk>/history/', VehicleHistoryView.as_view()),
+    path('api/admin/parts/', PartListCreateView.as_view()),
+    path('api/admin/parts/<int:pk>/', PartDetailView.as_view()),
+    path('api/admin/parts/<int:pk>/adjust/', PartAdjustView.as_view()),
+    path('api/admin/work-orders/', WorkOrderListCreateView.as_view()),
+    path('api/admin/work-orders/<int:pk>/', WorkOrderDetailView.as_view()),
+    path('api/admin/work-orders/<int:pk>/items/', WorkOrderItemListCreateView.as_view()),
+    path('api/admin/work-orders/<int:pk>/items/<int:item_id>/', WorkOrderItemDetailView.as_view()),
+    path('api/admin/work-orders/<int:pk>/parts/', WorkOrderPartListCreateView.as_view()),
+    path('api/admin/work-orders/<int:pk>/parts/<int:usage_id>/', WorkOrderPartDetailView.as_view()),
+    path('api/admin/work-orders/<int:pk>/invoice/', WorkOrderInvoiceView.as_view()),
+    path('api/admin/invoices/', InvoiceListCreateView.as_view()),
+    path('api/admin/invoices/<int:pk>/', InvoiceDetailView.as_view()),
+    path('api/admin/invoices/<int:pk>/lines/', InvoiceLineListCreateView.as_view()),
+    path('api/admin/invoices/<int:pk>/lines/<int:line_id>/', InvoiceLineDetailView.as_view()),
+    path('api/admin/invoices/<int:pk>/pay/', InvoicePayView.as_view()),
+    path('api/admin/workshop/stats/', WorkshopStatsView.as_view()),
+    path('api/admin/workshop/settings/', WorkshopSettingsView.as_view()),
     path('api/auth/csrf/', auth_views.csrf),
     path('api/auth/login/', auth_views.login_view),
     path('api/auth/logout/', auth_views.logout_view),
     path('api/auth/me/', auth_views.me),
 ]
+
+SPA_DIR = settings.BASE_DIR / 'spa'
+
+
+def spa(request, *args, **kwargs):
+    """يخدم ملفات الواجهة المبنية (JS/CSS/الصور) ثم يرجع index.html لأي مسار تاني."""
+    index = SPA_DIR / 'index.html'
+    if not index.exists():
+        return JsonResponse({'detail': 'frontend not built'}, status=503)
+    rel = request.path.lstrip('/')
+    if rel:
+        candidate = (SPA_DIR / rel).resolve()
+        try:
+            candidate.relative_to(SPA_DIR.resolve())
+        except ValueError:
+            candidate = None
+        if candidate and candidate.is_file():
+            content_type, _ = mimetypes.guess_type(str(candidate))
+            return FileResponse(open(candidate, 'rb'), content_type=content_type or 'application/octet-stream')
+    return HttpResponse(index.read_bytes(), content_type='text/html')
+
+
+urlpatterns += [re_path(r'^(?!api/|django-admin/|static/|media/).*$', spa)]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

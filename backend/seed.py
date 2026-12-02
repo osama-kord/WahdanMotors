@@ -6,7 +6,7 @@ import os, django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 
-from services.models import Service, GalleryItem
+from services.models import Service
 from locations.models import Location
 
 # ── Services ──────────────────────────────────────────────
@@ -91,39 +91,18 @@ loc, created = Location.objects.get_or_create(
 )
 print(f"✅ Location: {'added' if created else 'already exists'}")
 
-# ── Gallery (video only — no image files needed) ───────────
-videos = [
-    {
-        'kind': 'video',
-        'title_ar': 'تغيير زيت المحرك — شرح كامل',
-        'title_en': 'Engine Oil Change — Full Tutorial',
-        'video_url': 'https://www.youtube.com/embed/dQw4w9WgXcQ',
-        'sort_order': 1,
-    },
-    {
-        'kind': 'video',
-        'title_ar': 'كيفية فحص الفرامل بنفسك',
-        'title_en': 'How to Check Your Brakes',
-        'video_url': 'https://www.youtube.com/embed/dQw4w9WgXcQ',
-        'sort_order': 2,
-    },
-]
-
-vid_count = 0
-for v in videos:
-    obj, created = GalleryItem.objects.get_or_create(title_ar=v['title_ar'], defaults=v)
-    if created:
-        vid_count += 1
-
-print(f"✅ Gallery videos: {vid_count} added")
-
 # ── Admin user ─────────────────────────────────────────────
+# Never hardcode a password here. Set SEED_ADMIN_PASSWORD before running.
 from django.contrib.auth import get_user_model
 User = get_user_model()
-if not User.objects.filter(username='admin').exists():
-    User.objects.create_superuser('admin', 'admin@wahdanmotors.com', 'admin1234')
-    print("✅ Superuser created: admin / admin1234")
+password = os.environ.get('SEED_ADMIN_PASSWORD')
+username = os.environ.get('SEED_ADMIN_USERNAME', 'admin')
+if not password:
+    print("⚠️  SEED_ADMIN_PASSWORD not set — no admin user created")
+elif not User.objects.filter(username=username).exists():
+    User.objects.create_superuser(username, '', password)
+    print(f"✅ Superuser created: {username}")
 else:
-    print("ℹ️  Superuser 'admin' already exists")
+    print(f"ℹ️  Superuser '{username}' already exists")
 
-print("\n🎉 Seed complete! Open http://localhost:5173")
+print("\n🎉 Seed complete!")

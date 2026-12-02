@@ -9,6 +9,8 @@ class Booking(models.Model):
         CANCELLED = 'cancelled'
 
     service = models.ForeignKey('services.Service', on_delete=models.PROTECT, related_name='bookings')
+    customer = models.ForeignKey('customers.Customer', on_delete=models.SET_NULL, null=True, blank=True, related_name='bookings')
+    vehicle = models.ForeignKey('workshop.Vehicle', on_delete=models.SET_NULL, null=True, blank=True, related_name='bookings')
     customer_name = models.CharField(max_length=120)
     phone = models.CharField(max_length=20)
     car_type = models.CharField(max_length=80)

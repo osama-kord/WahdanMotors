@@ -6,17 +6,15 @@ export default function Contact() {
   const { t } = useTranslation()
   return (
     <section className="mx-auto max-w-6xl px-4 py-12">
-      <div className="flex flex-col lg:flex-row gap-8 items-start">
-        <div className="lg:w-1/2">
+      <div className="flex flex-col gap-8 items-start">
+        <div className="w-full max-w-2xl">
           <h1 className="text-3xl font-black mb-4">{t('contact.title')}</h1>
           <p className="mb-6 text-slate-600 dark:text-slate-300">
             {t('contact.subtitle')}
           </p>
           <LocationMap />
         </div>
-        <div className="lg:w-1/2">
-          <Gallery />
-        </div>
+        <Gallery />
       </div>
     </section>
   )

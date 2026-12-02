@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const api = axios.create({ baseURL: '/api', withCredentials: true })
+const api = axios.create({ baseURL: '/api', withCredentials: true, timeout: 20000 })
 
 let csrfToken = null
 

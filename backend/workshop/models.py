@@ -1,0 +1,305 @@
+from decimal import Decimal
+
+from django.db import models
+from django.utils import timezone
+
+from customers.models import Customer
+
+
+def next_number(model, prefix):
+    """Sequential document number like WO-0007 / INV-0003 (demo-grade, single writer)."""
+    last = model.objects.order_by('-id').first()
+    return f'{prefix}-{(last.id if last else 0) + 1:04d}'
+
+
+class Vehicle(models.Model):
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='vehicles')
+    make = models.CharField('الماركة', max_length=60)
+    model = models.CharField('الموديل', max_length=60)
+    year = models.PositiveIntegerField('سنة الصنع', null=True, blank=True)
+    plate_number = models.CharField('رقم اللوحة', max_length=20, blank=True)
+    vin = models.CharField('رقم الشاسيه', max_length=40, blank=True)
+    color = models.CharField('اللون', max_length=30, blank=True)
+    mileage = models.PositiveIntegerField('العداد (كم)', null=True, blank=True)
+    notes = models.TextField('ملاحظات', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['customer__name', 'make', 'model']
+        verbose_name = 'سيارة'
+        verbose_name_plural = 'سيارات العملاء'
+
+    def __str__(self):
+        plate = f' - {self.plate_number}' if self.plate_number else ''
+        return f'{self.make} {self.model}{plate}'
+
+    @property
+    def label(self):
+        return str(self)
+
+
+class Part(models.Model):
+    code = models.CharField('الكود', max_length=40, unique=True)
+    name_ar = models.CharField('الاسم', max_length=120)
+    name_en = models.CharField('الاسم بالإنجليزي', max_length=120, blank=True)
+    unit = models.CharField('الوحدة', max_length=20, default='قطعة')
+    cost_price = models.DecimalField('سعر التكلفة', max_digits=10, decimal_places=2, default=0)
+    sale_price = models.DecimalField('سعر البيع', max_digits=10, decimal_places=2, default=0)
+    stock_qty = models.IntegerField('الرصيد', default=0)
+    reorder_level = models.PositiveIntegerField('حد إعادة الطلب', default=3)
+    location = models.CharField('مكان التخزين', max_length=60, blank=True)
+    is_active = models.BooleanField('متاح', default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name_ar']
+        verbose_name = 'قطعة غيار'
+        verbose_name_plural = 'مخزن قطع الغيار'
+
+    def __str__(self):
+        return f'{self.name_ar} ({self.code})'
+
+    @property
+    def low_stock(self):
+        return self.stock_qty <= self.reorder_level
+
+    @property
+    def stock_value(self):
+        return Decimal(self.stock_qty) * (self.cost_price or Decimal('0'))
+
+
+class WorkOrder(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'مسودة'
+        OPEN = 'open', 'مفتوح'
+        IN_PROGRESS = 'in_progress', 'جاري العمل'
+        WAITING_PARTS = 'waiting_parts', 'بانتظار قطع غيار'
+        DONE = 'done', 'تم العمل'
+        DELIVERED = 'delivered', 'تم التسليم'
+        CANCELLED = 'cancelled', 'ملغي'
+
+    number = models.CharField('رقم أمر الشغل', max_length=20, unique=True, blank=True)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name='work_orders')
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.SET_NULL, null=True, blank=True, related_name='work_orders')
+    booking = models.OneToOneField('bookings.Booking', on_delete=models.SET_NULL, null=True, blank=True, related_name='work_order')
+    status = models.CharField('الحالة', max_length=20, choices=Status.choices, default=Status.OPEN)
+    technician = models.CharField('الفني المسؤول', max_length=80, blank=True)
+    mileage_in = models.PositiveIntegerField('العداد عند الدخول (كم)', null=True, blank=True)
+    complaint = models.TextField('شكوى العميل', blank=True)
+    diagnosis = models.TextField('التشخيص', blank=True)
+    notes = models.TextField('ملاحظات داخلية', blank=True)
+    discount = models.DecimalField('خصم', max_digits=10, decimal_places=2, default=0)
+    tax_rate = models.DecimalField('نسبة الضريبة %', max_digits=5, decimal_places=2, default=0)
+    opened_at = models.DateTimeField('تاريخ الفتح', auto_now_add=True)
+    closed_at = models.DateTimeField('تاريخ الإغلاق', null=True, blank=True)
+
+    class Meta:
+        ordering = ['-opened_at']
+        verbose_name = 'أمر شغل'
+        verbose_name_plural = 'أوامر الشغل'
+
+    def __str__(self):
+        return f'{self.number} - {self.customer.name}'
+
+    def save(self, *args, **kwargs):
+        if not self.number:
+            self.number = next_number(WorkOrder, 'WO')
+        if self.status in (self.Status.DONE, self.Status.DELIVERED) and not self.closed_at:
+            self.closed_at = timezone.now()
+        super().save(*args, **kwargs)
+
+    @property
+    def labor_total(self):
+        return sum((i.total for i in self.items.all()), Decimal('0'))
+
+    @property
+    def parts_total(self):
+        return sum((p.total for p in self.part_usages.all()), Decimal('0'))
+
+    @property
+    def subtotal(self):
+        return self.labor_total + self.parts_total - (self.discount or Decimal('0'))
+
+    @property
+    def tax_amount(self):
+        return (self.subtotal * (self.tax_rate or Decimal('0')) / Decimal('100')).quantize(Decimal('0.01'))
+
+    @property
+    def total(self):
+        return (self.subtotal + self.tax_amount).quantize(Decimal('0.01'))
+
+
+class WorkOrderItem(models.Model):
+    """سطر عمل / أجرة داخل أمر الشغل."""
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='items')
+    service = models.ForeignKey('services.Service', on_delete=models.SET_NULL, null=True, blank=True)
+    description = models.CharField('الوصف', max_length=200)
+    quantity = models.DecimalField('الكمية / الساعات', max_digits=8, decimal_places=2, default=1)
+    unit_price = models.DecimalField('سعر الوحدة', max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'بند أجرة'
+        verbose_name_plural = 'بنود الأجرة'
+
+    def __str__(self):
+        return self.description
+
+    @property
+    def total(self):
+        return (Decimal(self.quantity) * Decimal(self.unit_price)).quantize(Decimal('0.01'))
+
+
+class StockMovement(models.Model):
+    class Kind(models.TextChoices):
+        IN = 'in', 'إضافة للمخزن'
+        OUT = 'out', 'صرف من المخزن'
+        ADJUST = 'adjust', 'تسوية جرد'
+
+    part = models.ForeignKey(Part, on_delete=models.CASCADE, related_name='movements')
+    kind = models.CharField('النوع', max_length=10, choices=Kind.choices)
+    quantity = models.IntegerField('الكمية')
+    reason = models.CharField('السبب', max_length=200, blank=True)
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='stock_movements')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'حركة مخزن'
+        verbose_name_plural = 'حركات المخزن'
+
+
+class PartUsage(models.Model):
+    """قطعة غيار مصروفة على أمر شغل."""
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='part_usages')
+    part = models.ForeignKey(Part, on_delete=models.PROTECT, related_name='usages')
+    quantity = models.PositiveIntegerField('الكمية', default=1)
+    unit_price = models.DecimalField('سعر البيع', max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'قطعة مصروفة'
+        verbose_name_plural = 'قطع الغيار المصروفة'
+
+    def __str__(self):
+        return f'{self.part.name_ar} x{self.quantity}'
+
+    @property
+    def total(self):
+        return (Decimal(self.quantity) * Decimal(self.unit_price)).quantize(Decimal('0.01'))
+
+    def save(self, *args, **kwargs):
+        creating = self.pk is None
+        if creating and not self.unit_price:
+            self.unit_price = self.part.sale_price
+        super().save(*args, **kwargs)
+        if creating:
+            self.part.stock_qty = self.part.stock_qty - self.quantity
+            self.part.save(update_fields=['stock_qty'])
+            StockMovement.objects.create(
+                part=self.part, kind=StockMovement.Kind.OUT, quantity=self.quantity,
+                reason=f'صرف على أمر شغل {self.work_order.number}', work_order=self.work_order,
+            )
+
+
+class Invoice(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'مسودة'
+        SENT = 'sent', 'مرسلة'
+        PAID = 'paid', 'مدفوعة'
+        VOID = 'void', 'ملغية'
+
+    number = models.CharField('رقم الفاتورة', max_length=20, unique=True, blank=True)
+    public_token = models.CharField('لينك عام للعميل', max_length=32, unique=True, blank=True)
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='invoices')
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name='invoices')
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.SET_NULL, null=True, blank=True, related_name='invoices')
+    issued_at = models.DateField('تاريخ الإصدار', default=timezone.localdate)
+    due_at = models.DateField('تاريخ الاستحقاق', null=True, blank=True)
+    status = models.CharField('الحالة', max_length=10, choices=Status.choices, default=Status.DRAFT)
+    tax_rate = models.DecimalField('نسبة الضريبة %', max_digits=5, decimal_places=2, default=0)
+    discount = models.DecimalField('خصم', max_digits=10, decimal_places=2, default=0)
+    amount_paid = models.DecimalField('المدفوع', max_digits=10, decimal_places=2, default=0)
+    notes = models.TextField('ملاحظات', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'فاتورة'
+        verbose_name_plural = 'الفواتير'
+
+    def __str__(self):
+        return f'{self.number} - {self.customer.name}'
+
+    def save(self, *args, **kwargs):
+        if not self.number:
+            self.number = next_number(Invoice, 'INV')
+        if not self.public_token:
+            import uuid
+            self.public_token = uuid.uuid4().hex
+        super().save(*args, **kwargs)
+
+    @property
+    def subtotal(self):
+        return sum((l.total for l in self.lines.all()), Decimal('0'))
+
+    @property
+    def tax_amount(self):
+        return (self.subtotal * (self.tax_rate or Decimal('0')) / Decimal('100')).quantize(Decimal('0.01'))
+
+    @property
+    def total(self):
+        return (self.subtotal + self.tax_amount - (self.discount or Decimal('0'))).quantize(Decimal('0.01'))
+
+    @property
+    def balance(self):
+        return (self.total - (self.amount_paid or Decimal('0'))).quantize(Decimal('0.01'))
+
+
+class InvoiceLine(models.Model):
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='lines')
+    description = models.CharField('الوصف', max_length=200)
+    quantity = models.DecimalField('الكمية', max_digits=8, decimal_places=2, default=1)
+    unit_price = models.DecimalField('سعر الوحدة', max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'بند فاتورة'
+        verbose_name_plural = 'بنود الفاتورة'
+
+    def __str__(self):
+        return self.description
+
+    @property
+    def total(self):
+        return (Decimal(self.quantity) * Decimal(self.unit_price)).quantize(Decimal('0.01'))
+
+
+class WorkshopSettings(models.Model):
+    """إعدادات سعة الورشة — صف واحد فقط."""
+    daily_capacity = models.PositiveIntegerField('عدد السيارات في اليوم', default=8)
+    max_per_slot = models.PositiveIntegerField('أقصى عدد في نفس الميعاد', default=2)
+    slot_minutes = models.PositiveIntegerField('مدة الميعاد (دقائق)', default=60)
+    open_time = models.TimeField('بداية العمل', default='09:00')
+    close_time = models.TimeField('نهاية العمل', default='18:00')
+    working_days = models.CharField('أيام العمل (0=الاثنين ... 6=الأحد)', max_length=20, default='0,1,2,3,4,6')
+
+    class Meta:
+        verbose_name = 'إعدادات الورشة'
+        verbose_name_plural = 'إعدادات الورشة'
+
+    def __str__(self):
+        return 'إعدادات الورشة'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @property
+    def day_list(self):
+        return [d.strip() for d in (self.working_days or '').split(',') if d.strip()]
