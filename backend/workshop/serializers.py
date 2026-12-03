@@ -7,13 +7,29 @@ from .models import (Invoice, InvoiceLine, Part, PartUsage, StockMovement, Vehic
 class VehicleSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     label = serializers.CharField(read_only=True)
+    open_work_order = serializers.SerializerMethodField()
 
     class Meta:
         model = Vehicle
         fields = ['id', 'customer', 'customer_name', 'label', 'make', 'model', 'year',
                   'plate_number', 'vin', 'color', 'mileage', 'next_maintenance_date', 'notes',
-                  'created_at']
+                  'open_work_order', 'created_at']
         read_only_fields = ['id', 'created_at']
+
+    def get_open_work_order(self, obj):
+        """أمر الشغل المفتوح على العربية دي، لو فيه — عشان يبان إنها في الورشة."""
+        orders = [
+            wo for wo in obj.work_orders.all()
+            if wo.status not in (WorkOrder.Status.DELIVERED, WorkOrder.Status.CANCELLED)
+        ]
+        if not orders:
+            return None
+        latest = max(orders, key=lambda wo: wo.opened_at)
+        return {
+            'number': latest.number,
+            'status': latest.status,
+            'status_label': latest.get_status_display(),
+        }
 
 
 class PartSerializer(serializers.ModelSerializer):
