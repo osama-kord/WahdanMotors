@@ -1,8 +1,11 @@
+from datetime import date, timedelta
+
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from customers.models import Customer
-from workshop.models import Part, StockMovement, Vehicle, WorkOrder
+from workshop.models import Part, StockMovement, Vehicle, WorkOrder, WorkshopSettings, add_months
 
 
 class MovementApiTests(APITestCase):
@@ -118,3 +121,128 @@ class VehicleFleetTests(APITestCase):
         res = self.client.get('/api/admin/vehicles/')
         row = next(v for v in res.data if v['id'] == self.car.id)
         self.assertIsNone(row['open_work_order'])
+
+
+class ServiceIntervalTests(APITestCase):
+    """فاصل الصيانة: الإعدادات، الإغلاق بيحرّك الموعد والعداد، والاستحقاق بالكيلومترات."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user('staff3', password='x', is_staff=True, is_superuser=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل صيانة', phone='+201012345680')
+        self.car = Vehicle.objects.create(customer=self.customer, make='تويوتا', model='كورولا',
+                                          year=2020, plate_number='ط ن ب 1234', mileage=80000)
+        self.settings_obj = WorkshopSettings.get_solo()
+
+    def _order(self, **kwargs):
+        data = {'customer': self.customer, 'vehicle': self.car, 'status': 'open',
+                'mileage_in': 82000}
+        data.update(kwargs)
+        return WorkOrder.objects.create(**data)
+
+    def test_add_months_clamps_to_the_end_of_a_short_month(self):
+        self.assertEqual(add_months(date(2026, 1, 31), 1), date(2026, 2, 28))
+        self.assertEqual(add_months(date(2026, 12, 15), 2), date(2027, 2, 15))
+        self.assertEqual(add_months(date(2026, 3, 10), 12), date(2027, 3, 10))
+
+    def test_closing_a_work_order_sets_the_next_date_from_the_settings(self):
+        self.settings_obj.service_interval_months = 4
+        self.settings_obj.save()
+        wo = self._order(status='in_progress')
+        wo.status = 'done'
+        wo.save()
+        self.car.refresh_from_db()
+        closed_on = timezone.localdate(wo.closed_at)
+        self.assertEqual(self.car.next_maintenance_date, add_months(closed_on, 4))
+
+    def test_closing_sets_the_last_service_mileage_and_never_lowers_the_odometer(self):
+        wo = self._order(status='in_progress', mileage_in=82500)
+        wo.status = 'delivered'
+        wo.save()
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.last_service_mileage, 82500)
+        self.assertEqual(self.car.mileage, 82500)
+
+        # عربية عدّادها أعلى من اللي في أمر الشغل: العداد مينزلش
+        wo2 = WorkOrder.objects.create(customer=self.customer, vehicle=self.car, status='open',
+                                       mileage_in=81000)
+        wo2.status = 'done'
+        wo2.save()
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.last_service_mileage, 81000)
+        self.assertEqual(self.car.mileage, 82500)
+
+    def test_a_typed_date_survives_while_the_order_is_still_open(self):
+        wo = self._order(status='in_progress')
+        typed = date(2027, 5, 20)
+        self.car.next_maintenance_date = typed
+        self.car.save()
+        wo.description = 'شغل زيادة'
+        wo.save()
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.next_maintenance_date, typed)
+
+    def test_a_closed_order_does_not_move_the_date_again_on_later_saves(self):
+        self.settings_obj.service_interval_months = 6
+        self.settings_obj.save()
+        wo = self._order(status='in_progress')
+        wo.status = 'done'
+        wo.save()
+        self.car.refresh_from_db()
+        first = self.car.next_maintenance_date
+
+        # موظف ظبط الموعد بإيده بعد الإغلاق، والحفظ التاني مش المفروض يمسحه
+        self.car.next_maintenance_date = date(2027, 1, 5)
+        self.car.save()
+        wo.notes = 'ملاحظة'
+        wo.save()
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.next_maintenance_date, date(2027, 1, 5))
+        self.assertNotEqual(first, self.car.next_maintenance_date)
+
+    def test_vehicle_payload_says_why_the_service_is_due(self):
+        self.settings_obj.service_interval_km = 10000
+        self.settings_obj.save()
+        self.car.last_service_mileage = 75000
+        self.car.mileage = 86000  # عدّى 10 آلاف
+        self.car.next_maintenance_date = date(2026, 11, 11)
+        self.car.save()
+        res = self.client.get('/api/admin/vehicles/')
+        row = next(v for v in res.data if v['id'] == self.car.id)
+        self.assertEqual(row['last_service_mileage'], 75000)
+        self.assertTrue(row['service_due']['km_due'])
+        self.assertEqual(row['service_due']['km_left'], -1000)
+        self.assertIn('km', row['service_due']['reasons'])
+
+    def test_no_km_due_when_there_is_no_last_service_mileage(self):
+        self.car.last_service_mileage = None
+        self.car.mileage = 200000
+        self.car.save()
+        res = self.client.get('/api/admin/vehicles/')
+        row = next(v for v in res.data if v['id'] == self.car.id)
+        self.assertFalse(row['service_due']['km_due'])
+        self.assertIsNone(row['service_due']['km_left'])
+
+    def test_settings_api_reads_and_writes_the_interval(self):
+        res = self.client.get('/api/admin/workshop/settings/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['service_interval_months'], 6)
+        self.assertEqual(res.data['service_interval_km'], 10000)
+
+        res = self.client.patch('/api/admin/workshop/settings/',
+                                {'service_interval_months': 8, 'service_interval_km': 15000},
+                                format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['service_interval_months'], 8)
+        self.assertEqual(res.data['service_interval_km'], 15000)
+        self.settings_obj.refresh_from_db()
+        self.assertEqual(self.settings_obj.service_interval_km, 15000)
+
+    def test_settings_api_rejects_impossible_intervals(self):
+        res = self.client.patch('/api/admin/workshop/settings/',
+                                {'service_interval_months': 0, 'service_interval_km': 'كثير'},
+                                format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('service_interval_months', res.data)
+        self.assertIn('service_interval_km', res.data)

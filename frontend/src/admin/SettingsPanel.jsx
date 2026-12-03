@@ -34,6 +34,12 @@ const T = {
     loadError: 'مش قادر أجيب الإعدادات، جرّب تحديث الصفحة.',
     note: 'لو اليوم مش متعلم عليه، العميل مش هيقدر يحجز فيه.',
     slotNote: 'المواعيد اللي بتظهر للعميل بتتحسب من بداية العمل بالمدة دي.',
+    intervalTitle: 'فاصل الصيانة',
+    intervalMonths: 'كل كام شهر',
+    intervalKm: 'أو كل كام كيلومتر',
+    months: 'شهر',
+    km: 'كم',
+    intervalNote: 'لما أمر شغل يتقفل، موعد الصيانة القادم بيتحسب من تاريخ الإغلاق بالفاصل ده. والعربية بتظهر مستحقة برضه لو عدّادها عدّى الفاصل بالكيلومترات من آخر صيانة.',
   },
   en: {
     title: 'Workshop settings',
@@ -53,6 +59,12 @@ const T = {
     loadError: 'Could not load settings, refresh the page.',
     note: 'Days left unchecked cannot be booked by customers.',
     slotNote: 'Slots shown to customers are generated from the opening time using this length.',
+    intervalTitle: 'Service interval',
+    intervalMonths: 'Every N months',
+    intervalKm: 'or every N kilometres',
+    months: 'months',
+    km: 'km',
+    intervalNote: 'Closing a work order sets the next service date from the closing date using this interval. A car also shows as due when its odometer passes the interval since the last service.',
   },
 }
 
@@ -102,6 +114,8 @@ export default function SettingsPanel() {
         open_time: form.open_time,
         close_time: form.close_time,
         working_days: form.working_days,
+        service_interval_months: Number(form.service_interval_months),
+        service_interval_km: Number(form.service_interval_km),
       })
       setForm({ ...data, working_days: (data.working_days || []).map(Number) })
       setMsg(L.saved)
@@ -222,6 +236,48 @@ export default function SettingsPanel() {
           </div>
         </div>
         <p className="text-xs text-slate-500">{L.slotNote}</p>
+
+        <div>
+          <h3 className="text-sm font-black">{L.intervalTitle}</h3>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-bold text-slate-500">{L.intervalMonths}</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="36"
+                  className={inputClass}
+                  value={form.service_interval_months}
+                  onChange={(e) => setForm({ ...form, service_interval_months: e.target.value })}
+                />
+                <span className="text-xs font-bold text-slate-500">{L.months}</span>
+              </div>
+              {fieldError('service_interval_months') && (
+                <p className="mt-1 text-sm text-red-500">{fieldError('service_interval_months')}</p>
+              )}
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500">{L.intervalKm}</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1000"
+                  max="100000"
+                  step="1000"
+                  className={inputClass}
+                  value={form.service_interval_km}
+                  onChange={(e) => setForm({ ...form, service_interval_km: e.target.value })}
+                />
+                <span className="text-xs font-bold text-slate-500">{L.km}</span>
+              </div>
+              {fieldError('service_interval_km') && (
+                <p className="mt-1 text-sm text-red-500">{fieldError('service_interval_km')}</p>
+              )}
+            </div>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">{L.intervalNote}</p>
+        </div>
 
         {msg && (
           <p className={`text-sm font-semibold ${errors && Object.keys(errors).length ? 'text-red-500' : 'text-emerald-600'}`}>
