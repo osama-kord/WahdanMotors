@@ -1,4 +1,5 @@
 import api from '../api/client'
+import { normalizePhone } from './whatsapp'
 
 // مصدر واحد لبيانات الموقع العامة: العنوان والتليفون والخريطة ومواعيد العمل
 // بتيجي من سجل "الموقع" وإعدادات الورشة في القاعدة، مش من نص مكتوب في الكود.
@@ -25,11 +26,7 @@ export function loadSiteInfo(lang = 'ar') {
 }
 
 export function waNumber(phone) {
-  const digits = String(phone || '').replace(/\D/g, '')
-  if (!digits) return ''
-  if (digits.startsWith('00')) return digits.slice(2)
-  if (digits.startsWith('0')) return `20${digits.slice(1)}`
-  return digits
+  return normalizePhone(phone)
 }
 
 export function formatTime(value, isAr) {
