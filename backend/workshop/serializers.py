@@ -120,6 +120,12 @@ class PartUsageSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'returned_at']
 
     def validate(self, attrs):
+        work_order = attrs.get('work_order') or getattr(self.instance, 'work_order', None)
+        if self.instance is None and work_order is not None \
+                and work_order.status == WorkOrder.Status.CANCELLED:
+            raise serializers.ValidationError({
+                'work_order': 'أمر الشغل ده ملغي، فمينفعش تصرف عليه قطع غيار.'
+            })
         part = attrs.get('part') or getattr(self.instance, 'part', None)
         qty = attrs.get('quantity') or getattr(self.instance, 'quantity', 1)
         if self.instance is None and part and part.stock_qty < qty:
