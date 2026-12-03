@@ -17,7 +17,7 @@ class PartUsageInline(admin.TabularInline):
 
 @admin.register(Vehicle)
 class VehicleAdmin(admin.ModelAdmin):
-    list_display = ('make', 'model', 'year', 'plate_number', 'customer', 'mileage')
+    list_display = ('make', 'model', 'year', 'plate_number', 'customer', 'mileage', 'next_maintenance_date')
     search_fields = ('make', 'model', 'plate_number', 'customer__name', 'customer__phone')
     list_filter = ('make',)
 

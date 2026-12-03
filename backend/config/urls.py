@@ -14,7 +14,7 @@ from customers.views import CustomerDetailView, CustomerListCreateView, Upcoming
 from favorites.views import FavoriteDetailView, FavoriteListCreateView
 from locations.views import LocationDetailView, LocationListView, LocationListCreateView
 from reminders.views import SendWhatsAppView
-from workshop.views import (AvailabilityView, InvoiceDetailView, InvoiceLineDetailView,
+from workshop.views import (AvailabilityView, CustomerHistoryView, InvoiceDetailView, InvoiceLineDetailView,
                            InvoiceLineListCreateView, InvoiceListCreateView, InvoicePayView,
                            PartAdjustView, PartDetailView, PartListCreateView,
                            VehicleDetailView, VehicleHistoryView, VehicleListCreateView,
@@ -59,6 +59,7 @@ urlpatterns = [
     path('api/admin/bookings/<int:pk>/', AdminBookingUpdateView.as_view()),
     path('api/admin/customers/', CustomerListCreateView.as_view()),
     path('api/admin/customers/<int:pk>/', CustomerDetailView.as_view()),
+    path('api/admin/customers/<int:pk>/history/', CustomerHistoryView.as_view()),
     path('api/admin/reminders/', UpcomingMaintenanceView.as_view()),
     path('api/admin/send-whatsapp/', SendWhatsAppView.as_view()),
     path('api/admin/test-whatsapp/', test_whatsapp),

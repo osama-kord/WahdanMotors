@@ -60,10 +60,12 @@ for code, ar, en, unit, cost, sale, qty, reorder, loc in PARTS:
 customers = list(Customer.objects.all())
 vehicles = {}
 for c in customers:
+    existing = list(c.vehicles.all())
+    if existing:
+        vehicles[c.id] = existing
+        continue
     vehicles[c.id] = [Vehicle.objects.create(
-        customer=c, make=c.car_type, model=c.car_model,
-        plate_number=c.plate_number, mileage=None,
-        notes=DEMO,
+        customer=c, make='—', model='—', mileage=None, notes=DEMO,
     )]
 
 # عميلين عندهم أكتر من عربية

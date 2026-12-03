@@ -87,17 +87,9 @@ export default function BookingsPanel() {
               </div>
 
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
-                <div>
+                <div className="col-span-2">
                   <dt className={labelClass}>{t('admin.car')}</dt>
-                  <dd className="mt-0.5">
-                    {b.car_type} {b.car_model}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={labelClass}>{t('customers.plate')}</dt>
-                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap font-mono">
-                    {b.plate_number || '—'}
-                  </dd>
+                  <dd className="mt-0.5">{b.vehicle_label || '—'}</dd>
                 </div>
                 <div className="col-span-2">
                   <dt className={labelClass}>{t('admin.service')}</dt>

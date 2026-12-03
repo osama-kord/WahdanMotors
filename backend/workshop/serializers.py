@@ -11,7 +11,8 @@ class VehicleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Vehicle
         fields = ['id', 'customer', 'customer_name', 'label', 'make', 'model', 'year',
-                  'plate_number', 'vin', 'color', 'mileage', 'notes', 'created_at']
+                  'plate_number', 'vin', 'color', 'mileage', 'next_maintenance_date', 'notes',
+                  'created_at']
         read_only_fields = ['id', 'created_at']
 
 

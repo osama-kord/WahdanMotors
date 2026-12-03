@@ -21,6 +21,7 @@ class Vehicle(models.Model):
     vin = models.CharField('رقم الشاسيه', max_length=40, blank=True)
     color = models.CharField('اللون', max_length=30, blank=True)
     mileage = models.PositiveIntegerField('العداد (كم)', null=True, blank=True)
+    next_maintenance_date = models.DateField('موعد الصيانة القادمة', null=True, blank=True)
     notes = models.TextField('ملاحظات', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

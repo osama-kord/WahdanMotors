@@ -9,4 +9,4 @@ class BookingAdmin(admin.ModelAdmin):
                     'preferred_time', 'status', 'created_at']
     list_filter = ['status', 'preferred_date', 'service']
     list_editable = ['status']
-    search_fields = ['customer_name', 'phone', 'plate_number']
+    search_fields = ['customer_name', 'phone', 'vehicle__plate_number']

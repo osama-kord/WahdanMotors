@@ -34,10 +34,7 @@ class CustomerListCreateView(generics.ListCreateAPIView):
             f"✅ عميل جديد اتضاف!\n"
             f"👤 الاسم: {customer.name}\n"
             f"📱 الموبايل: {customer.phone}\n"
-            f"🚗 السيارة: {customer.car_type} {customer.car_model}\n"
         )
-        if customer.plate_number:
-            msg += f"🔢 اللوحة: {customer.plate_number}\n"
         notify_owner(msg)
 
 
@@ -58,17 +55,25 @@ class CustomerDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class UpcomingMaintenanceView(views.APIView):
+    """مواعيد الصيانة القادمة — على مستوى العربية، لأن العميل ممكن يكون عنده أكتر من عربية."""
     permission_classes = [IsStaffUser]
 
     def get(self, request):
+        from workshop.models import Vehicle
+
         days = int(request.query_params.get('days', 30))
         today = timezone.localdate()
-        qs = Customer.objects.filter(
+        qs = Vehicle.objects.select_related('customer').filter(
             next_maintenance_date__isnull=False,
             next_maintenance_date__lte=today + timedelta(days=days),
         ).order_by('next_maintenance_date')
-        data = CustomerSerializer(qs, many=True).data
-        for item in data:
-            due = item['next_maintenance_date']
-            item['overdue'] = due < today.isoformat()
+        data = [{
+            'id': v.id,
+            'customer_id': v.customer_id,
+            'name': v.customer.name,
+            'phone': v.customer.phone,
+            'car': v.label,
+            'next_maintenance_date': v.next_maintenance_date.isoformat(),
+            'overdue': v.next_maintenance_date < today,
+        } for v in qs]
         return Response(data)
