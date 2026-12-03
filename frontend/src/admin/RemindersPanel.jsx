@@ -7,7 +7,6 @@ export default function RemindersPanel() {
   const { t } = useTranslation()
   const [items, setItems] = useState([])
   const [state, setState] = useState('loading')
-  const [sending, setSending] = useState({})
 
   const load = useCallback(() => {
     api
@@ -29,23 +28,6 @@ export default function RemindersPanel() {
       car: c.car || '—',
       date: c.next_maintenance_date,
     })
-
-  const sendDirect = async (c) => {
-    setSending({ ...sending, [c.id]: true })
-    try {
-      await api.post('/admin/send-whatsapp/', {
-        phone: c.phone,
-        message: reminderMsg(c),
-      })
-      window.alert(t('reminders.sent'))
-    } catch {
-      window.alert(t('reminders.sendError'))
-    } finally {
-      const next = { ...sending }
-      delete next[c.id]
-      setSending(next)
-    }
-  }
 
   return (
     <div>
@@ -94,13 +76,6 @@ export default function RemindersPanel() {
               >
                 {t('reminders.openWhatsApp')}
               </a>
-              <button
-                disabled={sending[c.id]}
-                onClick={() => sendDirect(c)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700 disabled:opacity-50"
-              >
-                {sending[c.id] ? t('admin.sending') : t('reminders.sendDirect')}
-              </button>
             </div>
           </div>
         ))}

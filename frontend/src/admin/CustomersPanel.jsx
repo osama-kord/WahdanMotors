@@ -82,7 +82,6 @@ export default function CustomersPanel() {
   const [firstCar, setFirstCar] = useState(emptyCar)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [sending, setSending] = useState({})
   const [listError, setListError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -214,23 +213,6 @@ export default function CustomersPanel() {
 
   const welcomeMsg = (c) =>
     t('customers.welcomeMsg', { name: c.name, car: firstCarLabel(c) || '—' })
-
-  const sendDirect = async (c) => {
-    setSending({ ...sending, [c.id]: true })
-    try {
-      await api.post('/admin/send-whatsapp/', {
-        phone: c.phone,
-        message: welcomeMsg(c),
-      })
-      window.alert(t('customers.sent'))
-    } catch {
-      window.alert(t('customers.sendError'))
-    } finally {
-      const next = { ...sending }
-      delete next[c.id]
-      setSending(next)
-    }
-  }
 
   const toggleCard = (c) => {
     if (openId === c.id) {
@@ -464,13 +446,6 @@ export default function CustomersPanel() {
                   >
                     {t('customers.whatsapp')}
                   </a>
-                  <button
-                    disabled={sending[c.id]}
-                    onClick={() => sendDirect(c)}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700 disabled:opacity-50"
-                  >
-                    {sending[c.id] ? t('admin.sending') : t('customers.sendDirect')}
-                  </button>
                   <button
                     onClick={() => openEdit(c)}
                     className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700"
