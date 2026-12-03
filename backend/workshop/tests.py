@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
 from customers.models import Customer
-from workshop.models import Part, StockMovement, WorkOrder
+from workshop.models import Part, StockMovement, Vehicle, WorkOrder
 
 
 class MovementApiTests(APITestCase):
@@ -90,3 +90,31 @@ class MovementApiTests(APITestCase):
         self.client.force_authenticate(None)
         res = self.client.get(f'/api/admin/parts/{self.part.id}/movements/')
         self.assertIn(res.status_code, (401, 403))
+
+
+class VehicleFleetTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user('staff2', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل عربيات', phone='+201012345679')
+        self.car = Vehicle.objects.create(customer=self.customer, make='تويوتا', model='يارس',
+                                          year=2019, plate_number='ط ن ص 4410')
+        self.other = Vehicle.objects.create(customer=self.customer, make='كيا', model='سيراتو',
+                                            plate_number='ط ن د 3310')
+
+    def test_vehicle_lists_its_open_work_order(self):
+        wo = WorkOrder.objects.create(customer=self.customer, vehicle=self.car, status='open')
+        res = self.client.get('/api/admin/vehicles/')
+        self.assertEqual(res.status_code, 200)
+        row = next(v for v in res.data if v['id'] == self.car.id)
+        self.assertEqual(row['open_work_order']['number'], wo.number)
+        self.assertEqual(row['open_work_order']['status'], 'open')
+        empty = next(v for v in res.data if v['id'] == self.other.id)
+        self.assertIsNone(empty['open_work_order'])
+
+    def test_delivered_work_order_is_not_open(self):
+        WorkOrder.objects.create(customer=self.customer, vehicle=self.car, status='delivered')
+        res = self.client.get('/api/admin/vehicles/')
+        row = next(v for v in res.data if v['id'] == self.car.id)
+        self.assertIsNone(row['open_work_order'])

@@ -43,7 +43,7 @@ class VehicleListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        qs = Vehicle.objects.select_related('customer')
+        qs = Vehicle.objects.select_related('customer').prefetch_related('work_orders')
         customer = self.request.query_params.get('customer')
         if customer:
             qs = qs.filter(customer_id=customer)

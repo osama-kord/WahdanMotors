@@ -33,6 +33,13 @@ const T = {
     noOrders: 'مفيش أوامر شغل',
     noInvoices: 'مفيش فواتير',
     cars: 'عربية',
+    due: 'محتاجين صيانة',
+    overdue: 'فات الميعاد',
+    soon: 'قريبًا',
+    nextService: 'الصيانة القادمة',
+    noDate: 'مفيش موعد',
+    inWorkshop: 'في الورشة',
+    loading: 'بنجيب العربيات...',
   },
   en: {
     title: 'Car search',
@@ -61,6 +68,13 @@ const T = {
     noOrders: 'No work orders',
     noInvoices: 'No invoices',
     cars: 'cars',
+    due: 'due for service',
+    overdue: 'Overdue',
+    soon: 'Due soon',
+    nextService: 'Next service',
+    noDate: 'No date',
+    inWorkshop: 'In workshop',
+    loading: 'Loading cars...',
   },
 }
 
@@ -129,6 +143,34 @@ export default function VehiclesPanel() {
     }
   }
 
+  const todayIso = new Date().toLocaleDateString('en-CA')
+  const soonIso = (() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 30)
+    return d.toLocaleDateString('en-CA')
+  })()
+
+  const dueState = (iso) => {
+    if (!iso) return 'none'
+    if (iso < todayIso) return 'overdue'
+    if (iso <= soonIso) return 'soon'
+    return 'later'
+  }
+
+  // الأقرب صيانة الأول، والعربيات اللي ملهاش موعد في الآخر
+  const sorted = [...vehicles].sort((a, b) => {
+    const ad = a.next_maintenance_date || ''
+    const bd = b.next_maintenance_date || ''
+    const nameA = `${a.make} ${a.model}`
+    const nameB = `${b.make} ${b.model}`
+    if (!ad && !bd) return nameA.localeCompare(nameB)
+    if (!ad) return 1
+    if (!bd) return -1
+    if (ad === bd) return nameA.localeCompare(nameB)
+    return ad < bd ? -1 : 1
+  })
+  const dueCount = sorted.filter((v) => ['overdue', 'soon'].includes(dueState(v.next_maintenance_date))).length
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -165,11 +207,26 @@ export default function VehiclesPanel() {
 
       <input className={`${inputClass} mt-4 sm:w-80`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />
 
+      {state === 'ready' && (
+        <p className="mt-3 text-sm font-bold text-slate-600 dark:text-slate-300">
+          {sorted.length} {L.cars} · {dueCount} {L.due}
+        </p>
+      )}
+
+      {state === 'loading' && (
+        <div className="mt-4 space-y-2">
+          <p className="text-sm text-slate-500">{L.loading}</p>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-16 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
+          ))}
+        </div>
+      )}
+
       {state === 'error' && <p className="mt-4 text-sm text-red-500">{L.error}</p>}
       {state === 'ready' && vehicles.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
 
       <div className="mt-4 grid gap-2">
-        {vehicles.map((v) => (
+        {sorted.map((v) => (
           <div key={v.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -184,6 +241,23 @@ export default function VehiclesPanel() {
               <button onClick={() => openHistory(v)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
                 {historyFor === v.id ? L.close : L.history}
               </button>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-500">
+                {L.nextService}: <span dir="ltr" className="font-semibold text-slate-700 dark:text-slate-200">{v.next_maintenance_date || L.noDate}</span>
+              </span>
+              {dueState(v.next_maintenance_date) === 'overdue' && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.overdue}</span>
+              )}
+              {dueState(v.next_maintenance_date) === 'soon' && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">{L.soon}</span>
+              )}
+              {v.open_work_order && (
+                <span className="rounded-full bg-slate-900 px-2 py-0.5 font-bold text-white dark:bg-white dark:text-slate-900">
+                  {L.inWorkshop} · <span dir="ltr">{v.open_work_order.number}</span>
+                </span>
+              )}
             </div>
 
             {historyFor === v.id && (
