@@ -12,7 +12,7 @@ const inputClass =
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
 const emptyForm = { name: '', phone: '', notes: '' }
-const emptyCar = { make: '', model: '', year: '', plate_number: '', next_maintenance_date: '' }
+const emptyCar = { make: '', model: '', year: '', plate_number: '', mileage: '', next_maintenance_date: '' }
 
 const T = {
   ar: {
@@ -35,6 +35,10 @@ const T = {
     carPlate: 'رقم اللوحة',
     nextService: 'موعد الصيانة القادمة',
     addCarTitle: 'عربية جديدة للعميل',
+    editCarTitle: 'تعديل بيانات العربية',
+    carMileage: 'العداد (كم)',
+    editCar: 'تعديل',
+    carMileageError: 'العداد لازم يكون رقم صحيح',
     carRequired: 'الماركة والموديل مطلوبين',
     savingCar: 'جاري الحفظ...',
     carsCount: 'عدد العربيات',
@@ -60,6 +64,10 @@ const T = {
     carPlate: 'Plate',
     nextService: 'Next service',
     addCarTitle: 'New car for this customer',
+    editCarTitle: 'Edit this car',
+    carMileage: 'Odometer (km)',
+    editCar: 'Edit',
+    carMileageError: 'Odometer must be a whole number',
     carRequired: 'Make and model are required',
     savingCar: 'Saving...',
     carsCount: 'Cars',
@@ -186,6 +194,7 @@ export default function CustomersPanel() {
             model: firstCar.model.trim(),
             year: firstCar.year || null,
             plate_number: firstCar.plate_number.trim(),
+            mileage: firstCar.mileage === '' ? null : Number(firstCar.mileage),
             next_maintenance_date: firstCar.next_maintenance_date || null,
           })
         }
@@ -272,17 +281,27 @@ export default function CustomersPanel() {
       setCarError(L.carRequired)
       return
     }
+    const rawMileage = carForm.mileage === '' || carForm.mileage === null ? null : Number(carForm.mileage)
+    if (rawMileage !== null && (!Number.isInteger(rawMileage) || rawMileage < 0)) {
+      setCarError(L.carMileageError)
+      return
+    }
     setCarSaving(true)
     setCarError('')
     try {
-      await api.post('/admin/vehicles/', {
-        customer: customerId,
+      const payload = {
         make: carForm.make.trim(),
         model: carForm.model.trim(),
         year: carForm.year || null,
         plate_number: carForm.plate_number.trim(),
+        mileage: rawMileage,
         next_maintenance_date: carForm.next_maintenance_date || null,
-      })
+      }
+      if (carForm.id) {
+        await api.patch(`/admin/vehicles/${carForm.id}/`, payload)
+      } else {
+        await api.post('/admin/vehicles/', { customer: customerId, ...payload })
+      }
       setCarForm(null)
       load()
       api.get(`/admin/customers/${customerId}/history/`).then((r) => setDetail(r.data)).catch(() => {})
@@ -374,6 +393,7 @@ export default function CustomersPanel() {
               <input className={inputClass} placeholder={L.carModel} value={firstCar.model} onChange={(e) => setFirstCar({ ...firstCar, model: e.target.value })} />
               <input className={inputClass} placeholder={L.carPlate} value={firstCar.plate_number} onChange={(e) => setFirstCar({ ...firstCar, plate_number: e.target.value })} />
               <input className={inputClass} type="number" placeholder={L.carYear} value={firstCar.year} onChange={(e) => setFirstCar({ ...firstCar, year: e.target.value })} />
+              <input className={inputClass} type="number" min="0" placeholder={L.carMileage} value={firstCar.mileage} onChange={(e) => setFirstCar({ ...firstCar, mileage: e.target.value })} />
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
                 <input className={inputClass} type="date" value={firstCar.next_maintenance_date} onChange={(e) => setFirstCar({ ...firstCar, next_maintenance_date: e.target.value })} />
@@ -547,6 +567,12 @@ export default function CustomersPanel() {
                                   {v.year && <span className="ms-1 text-sm text-slate-500">({v.year})</span>}
                                   <span className="mx-2 text-slate-400">|</span>
                                   <span dir="ltr" className="font-mono text-sm">{v.plate_number || '—'}</span>
+                                  {v.mileage != null && (
+                                    <>
+                                      <span className="mx-2 text-slate-400">|</span>
+                                      <span dir="ltr" className="text-xs text-slate-500">{Number(v.mileage).toLocaleString()} كم</span>
+                                    </>
+                                  )}
                                   {v.next_maintenance_date && (
                                     <>
                                       <span className="mx-2 text-slate-400">|</span>
@@ -555,12 +581,31 @@ export default function CustomersPanel() {
                                     </>
                                   )}
                                 </div>
-                                <button
-                                  onClick={() => setOpenCarId(carOpen ? null : v.id)}
-                                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
-                                >
-                                  {carOpen ? L.closeCard : L.carHistory}
-                                </button>
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => {
+                                      setCarError('')
+                                      setCarForm({
+                                        id: v.id,
+                                        make: v.make || '',
+                                        model: v.model || '',
+                                        year: v.year || '',
+                                        plate_number: v.plate_number || '',
+                                        mileage: v.mileage ?? '',
+                                        next_maintenance_date: v.next_maintenance_date || '',
+                                      })
+                                    }}
+                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
+                                  >
+                                    {L.editCar}
+                                  </button>
+                                  <button
+                                    onClick={() => setOpenCarId(carOpen ? null : v.id)}
+                                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
+                                  >
+                                    {carOpen ? L.closeCard : L.carHistory}
+                                  </button>
+                                </div>
                               </div>
 
                               {carOpen && (
@@ -594,11 +639,12 @@ export default function CustomersPanel() {
 
                     {carForm ? (
                       <div className="mt-4 grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900">
-                        <h5 className="text-sm font-bold sm:col-span-2">{L.addCarTitle}</h5>
+                        <h5 className="text-sm font-bold sm:col-span-2">{carForm.id ? L.editCarTitle : L.addCarTitle}</h5>
                         <input className={inputClass} placeholder={L.carMake} value={carForm.make} onChange={(e) => setCarForm({ ...carForm, make: e.target.value })} />
                         <input className={inputClass} placeholder={L.carModel} value={carForm.model} onChange={(e) => setCarForm({ ...carForm, model: e.target.value })} />
                         <input className={inputClass} placeholder={L.carPlate} value={carForm.plate_number} onChange={(e) => setCarForm({ ...carForm, plate_number: e.target.value })} />
                         <input className={inputClass} type="number" placeholder={L.carYear} value={carForm.year} onChange={(e) => setCarForm({ ...carForm, year: e.target.value })} />
+                        <input className={inputClass} type="number" min="0" placeholder={L.carMileage} value={carForm.mileage} onChange={(e) => setCarForm({ ...carForm, mileage: e.target.value })} />
                         <div className="sm:col-span-2">
                           <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
                           <input className={inputClass} type="date" value={carForm.next_maintenance_date} onChange={(e) => setCarForm({ ...carForm, next_maintenance_date: e.target.value })} />

@@ -413,6 +413,8 @@ class WorkshopSettingsView(views.APIView):
             'slot_minutes': s.slot_minutes,
             'open_time': s.open_time.strftime('%H:%M'), 'close_time': s.close_time.strftime('%H:%M'),
             'working_days': s.day_list,
+            'service_interval_months': s.service_interval_months,
+            'service_interval_km': s.service_interval_km,
         }
 
     def get(self, request):
@@ -429,6 +431,8 @@ class WorkshopSettingsView(views.APIView):
             'daily_capacity': (1, 60, 'عدد السيارات في اليوم'),
             'max_per_slot': (1, 20, 'أقصى عدد في نفس الميعاد'),
             'slot_minutes': (15, 240, 'مدة الميعاد'),
+            'service_interval_months': (1, 36, 'فاصل الصيانة بالشهور'),
+            'service_interval_km': (1000, 100000, 'فاصل الصيانة بالكيلومترات'),
         }
         numbers = {}
         for field, (low, high, _label) in limits.items():

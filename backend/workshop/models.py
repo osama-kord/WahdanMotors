@@ -1,9 +1,19 @@
+import calendar
 from decimal import Decimal
 
 from django.db import models
 from django.utils import timezone
 
 from customers.models import Customer
+
+
+def add_months(day, months):
+    """نفس اليوم بعد عدد شهور، مع تثبيت اليوم على آخر يوم في الشهر لو مش موجود."""
+    month_index = day.month - 1 + months
+    year = day.year + month_index // 12
+    month = month_index % 12 + 1
+    last_day = calendar.monthrange(year, month)[1]
+    return day.replace(year=year, month=month, day=min(day.day, last_day))
 
 
 def next_number(model, prefix):
@@ -21,6 +31,7 @@ class Vehicle(models.Model):
     vin = models.CharField('رقم الشاسيه', max_length=40, blank=True)
     color = models.CharField('اللون', max_length=30, blank=True)
     mileage = models.PositiveIntegerField('العداد (كم)', null=True, blank=True)
+    last_service_mileage = models.PositiveIntegerField('عداد آخر صيانة (كم)', null=True, blank=True)
     next_maintenance_date = models.DateField('موعد الصيانة القادمة', null=True, blank=True)
     notes = models.TextField('ملاحظات', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -102,12 +113,36 @@ class WorkOrder(models.Model):
     def __str__(self):
         return f'{self.number} - {self.customer.name}'
 
+    CLOSED_STATUSES = ('done', 'delivered')
+
     def save(self, *args, **kwargs):
+        previous_status = None
+        if self.pk:
+            previous_status = (WorkOrder.objects.filter(pk=self.pk)
+                               .values_list('status', flat=True).first())
         if not self.number:
             self.number = next_number(WorkOrder, 'WO')
         if self.status in (self.Status.DONE, self.Status.DELIVERED) and not self.closed_at:
             self.closed_at = timezone.now()
         super().save(*args, **kwargs)
+        closing_now = (self.status in self.CLOSED_STATUSES
+                       and previous_status not in self.CLOSED_STATUSES)
+        if closing_now:
+            self.apply_service_close()
+
+    def apply_service_close(self):
+        """أمر الشغل اتقفل: نظبط موعد الصيانة القادم وعداد آخر صيانة على العربية."""
+        vehicle = self.vehicle
+        if vehicle is None:
+            return
+        months = WorkshopSettings.get_solo().service_interval_months or 6
+        closed_on = timezone.localdate(self.closed_at or timezone.now())
+        vehicle.next_maintenance_date = add_months(closed_on, months)
+        if self.mileage_in:
+            vehicle.last_service_mileage = self.mileage_in
+            if not vehicle.mileage or self.mileage_in > vehicle.mileage:
+                vehicle.mileage = self.mileage_in
+        vehicle.save()
 
     @property
     def labor_total(self):
@@ -284,6 +319,9 @@ class WorkshopSettings(models.Model):
     open_time = models.TimeField('بداية العمل', default='09:00')
     close_time = models.TimeField('نهاية العمل', default='18:00')
     working_days = models.CharField('أيام العمل (0=الاثنين ... 6=الأحد)', max_length=20, default='0,1,2,3,4,6')
+    # فاصل الصيانة الافتراضي: بيتستخدم لما أمر شغل يتقفل وفي حساب الاستحقاق بالكيلومترات
+    service_interval_months = models.PositiveIntegerField('فاصل الصيانة (شهور)', default=6)
+    service_interval_km = models.PositiveIntegerField('فاصل الصيانة (كم)', default=10000)
 
     class Meta:
         verbose_name = 'إعدادات الورشة'

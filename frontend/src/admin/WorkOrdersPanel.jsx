@@ -38,6 +38,16 @@ const T = {
       done: 'خلصان',
       delivered: 'اتسلم',
     },
+    // أسماء الحالات زي ما بتظهر في الشاشة (مش أسماء الفلاتر)
+    statusLabels: {
+      draft: 'مسودة',
+      open: 'مفتوح',
+      in_progress: 'جاري العمل',
+      waiting_parts: 'بانتظار قطع غيار',
+      done: 'تم العمل',
+      delivered: 'تم التسليم',
+      cancelled: 'ملغي',
+    },
     active: 'اللي في الورشة',
     openOnly: 'المفتوحة فقط',
     save: 'حفظ',
@@ -94,6 +104,15 @@ const T = {
       waiting_parts: 'Waiting for parts',
       done: 'Done',
       delivered: 'Delivered',
+    },
+    statusLabels: {
+      draft: 'Draft',
+      open: 'Open',
+      in_progress: 'In progress',
+      waiting_parts: 'Waiting for parts',
+      done: 'Done',
+      delivered: 'Delivered',
+      cancelled: 'Cancelled',
     },
     active: 'In the workshop',
     openOnly: 'Open only',
@@ -373,7 +392,7 @@ export default function WorkOrdersPanel() {
                     <label className="text-xs font-bold text-slate-500">{L.status}</label>
                     <select className={inputClass} value={selected.status} onChange={(e) => patch({ status: e.target.value })}>
                       {['draft', 'open', 'in_progress', 'waiting_parts', 'done', 'delivered', 'cancelled'].map((s) => (
-                        <option key={s} value={s}>{L.filters?.[s] || s}</option>
+                        <option key={s} value={s}>{L.statusLabels?.[s] || L.filters?.[s] || s}</option>
                       ))}
                     </select>
                   </div>

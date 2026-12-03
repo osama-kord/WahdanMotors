@@ -8,13 +8,52 @@ class VehicleSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     label = serializers.CharField(read_only=True)
     open_work_order = serializers.SerializerMethodField()
+    service_due = serializers.SerializerMethodField()
 
     class Meta:
         model = Vehicle
         fields = ['id', 'customer', 'customer_name', 'label', 'make', 'model', 'year',
-                  'plate_number', 'vin', 'color', 'mileage', 'next_maintenance_date', 'notes',
-                  'open_work_order', 'created_at']
+                  'plate_number', 'vin', 'color', 'mileage', 'last_service_mileage',
+                  'next_maintenance_date', 'notes', 'open_work_order', 'service_due',
+                  'created_at']
         read_only_fields = ['id', 'created_at']
+
+    def get_service_due(self, obj):
+        """سبب استحقاق الصيانة: بالتاريخ و/أو بالكيلومترات، حسب فاصل الصيانة في الإعدادات."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .models import WorkshopSettings
+
+        today = timezone.localdate()
+        settings_obj = WorkshopSettings.get_solo()
+        months = settings_obj.service_interval_months or 6
+        interval_km = settings_obj.service_interval_km or 0
+
+        reasons = []
+        date_due = obj.next_maintenance_date is not None and obj.next_maintenance_date <= today
+        if date_due:
+            reasons.append('date')
+        elif obj.next_maintenance_date and obj.next_maintenance_date <= today + timedelta(days=30):
+            reasons.append('soon')
+
+        km_due = False
+        km_left = None
+        if interval_km and obj.last_service_mileage is not None and obj.mileage is not None:
+            km_left = (obj.last_service_mileage + interval_km) - obj.mileage
+            if km_left <= 0:
+                km_due = True
+                reasons.append('km')
+
+        return {
+            'reasons': reasons,
+            'date_due': date_due,
+            'km_due': km_due,
+            'km_left': km_left,
+            'interval_months': months,
+            'interval_km': interval_km,
+        }
 
     def get_open_work_order(self, obj):
         """أمر الشغل المفتوح على العربية دي، لو فيه — عشان يبان إنها في الورشة."""

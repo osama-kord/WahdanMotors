@@ -36,6 +36,9 @@ const T = {
     due: 'محتاجين صيانة',
     overdue: 'فات الميعاد',
     soon: 'قريبًا',
+    kmDue: 'مستحقة بالكيلومترات',
+    kmOver: 'عدّت الفاصل بـ',
+    lastService: 'آخر صيانة',
     nextService: 'الصيانة القادمة',
     noDate: 'مفيش موعد',
     inWorkshop: 'في الورشة',
@@ -71,6 +74,9 @@ const T = {
     due: 'due for service',
     overdue: 'Overdue',
     soon: 'Due soon',
+    kmDue: 'Due by mileage',
+    kmOver: 'past the interval by',
+    lastService: 'Last service',
     nextService: 'Next service',
     noDate: 'No date',
     inWorkshop: 'In workshop',
@@ -78,7 +84,7 @@ const T = {
   },
 }
 
-const emptyForm = { customer: '', make: '', model: '', year: '', plate_number: '', vin: '', mileage: '' }
+const emptyForm = { customer: '', make: '', model: '', year: '', plate_number: '', vin: '' }
 
 export default function VehiclesPanel() {
   const { i18n } = useTranslation()
@@ -133,7 +139,6 @@ export default function VehiclesPanel() {
       await api.post('/admin/vehicles/', {
         ...form,
         year: form.year || null,
-        mileage: form.mileage || null,
       })
       setShowForm(false)
       setForm(emptyForm)
@@ -150,11 +155,26 @@ export default function VehiclesPanel() {
     return d.toLocaleDateString('en-CA')
   })()
 
-  const dueState = (iso) => {
-    if (!iso) return 'none'
-    if (iso < todayIso) return 'overdue'
-    if (iso <= soonIso) return 'soon'
-    return 'later'
+  // استحقاق العربية: بالتاريخ و/أو بالكيلومترات من آخر صيانة (الباك إند بيبعت الاتنين)
+  const dueInfo = (v) => {
+    const iso = v.next_maintenance_date
+    const due = v.service_due || {}
+    const dateDue = due.date_due !== undefined ? Boolean(due.date_due) : Boolean(iso && iso < todayIso)
+    const dateSoon = Array.isArray(due.reasons) ? due.reasons.includes('soon') : Boolean(iso && iso <= soonIso)
+    return {
+      dateDue,
+      dateSoon,
+      kmDue: Boolean(due.km_due),
+      kmLeft: typeof due.km_left === 'number' ? due.km_left : null,
+    }
+  }
+  const isDue = (v) => {
+    const d = dueInfo(v)
+    return d.dateDue || d.kmDue
+  }
+  const needsAttention = (v) => {
+    const d = dueInfo(v)
+    return d.dateDue || d.kmDue || d.dateSoon
   }
 
   // الأقرب صيانة الأول، والعربيات اللي ملهاش موعد في الآخر
@@ -163,13 +183,18 @@ export default function VehiclesPanel() {
     const bd = b.next_maintenance_date || ''
     const nameA = `${a.make} ${a.model}`
     const nameB = `${b.make} ${b.model}`
-    if (!ad && !bd) return nameA.localeCompare(nameB)
+    if (!ad && !bd) {
+      const ak = isDue(a) ? 0 : 1
+      const bk = isDue(b) ? 0 : 1
+      if (ak !== bk) return ak - bk
+      return nameA.localeCompare(nameB)
+    }
     if (!ad) return 1
     if (!bd) return -1
     if (ad === bd) return nameA.localeCompare(nameB)
     return ad < bd ? -1 : 1
   })
-  const dueCount = sorted.filter((v) => ['overdue', 'soon'].includes(dueState(v.next_maintenance_date))).length
+  const dueCount = sorted.filter(needsAttention).length
 
   return (
     <div>
@@ -196,7 +221,6 @@ export default function VehiclesPanel() {
           <input className={inputClass} type="number" placeholder={L.year} value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} />
           <input className={inputClass} placeholder={L.plate} value={form.plate_number} onChange={(e) => setForm({ ...form, plate_number: e.target.value })} />
           <input className={inputClass} placeholder={L.vin} value={form.vin} onChange={(e) => setForm({ ...form, vin: e.target.value })} />
-          <input className={inputClass} type="number" placeholder={L.mileage} value={form.mileage} onChange={(e) => setForm({ ...form, mileage: e.target.value })} />
           {formError && <p className="text-sm text-red-500 sm:col-span-3">{formError}</p>}
           <div className="flex gap-2 sm:col-span-3">
             <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white">{L.save}</button>
@@ -226,7 +250,9 @@ export default function VehiclesPanel() {
       {state === 'ready' && vehicles.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
 
       <div className="mt-4 grid gap-2">
-        {sorted.map((v) => (
+        {sorted.map((v) => {
+          const due = dueInfo(v)
+          return (
           <div key={v.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -247,10 +273,25 @@ export default function VehiclesPanel() {
               <span className="text-slate-500">
                 {L.nextService}: <span dir="ltr" className="font-semibold text-slate-700 dark:text-slate-200">{v.next_maintenance_date || L.noDate}</span>
               </span>
-              {dueState(v.next_maintenance_date) === 'overdue' && (
+              {v.last_service_mileage != null && (
+                <span className="text-slate-400">
+                  {L.lastService}: <span dir="ltr">{Number(v.last_service_mileage).toLocaleString()}</span> كم
+                </span>
+              )}
+              {due.dateDue && (
                 <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.overdue}</span>
               )}
-              {dueState(v.next_maintenance_date) === 'soon' && (
+              {due.kmDue && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
+                  {L.kmDue}
+                  {due.kmLeft !== null && (
+                    <span className="ms-1 font-normal">
+                      ({L.kmOver} <span dir="ltr">{Math.abs(due.kmLeft).toLocaleString()}</span> كم)
+                    </span>
+                  )}
+                </span>
+              )}
+              {due.dateSoon && !due.dateDue && (
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">{L.soon}</span>
               )}
               {v.open_work_order && (
@@ -287,7 +328,8 @@ export default function VehiclesPanel() {
               </div>
             )}
           </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )
