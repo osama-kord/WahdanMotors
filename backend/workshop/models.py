@@ -33,6 +33,9 @@ class Vehicle(models.Model):
     mileage = models.PositiveIntegerField('العداد (كم)', null=True, blank=True)
     last_service_mileage = models.PositiveIntegerField('عداد آخر صيانة (كم)', null=True, blank=True)
     next_maintenance_date = models.DateField('موعد الصيانة القادمة', null=True, blank=True)
+    # فاصل صيانة خاص بالعربية دي (فاضي = نستخدم الافتراضي بتاع الورشة)
+    service_interval_months = models.PositiveIntegerField('فاصل صيانة العربية (شهور)', null=True, blank=True)
+    service_interval_km = models.PositiveIntegerField('فاصل صيانة العربية (كم)', null=True, blank=True)
     notes = models.TextField('ملاحظات', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -48,6 +51,19 @@ class Vehicle(models.Model):
     @property
     def label(self):
         return str(self)
+
+    def effective_interval_months(self, workshop=None):
+        """(القيمة، مصدرها): فاصل العربية لو متسجل، وإلا الافتراضي بتاع الورشة."""
+        if self.service_interval_months:
+            return self.service_interval_months, 'vehicle'
+        workshop = workshop or WorkshopSettings.get_solo()
+        return workshop.service_interval_months or 6, 'workshop'
+
+    def effective_interval_km(self, workshop=None):
+        if self.service_interval_km:
+            return self.service_interval_km, 'vehicle'
+        workshop = workshop or WorkshopSettings.get_solo()
+        return workshop.service_interval_km or 0, 'workshop'
 
 
 class Part(models.Model):
@@ -137,7 +153,7 @@ class WorkOrder(models.Model):
         vehicle = self.vehicle
         if vehicle is None:
             return
-        months = WorkshopSettings.get_solo().service_interval_months or 6
+        months, _source = vehicle.effective_interval_months()
         closed_on = timezone.localdate(self.closed_at or timezone.now())
         vehicle.next_maintenance_date = add_months(closed_on, months)
         if self.mileage_in:

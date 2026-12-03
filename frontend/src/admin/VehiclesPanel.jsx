@@ -41,6 +41,11 @@ const T = {
     lastService: 'آخر صيانة',
     nextService: 'الصيانة القادمة',
     noDate: 'مفيش موعد',
+    everyMonths: (n) => `كل ${n} شهر`,
+    everyKm: (n) => `كل ${n} كم`,
+    ownInterval: 'فاصل خاص بالعربية',
+    defaultInterval: 'الفاصل الافتراضي للورشة',
+    intervalWord: 'الفاصل',
     inWorkshop: 'في الورشة',
     loading: 'بنجيب العربيات...',
   },
@@ -79,6 +84,11 @@ const T = {
     lastService: 'Last service',
     nextService: 'Next service',
     noDate: 'No date',
+    everyMonths: (n) => `every ${n} months`,
+    everyKm: (n) => `every ${n} km`,
+    ownInterval: "this car's own interval",
+    defaultInterval: 'workshop default interval',
+    intervalWord: 'Interval',
     inWorkshop: 'In workshop',
     loading: 'Loading cars...',
   },
@@ -166,6 +176,10 @@ export default function VehiclesPanel() {
       dateSoon,
       kmDue: Boolean(due.km_due),
       kmLeft: typeof due.km_left === 'number' ? due.km_left : null,
+      months: due.interval_months || null,
+      km: due.interval_km || null,
+      monthsOwn: due.interval_months_source === 'vehicle',
+      kmOwn: due.interval_km_source === 'vehicle',
     }
   }
   const isDue = (v) => {
@@ -278,8 +292,29 @@ export default function VehiclesPanel() {
                   {L.lastService}: <span dir="ltr">{Number(v.last_service_mileage).toLocaleString()}</span> كم
                 </span>
               )}
+              {(due.months || due.km) && (
+                <span className="text-slate-500" data-testid="interval-line">
+                  {L.intervalWord}:{' '}
+                  {due.months && (
+                    <span className={due.monthsOwn ? 'font-bold text-amber-700 dark:text-amber-400' : ''}>
+                      {L.everyMonths(due.months)} ({due.monthsOwn ? L.ownInterval : L.defaultInterval})
+                    </span>
+                  )}
+                  {due.months && due.km && ' · '}
+                  {due.km && (
+                    <span className={due.kmOwn ? 'font-bold text-amber-700 dark:text-amber-400' : ''}>
+                      {L.everyKm(due.km.toLocaleString())} ({due.kmOwn ? L.ownInterval : L.defaultInterval})
+                    </span>
+                  )}
+                </span>
+              )}
               {due.dateDue && (
-                <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.overdue}</span>
+                <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
+                  {L.overdue}
+                  {due.months && (
+                    <span className="ms-1 font-normal">({L.everyMonths(due.months)} · {due.monthsOwn ? L.ownInterval : L.defaultInterval})</span>
+                  )}
+                </span>
               )}
               {due.kmDue && (
                 <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
@@ -287,6 +322,11 @@ export default function VehiclesPanel() {
                   {due.kmLeft !== null && (
                     <span className="ms-1 font-normal">
                       ({L.kmOver} <span dir="ltr">{Math.abs(due.kmLeft).toLocaleString()}</span> كم)
+                    </span>
+                  )}
+                  {due.km && (
+                    <span className="ms-1 font-normal">
+                      · {L.everyKm(due.km.toLocaleString())} · {due.kmOwn ? L.ownInterval : L.defaultInterval}
                     </span>
                   )}
                 </span>

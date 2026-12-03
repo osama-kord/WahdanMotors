@@ -16,12 +16,51 @@ class VehicleSerializer(serializers.ModelSerializer):
         model = Vehicle
         fields = ['id', 'customer', 'customer_name', 'label', 'make', 'model', 'year',
                   'plate_number', 'vin', 'color', 'mileage', 'last_service_mileage',
-                  'next_maintenance_date', 'notes', 'open_work_order', 'service_due',
+                  'next_maintenance_date', 'service_interval_months', 'service_interval_km',
+                  'notes', 'open_work_order', 'service_due',
                   'created_at']
         read_only_fields = ['id', 'created_at']
+        extra_kwargs = {
+            'service_interval_months': {'error_messages': {
+                'invalid': 'فاصل الصيانة بالشهور لازم يكون رقم صحيح',
+                'min_value': 'فاصل الصيانة بالشهور لازم يكون بين 1 و 36',
+                'max_value': 'فاصل الصيانة بالشهور لازم يكون بين 1 و 36',
+            }},
+            'service_interval_km': {'error_messages': {
+                'invalid': 'فاصل الصيانة بالكيلومترات لازم يكون رقم صحيح',
+                'min_value': 'فاصل الصيانة بالكيلومترات لازم يكون بين 1000 و 100000',
+                'max_value': 'فاصل الصيانة بالكيلومترات لازم يكون بين 1000 و 100000',
+            }},
+        }
+
+    INTERVAL_LIMITS = {
+        'service_interval_months': (1, 36, 'فاصل الصيانة بالشهور'),
+        'service_interval_km': (1000, 100000, 'فاصل الصيانة بالكيلومترات'),
+    }
+
+    def to_internal_value(self, data):
+        # فاضي = استخدم الافتراضي بتاع الورشة، فنحوّل النص الفاضي لـ None قبل الفحص
+        if hasattr(data, 'copy'):
+            data = data.copy()
+        for field in self.INTERVAL_LIMITS:
+            if field in data and isinstance(data[field], str) and not data[field].strip():
+                data[field] = None
+        return super().to_internal_value(data)
+
+    def _validate_interval(self, field, value):
+        low, high, label = self.INTERVAL_LIMITS[field]
+        if value is not None and not (low <= value <= high):
+            raise serializers.ValidationError(f'{label} لازم يكون بين {low} و {high}')
+        return value
+
+    def validate_service_interval_months(self, value):
+        return self._validate_interval('service_interval_months', value)
+
+    def validate_service_interval_km(self, value):
+        return self._validate_interval('service_interval_km', value)
 
     def get_service_due(self, obj):
-        """سبب استحقاق الصيانة: بالتاريخ و/أو بالكيلومترات، حسب فاصل الصيانة في الإعدادات."""
+        """سبب استحقاق الصيانة: بالتاريخ و/أو بالكيلومترات، بفاصل العربية لو متسجل وإلا الافتراضي في الإعدادات."""
         from datetime import timedelta
 
         from django.utils import timezone
@@ -30,8 +69,8 @@ class VehicleSerializer(serializers.ModelSerializer):
 
         today = timezone.localdate()
         settings_obj = WorkshopSettings.get_solo()
-        months = settings_obj.service_interval_months or 6
-        interval_km = settings_obj.service_interval_km or 0
+        months, months_source = obj.effective_interval_months(settings_obj)
+        interval_km, km_source = obj.effective_interval_km(settings_obj)
 
         reasons = []
         date_due = obj.next_maintenance_date is not None and obj.next_maintenance_date <= today
@@ -55,6 +94,9 @@ class VehicleSerializer(serializers.ModelSerializer):
             'km_left': km_left,
             'interval_months': months,
             'interval_km': interval_km,
+            # مصدر كل فاصل: 'vehicle' (خاص بالعربية) أو 'workshop' (الافتراضي)
+            'interval_months_source': months_source,
+            'interval_km_source': km_source,
         }
 
     def get_open_work_order(self, obj):

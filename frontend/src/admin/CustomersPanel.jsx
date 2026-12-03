@@ -12,7 +12,7 @@ const inputClass =
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
 const emptyForm = { name: '', phone: '', notes: '' }
-const emptyCar = { make: '', model: '', year: '', plate_number: '', mileage: '', next_maintenance_date: '' }
+const emptyCar = { make: '', model: '', year: '', plate_number: '', mileage: '', next_maintenance_date: '', service_interval_months: '', service_interval_km: '' }
 
 const T = {
   ar: {
@@ -40,6 +40,13 @@ const T = {
     editCar: 'تعديل',
     carMileageError: 'العداد لازم يكون رقم صحيح',
     carRequired: 'الماركة والموديل مطلوبين',
+    intervalTitle: 'فاصل الصيانة الخاص بالعربية دي',
+    intervalHint: 'سيبه فاضي لو العربية على الفاصل الافتراضي للورشة (من الإعدادات).',
+    intervalMonths: 'كل كام شهر (1 - 36)',
+    intervalKm: 'كل كام كيلومتر (1000 - 100000)',
+    intervalDefault: 'الافتراضي',
+    intervalMonthsError: 'فاصل الصيانة بالشهور لازم يكون رقم صحيح بين 1 و 36',
+    intervalKmError: 'فاصل الصيانة بالكيلومترات لازم يكون رقم صحيح بين 1000 و 100000',
     savingCar: 'جاري الحفظ...',
     carsCount: 'عدد العربيات',
     unpaid: 'مستحق',
@@ -69,6 +76,13 @@ const T = {
     editCar: 'Edit',
     carMileageError: 'Odometer must be a whole number',
     carRequired: 'Make and model are required',
+    intervalTitle: 'Service interval for this car',
+    intervalHint: 'Leave blank to use the workshop default interval (from Settings).',
+    intervalMonths: 'Every how many months (1 - 36)',
+    intervalKm: 'Every how many km (1000 - 100000)',
+    intervalDefault: 'Default',
+    intervalMonthsError: 'Months interval must be a whole number from 1 to 36',
+    intervalKmError: 'Km interval must be a whole number from 1000 to 100000',
     savingCar: 'Saving...',
     carsCount: 'Cars',
     unpaid: 'Unpaid',
@@ -286,10 +300,28 @@ export default function CustomersPanel() {
       setCarError(L.carMileageError)
       return
     }
+    const parseInterval = (raw, low, high) => {
+      if (raw === '' || raw === null || raw === undefined) return { value: null }
+      const n = Number(raw)
+      if (!Number.isInteger(n) || n < low || n > high) return { error: true }
+      return { value: n }
+    }
+    const months = parseInterval(carForm.service_interval_months, 1, 36)
+    if (months.error) {
+      setCarError(L.intervalMonthsError)
+      return
+    }
+    const km = parseInterval(carForm.service_interval_km, 1000, 100000)
+    if (km.error) {
+      setCarError(L.intervalKmError)
+      return
+    }
     setCarSaving(true)
     setCarError('')
     try {
       const payload = {
+        service_interval_months: months.value,
+        service_interval_km: km.value,
         make: carForm.make.trim(),
         model: carForm.model.trim(),
         year: carForm.year || null,
@@ -305,8 +337,10 @@ export default function CustomersPanel() {
       setCarForm(null)
       load()
       api.get(`/admin/customers/${customerId}/history/`).then((r) => setDetail(r.data)).catch(() => {})
-    } catch {
-      setCarError(t('customers.saveError'))
+    } catch (err) {
+      const data = err?.response?.data
+      const apiMsg = data && (data.service_interval_months?.[0] || data.service_interval_km?.[0])
+      setCarError(apiMsg || t('customers.saveError'))
     } finally {
       setCarSaving(false)
     }
@@ -593,6 +627,11 @@ export default function CustomersPanel() {
                                         plate_number: v.plate_number || '',
                                         mileage: v.mileage ?? '',
                                         next_maintenance_date: v.next_maintenance_date || '',
+                                        service_interval_months: v.service_interval_months ?? '',
+                                        service_interval_km: v.service_interval_km ?? '',
+                                        // الافتراضي بيتعرف من الفاصل الحالي لو العربية ماشية عليه
+                                        default_months: v.service_due?.interval_months_source === 'workshop' ? v.service_due.interval_months : null,
+                                        default_km: v.service_due?.interval_km_source === 'workshop' ? v.service_due.interval_km : null,
                                       })
                                     }}
                                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
@@ -648,6 +687,41 @@ export default function CustomersPanel() {
                         <div className="sm:col-span-2">
                           <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
                           <input className={inputClass} type="date" value={carForm.next_maintenance_date} onChange={(e) => setCarForm({ ...carForm, next_maintenance_date: e.target.value })} />
+                        </div>
+                        <div className="rounded-xl border border-slate-200 p-3 sm:col-span-2 dark:border-slate-700">
+                          <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{L.intervalTitle}</p>
+                          <p className="mt-0.5 text-xs text-slate-500">{L.intervalHint}</p>
+                          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.intervalMonths}</label>
+                              <input
+                                className={inputClass}
+                                type="number"
+                                inputMode="numeric"
+                                min="1"
+                                max="36"
+                                dir="ltr"
+                                placeholder={carForm.default_months ? `${L.intervalDefault}: ${carForm.default_months}` : L.intervalDefault}
+                                value={carForm.service_interval_months}
+                                onChange={(e) => setCarForm({ ...carForm, service_interval_months: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.intervalKm}</label>
+                              <input
+                                className={inputClass}
+                                type="number"
+                                inputMode="numeric"
+                                min="1000"
+                                max="100000"
+                                step="500"
+                                dir="ltr"
+                                placeholder={carForm.default_km ? `${L.intervalDefault}: ${Number(carForm.default_km).toLocaleString()}` : L.intervalDefault}
+                                value={carForm.service_interval_km}
+                                onChange={(e) => setCarForm({ ...carForm, service_interval_km: e.target.value })}
+                              />
+                            </div>
+                          </div>
                         </div>
                         {carError && <p className="text-sm text-red-500 sm:col-span-2">{carError}</p>}
                         <div className="flex gap-2 sm:col-span-2">
