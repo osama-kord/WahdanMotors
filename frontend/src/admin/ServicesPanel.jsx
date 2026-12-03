@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
 import { money } from '../utils/money'
 
 const inputClass =
@@ -99,13 +100,27 @@ export default function ServicesPanel() {
 
   const remove = async (s) => {
     if (!window.confirm(t('service.confirmDelete', { name: s.name_ar }))) return
-    await api.delete(`/admin/services/${s.id}/`)
-    load()
+    const snapshot = services
+    setServices((list) => list.filter((row) => row.id !== s.id))
+    showToast(isAr ? 'تم حذف الخدمة' : 'Service deleted')
+    try {
+      await api.delete(`/admin/services/${s.id}/`)
+    } catch {
+      setServices(snapshot)
+      showToast(isAr ? 'مش قادرين نحذف الخدمة' : 'Could not delete the service', 'error')
+    }
   }
 
   const toggleActive = async (s) => {
-    await api.patch(`/admin/services/${s.id}/`, { is_active: !s.is_active })
-    load()
+    const next = !s.is_active
+    setServices((list) => list.map((row) => (row.id === s.id ? { ...row, is_active: next } : row)))
+    showToast(next ? (isAr ? 'تم إظهار الخدمة' : 'Service shown') : (isAr ? 'تم إخفاء الخدمة' : 'Service hidden'))
+    try {
+      await api.patch(`/admin/services/${s.id}/`, { is_active: next })
+    } catch {
+      setServices((list) => list.map((row) => (row.id === s.id ? { ...row, is_active: !next } : row)))
+      showToast(isAr ? 'مش قادرين نحفظ التغيير' : 'Could not save the change', 'error')
+    }
   }
 
   return (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
 
@@ -35,8 +36,8 @@ export default function BookingsPanel() {
   const [listState, setListState] = useState('loading')
   const [sources, setSources] = useState([])
 
-  const load = useCallback(() => {
-    setListState('loading')
+  const load = useCallback((opts = {}) => {
+    if (!opts.silent) setListState('loading')
     const query = filter === 'all' ? '' : `?status=${filter}`
     api
       .get(`/admin/bookings/${query}`)
@@ -59,8 +60,17 @@ export default function BookingsPanel() {
   }, [bookings])
 
   const changeStatus = async (id, status) => {
-    await api.patch(`/admin/bookings/${id}/`, { status })
-    load()
+    const previous = bookings.find((b) => b.id === id)?.status
+    // الحالة بتتغير في الكارت على طول، والطلب بيمشي في الخلفية
+    setBookings((list) => list.map((b) => (b.id === id ? { ...b, status } : b)))
+    showToast(isAr ? 'تم تحديث حالة الحجز' : 'Booking status updated')
+    try {
+      await api.patch(`/admin/bookings/${id}/`, { status })
+      load({ silent: true })
+    } catch {
+      setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: previous } : b)))
+      showToast(isAr ? 'مش قادرين نحدّث حالة الحجز' : 'Could not update the booking status', 'error')
+    }
   }
 
   return (
