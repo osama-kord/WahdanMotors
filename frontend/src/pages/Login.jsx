@@ -35,11 +35,21 @@ export default function Login() {
     }
     setState('loading')
     try {
-      await api.post('/auth/login/', { username: form.username, password: form.password })
+      // الدخول على الفري تير بياخد وقت (cold start + تشفير الباسورد)، فبنمهله أطول
+      await api.post('/auth/login/', { username: form.username, password: form.password }, { timeout: 60000 })
       window.dispatchEvent(new Event('auth-change'))
       navigate('/admin')
-    } catch {
-      setErrorMsg(t('admin.loginError'))
+    } catch (err) {
+      // لو المشكلة شبكة أو مهلة مش باسورد غلط، لازم نقول كده بدل رسالة مضللة
+      const timedOut = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message || '')
+      const offline = !err?.response
+      setErrorMsg(
+        timedOut || offline
+          ? (isAr
+              ? 'السيرفر بياخد وقت أطول من المعتاد. جرّب تدوس "دخول" تاني بعد لحظة.'
+              : 'The server is taking longer than usual. Try signing in again in a moment.')
+          : t('admin.loginError')
+      )
       setState('error')
     }
   }
