@@ -9,7 +9,8 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 import json
 
-from bookings.views import AdminBookingListView, AdminBookingUpdateView, BookingCreateView
+from bookings.views import (AdminBookingListView, AdminBookingSourcesView,
+                            AdminBookingUpdateView, BookingCreateView)
 from customers.views import CustomerDetailView, CustomerListCreateView, UpcomingMaintenanceView
 from favorites.views import FavoriteDetailView, FavoriteListCreateView
 from locations.views import LocationDetailView, LocationListView, LocationListCreateView
@@ -57,6 +58,7 @@ urlpatterns = [
     path('api/favorites/<int:pk>/', FavoriteDetailView.as_view()),
     path('api/bookings/', BookingCreateView.as_view()),
     path('api/admin/bookings/', AdminBookingListView.as_view()),
+    path('api/admin/bookings/sources/', AdminBookingSourcesView.as_view()),
     path('api/admin/bookings/<int:pk>/', AdminBookingUpdateView.as_view()),
     path('api/admin/customers/', CustomerListCreateView.as_view()),
     path('api/admin/customers/<int:pk>/', CustomerDetailView.as_view()),

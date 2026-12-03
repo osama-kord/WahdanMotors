@@ -13,12 +13,27 @@ const badgeClass = {
 
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
+const SOURCE_AR = {
+  direct: 'مباشر',
+  facebook: 'فيسبوك',
+  instagram: 'إنستجرام',
+  whatsapp: 'واتساب',
+  google: 'جوجل',
+}
+
+function sourceLabel(value, isAr) {
+  const key = (value || 'direct').trim().toLowerCase() || 'direct'
+  if (isAr) return SOURCE_AR[key] || key
+  return key === 'direct' ? 'Direct' : key
+}
+
 export default function BookingsPanel() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [bookings, setBookings] = useState([])
   const [filter, setFilter] = useState('all')
   const [listState, setListState] = useState('loading')
+  const [sources, setSources] = useState([])
 
   const load = useCallback(() => {
     setListState('loading')
@@ -35,6 +50,13 @@ export default function BookingsPanel() {
   useEffect(() => {
     load()
   }, [load])
+
+  useEffect(() => {
+    api
+      .get('/admin/bookings/sources/')
+      .then((res) => setSources(res.data.sources || []))
+      .catch(() => setSources([]))
+  }, [bookings])
 
   const changeStatus = async (id, status) => {
     await api.patch(`/admin/bookings/${id}/`, { status })
@@ -59,6 +81,22 @@ export default function BookingsPanel() {
         ))}
       </div>
 
+      {sources.length > 0 && (
+        <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className={labelClass}>{isAr ? 'الحجوزات حسب المصدر' : 'Bookings by source'}</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {sources.map((s) => (
+              <span
+                key={s.source}
+                className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200"
+              >
+                {sourceLabel(s.source, isAr)} · {s.count}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
       {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
       {listState === 'ready' && bookings.length === 0 && (
@@ -79,11 +117,17 @@ export default function BookingsPanel() {
                     {b.phone}
                   </div>
                 </div>
-                <span
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}
-                >
-                  {t(`admin.${b.status}`)}
-                </span>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span
+                    className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}
+                  >
+                    {t(`admin.${b.status}`)}
+                  </span>
+                  <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    {sourceLabel(b.source, isAr)}
+                    {b.utm_campaign ? ` · ${b.utm_campaign}` : ''}
+                  </span>
+                </div>
               </div>
 
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">

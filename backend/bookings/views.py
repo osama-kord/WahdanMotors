@@ -1,5 +1,8 @@
+from django.db.models import Count, Max
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from common.permissions import IsStaffUser
 from customers.models import Customer
@@ -7,6 +10,11 @@ from workshop.models import Vehicle
 from common.whatsapp import notify_owner
 from .models import Booking
 from .serializers import BookingAdminSerializer, BookingSerializer
+
+
+def clean_source(value):
+    """توحيد اسم المصدر: حروف صغيرة، من غير مسافات زيادة، وبحد أقصى ٦٠ حرف."""
+    return (value or '').strip().lower()[:60]
 
 
 def link_customer_and_vehicle(booking, car_type='', car_model='', plate_number=''):
@@ -48,6 +56,17 @@ class BookingCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         booking = serializer.save()
+        # المصدر: من الفورم، أو من باراميترات اللينك نفسه، وإلا "direct"
+        data = self.request.data if hasattr(self.request.data, 'get') else {}
+        params = self.request.query_params
+        source = clean_source(
+            data.get('source') or data.get('utm_source')
+            or params.get('utm_source') or params.get('source')
+        ) or 'direct'
+        booking.source = source
+        booking.utm_medium = clean_source(data.get('utm_medium') or params.get('utm_medium'))
+        booking.utm_campaign = (data.get('utm_campaign') or params.get('utm_campaign') or '').strip().lower()[:80]
+        booking.save(update_fields=['source', 'utm_medium', 'utm_campaign'])
         car = getattr(booking, '_car', {}) or {}
         link_customer_and_vehicle(booking, car.get('car_type', ''),
                                   car.get('car_model', ''), car.get('plate_number', ''))
@@ -59,6 +78,7 @@ class BookingCreateView(generics.CreateAPIView):
             f"🚗 السيارة: {booking.vehicle.label if booking.vehicle else '—'}\n"
             f"🔧 الخدمة: {booking.service.name_ar}\n"
             f"📅 الموعد: {booking.preferred_date} {booking.preferred_time}\n"
+            f"📣 المصدر: {booking.source}\n"
             f"🆔 رقم الحجز: #{booking.id}"
         )
         notify_owner(msg)
@@ -74,6 +94,27 @@ class AdminBookingListView(generics.ListAPIView):
         if status in Booking.Status.values:
             qs = qs.filter(status=status)
         return qs
+
+
+class AdminBookingSourcesView(APIView):
+    """عدد الحجوزات لكل مصدر — عشان نقدر نقول صرفنا كام وجالنا كام حجز."""
+
+    permission_classes = [IsStaffUser]
+
+    def get(self, request):
+        rows = (Booking.objects.values('source')
+                .annotate(count=Count('id'), last_at=Max('created_at')))
+        # الحجوزات القديمة مصدرها فاضي، فبتتحسب "direct" زي الجديدة بالظبط
+        merged = {}
+        for row in rows:
+            key = (row['source'] or 'direct').strip().lower() or 'direct'
+            item = merged.setdefault(key, {'source': key, 'count': 0, 'last_at': None})
+            item['count'] += row['count']
+            last = row['last_at']
+            if last and (item['last_at'] is None or last > item['last_at']):
+                item['last_at'] = last
+        sources = sorted(merged.values(), key=lambda item: (-item['count'], item['source']))
+        return Response({'sources': sources, 'total': Booking.objects.count()})
 
 
 class AdminBookingUpdateView(generics.RetrieveUpdateAPIView):
