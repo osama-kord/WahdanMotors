@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 
 from customers.models import Customer
 from workshop.models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
-                             Vehicle, WorkOrder, WorkshopSettings, add_months)
+                             Vehicle, WorkOrder, WorkOrderItem, WorkshopSettings, add_months)
 
 
 class MovementApiTests(APITestCase):
@@ -416,3 +416,69 @@ class StockIntegrityTests(APITestCase):
         self.client.patch(f'/api/admin/work-orders/{self.wo.id}/', {'status': 'cancelled'}, format='json')
         self.wo.refresh_from_db()
         self.assertEqual(self.wo.parts_total, Decimal('0'))
+
+
+class CancelledWorkOrderInvoiceTests(APITestCase):
+    """أمر شغل ملغي: الفاتورة بتتعمل بس لو فيه بند يستحق."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user('staff6', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل ملغي', phone='+201012345692')
+        self.wo = WorkOrder.objects.create(customer=self.customer, status='cancelled')
+
+    def _create_invoice(self):
+        return self.client.post(f'/api/admin/work-orders/{self.wo.id}/invoice/', {}, format='json')
+
+    def test_an_empty_cancelled_order_refuses_the_invoice(self):
+        res = self._create_invoice()
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('مفيش حاجة تتحسب', res.data['detail'])
+        self.assertEqual(Invoice.objects.count(), 0)
+
+    def test_a_cancelled_order_with_a_labour_line_still_gets_an_invoice(self):
+        WorkOrderItem.objects.create(work_order=self.wo, description='رسم تشخيص', quantity=1,
+                                     unit_price=150)
+        res = self._create_invoice()
+        self.assertEqual(res.status_code, 201)
+        invoice = Invoice.objects.get()
+        self.assertEqual(invoice.work_order_id, self.wo.id)
+        self.assertEqual(invoice.lines.count(), 1)
+        self.assertEqual(invoice.lines.first().description, 'رسم تشخيص')
+
+    def test_a_cancelled_order_with_a_part_still_gets_an_invoice(self):
+        part = Part.objects.create(code='DIAG-PART', name_ar='قطعة تشخيص', stock_qty=4,
+                                   sale_price=90, cost_price=50)
+        PartUsage.objects.create(work_order=self.wo, part=part, quantity=1)
+        res = self._create_invoice()
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(Invoice.objects.get().lines.count(), 1)
+
+    def test_returned_parts_alone_do_not_count_as_billable(self):
+        part = Part.objects.create(code='RET-PART', name_ar='قطعة مرتجعة', stock_qty=4,
+                                   sale_price=90, cost_price=50)
+        open_order = WorkOrder.objects.create(customer=self.customer, status='in_progress')
+        PartUsage.objects.create(work_order=open_order, part=part, quantity=1)
+        open_order.status = 'cancelled'
+        open_order.save()  # الإلغاء بيرجع القطع للمخزن
+        res = self.client.post(f'/api/admin/work-orders/{open_order.id}/invoice/', {}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('مفيش حاجة تتحسب', res.data['detail'])
+        self.assertEqual(Invoice.objects.count(), 0)
+
+    def test_parts_cannot_be_issued_to_a_cancelled_order(self):
+        part = Part.objects.create(code='CANC-PART', name_ar='قطعة ملغي', stock_qty=4,
+                                   sale_price=90, cost_price=50)
+        res = self.client.post(f'/api/admin/work-orders/{self.wo.id}/parts/',
+                               {'work_order': self.wo.id, 'part': part.id, 'quantity': 1},
+                               format='json')
+        self.assertEqual(res.status_code, 400)
+        part.refresh_from_db()
+        self.assertEqual(part.stock_qty, 4)
+
+    def test_an_open_order_with_no_lines_is_unchanged(self):
+        self.wo.status = 'open'
+        self.wo.save()
+        res = self._create_invoice()
+        self.assertEqual(res.status_code, 201)

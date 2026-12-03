@@ -295,19 +295,31 @@ class WorkOrderInvoiceView(views.APIView):
     permission_classes = [IsStaffUser]
 
     def post(self, request, pk):
-        wo = get_object_or_404(WorkOrder.objects.prefetch_related('items', 'part_usages'), pk=pk)
+        wo = get_object_or_404(WorkOrder.objects.prefetch_related('items', 'part_usages__part'), pk=pk)
         existing = wo.invoices.first()
         if existing:
             return Response({'detail': f'فيه فاتورة بالفعل لأمر الشغل ده: {existing.number}'},
                             status=status.HTTP_400_BAD_REQUEST)
+
+        items = list(wo.items.all())
+        # القطع اللي رجعت للمخزن (أمر ملغي) مش بتتحسب على العميل
+        usages = [u for u in wo.part_usages.all() if u.returned_at is None]
+
+        # أمر شغل ملغي من غير أي بند: مفيش حاجة تتحسب، فالفاتورة هتطلع فاضية
+        if wo.status == WorkOrder.Status.CANCELLED and not items and not usages:
+            return Response({'detail': 'أمر الشغل ده ملغي ومفيهوش أي بنود (أجرة أو قطع غيار)، '
+                                       'فمفيش حاجة تتحسب على العميل. ضيف بند أجرة الأول لو فيه '
+                                       'رسم تشخيص مثلًا، وبعدها اعمل الفاتورة.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
         invoice = Invoice.objects.create(
             work_order=wo, customer=wo.customer, vehicle=wo.vehicle,
             tax_rate=wo.tax_rate, discount=wo.discount,
         )
-        for item in wo.items.all():
+        for item in items:
             InvoiceLine.objects.create(invoice=invoice, description=item.description,
                                        quantity=item.quantity, unit_price=item.unit_price)
-        for usage in wo.part_usages.all():
+        for usage in usages:
             InvoiceLine.objects.create(invoice=invoice, description=f'{usage.part.name_ar} ({usage.part.code})',
                                        quantity=usage.quantity, unit_price=usage.unit_price)
         return Response(InvoiceSerializer(invoice).data, status=status.HTTP_201_CREATED)
