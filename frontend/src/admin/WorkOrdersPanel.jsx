@@ -38,6 +38,7 @@ const T = {
       done: 'خلصان',
       delivered: 'اتسلم',
     },
+    active: 'اللي في الورشة',
     openOnly: 'المفتوحة فقط',
     save: 'حفظ',
     saving: 'بيتحفظ...',
@@ -93,6 +94,7 @@ const T = {
       done: 'Done',
       delivered: 'Delivered',
     },
+    active: 'In the workshop',
     openOnly: 'Open only',
     save: 'Save',
     saving: 'Saving...',
@@ -133,7 +135,7 @@ export default function WorkOrdersPanel() {
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
   const [orders, setOrders] = useState([])
   const [state, setState] = useState('loading')
-  const [filter, setFilter] = useState('open')
+  const [filter, setFilter] = useState('active')
   const [customers, setCustomers] = useState([])
   const [vehicles, setVehicles] = useState([])
   const [parts, setParts] = useState([])
@@ -148,7 +150,7 @@ export default function WorkOrdersPanel() {
 
   const load = useCallback(() => {
     setState('loading')
-    const q = filter === 'open' ? '?open=1' : filter === 'all' ? '' : `?status=${filter}`
+    const q = filter === 'active' ? '?open=1' : filter === 'all' ? '' : `?status=${filter}`
     api
       .get(`/admin/work-orders/${q}`)
       .then((res) => {
@@ -314,13 +316,13 @@ export default function WorkOrdersPanel() {
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {['open', 'all', 'in_progress', 'waiting_parts', 'done', 'delivered'].map((f) => (
+        {['active', 'open', 'all', 'in_progress', 'waiting_parts', 'done', 'delivered'].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
           >
-            {f === 'open' ? L.openOnly : f === 'all' ? L.none : (L.filters?.[f] || f)}
+            {f === 'active' ? L.active : f === 'open' ? L.openOnly : f === 'all' ? L.none : (L.filters?.[f] || f)}
           </button>
         ))}
       </div>
