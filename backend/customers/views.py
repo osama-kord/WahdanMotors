@@ -22,9 +22,13 @@ class CustomerListCreateView(generics.ListCreateAPIView):
         search = self.request.query_params.get('search', '').strip()
         if search:
             from django.db.models import Q
+            # العربية بقت في جدول السيارات، فالبحث باللوحة بيمشي على علاقة الـ vehicles
             qs = qs.filter(
-                Q(name__icontains=search) | Q(phone__icontains=search) | Q(plate_number__icontains=search)
-            )
+                Q(name__icontains=search) | Q(phone__icontains=search)
+                | Q(vehicles__plate_number__icontains=search)
+            ).distinct()
+        if self.request.query_params.get('favorite') in ('1', 'true', 'yes'):
+            qs = qs.filter(is_favorite=True)
         return qs
 
     def perform_create(self, serializer):

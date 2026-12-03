@@ -12,7 +12,6 @@ import json
 from bookings.views import (AdminBookingListView, AdminBookingSourcesView,
                             AdminBookingUpdateView, BookingCreateView)
 from customers.views import CustomerDetailView, CustomerListCreateView, UpcomingMaintenanceView
-from favorites.views import FavoriteDetailView, FavoriteListCreateView
 from locations.views import LocationDetailView, LocationListView, LocationListCreateView
 from reminders.views import SendWhatsAppView
 from workshop.views import (AvailabilityView, CustomerHistoryView, InvoiceDetailView, InvoiceLineDetailView,
@@ -54,8 +53,6 @@ urlpatterns = [
     path('api/locations/', LocationListView.as_view()),
     path('api/admin/locations/', LocationListCreateView.as_view()),
     path('api/admin/locations/<int:pk>/', LocationDetailView.as_view()),
-    path('api/favorites/', FavoriteListCreateView.as_view()),
-    path('api/favorites/<int:pk>/', FavoriteDetailView.as_view()),
     path('api/bookings/', BookingCreateView.as_view()),
     path('api/admin/bookings/', AdminBookingListView.as_view()),
     path('api/admin/bookings/sources/', AdminBookingSourcesView.as_view()),

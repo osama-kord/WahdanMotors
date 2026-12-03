@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import BookingsPanel from './BookingsPanel'
 import CustomersPanel from './CustomersPanel'
-import Favorites from '../pages/Favorites'
 import RemindersPanel from './RemindersPanel'
 import LocationPanel from './LocationPanel'
 import ServicesPanel from './ServicesPanel'
@@ -112,7 +111,6 @@ export default function AdminDashboard() {
     { key: 'parts', label: t('admin.tabParts') },
     { key: 'invoices', label: t('admin.tabInvoices') },
     { key: 'reminders', label: t('admin.tabReminders') },
-    { key: 'favorites', label: t('admin.tabFavorites') },
     ...(isAdmin
       ? [
           { key: 'location', label: t('admin.tabLocation') },
@@ -162,7 +160,6 @@ export default function AdminDashboard() {
       {tab === 'bookings' && <BookingsPanel />}
       {tab === 'customers' && <CustomersPanel />}
       {tab === 'reminders' && <RemindersPanel />}
-      {tab === 'favorites' && <Favorites />}
       {tab === 'location' && <LocationPanel />}
       {tab === 'services' && <ServicesPanel />}
       {tab === 'gallery' && <GalleryPanel />}

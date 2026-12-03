@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faStar } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
 import { waLink } from '../utils/whatsapp'
 
@@ -72,6 +74,7 @@ export default function CustomersPanel() {
   const [customers, setCustomers] = useState([])
   const [listState, setListState] = useState('loading')
   const [search, setSearch] = useState('')
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm)
@@ -94,7 +97,11 @@ export default function CustomersPanel() {
     let cancelled = false
     const run = (attempt) => {
       setListState('loading')
-      const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
+      const params = new URLSearchParams()
+      if (search.trim()) params.set('search', search.trim())
+      if (onlyFavorites) params.set('favorite', '1')
+      const qs = params.toString()
+      const query = qs ? `?${qs}` : ''
       api
         .get(`/admin/customers/${query}`)
         .then((res) => {
@@ -121,7 +128,7 @@ export default function CustomersPanel() {
     }
     run(0)
     return () => { cancelled = true }
-  }, [search, reloadKey, isAr])
+  }, [search, onlyFavorites, reloadKey, isAr])
 
   useEffect(() => {
     const cleanup = load()
@@ -270,6 +277,18 @@ export default function CustomersPanel() {
     }
   }
 
+  const toggleFavorite = async (customer) => {
+    const next = !customer.is_favorite
+    setCustomers((list) => list.map((c) => (c.id === customer.id ? { ...c, is_favorite: next } : c)))
+    try {
+      await api.patch(`/admin/customers/${customer.id}/`, { is_favorite: next })
+      setReloadKey((k) => k + 1)
+    } catch {
+      setCustomers((list) => list.map((c) => (c.id === customer.id ? { ...c, is_favorite: !next } : c)))
+      setListError(isAr ? 'مش قادرين نحفظ النجمة' : 'Could not save the star')
+    }
+  }
+
   const carBlocks = detail?.vehicles || []
 
   return (
@@ -281,6 +300,17 @@ export default function CustomersPanel() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <button
+          onClick={() => setOnlyFavorites((v) => !v)}
+          className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
+            onlyFavorites
+              ? 'border-amber-500 bg-amber-500 text-white'
+              : 'border-slate-300 bg-white text-slate-700 hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+          }`}
+        >
+          <FontAwesomeIcon icon={faStar} />
+          {isAr ? 'المفضلين' : 'Favorites'}
+        </button>
         <button
           onClick={openAdd}
           className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
@@ -360,11 +390,26 @@ export default function CustomersPanel() {
                 key={c.id}
                 className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
               >
-                <div className="min-w-0">
-                  <div className="text-base font-black leading-tight">{c.name}</div>
-                  <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
-                    {c.phone}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-base font-black leading-tight">{c.name}</div>
+                    <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
+                      {c.phone}
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(c)}
+                    aria-label={isAr ? 'تمييز العميل كمفضل' : 'Mark customer as favorite'}
+                    aria-pressed={!!c.is_favorite}
+                    className={`shrink-0 rounded-full p-2 transition ${
+                      c.is_favorite
+                        ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-slate-800'
+                        : 'text-slate-300 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <FontAwesomeIcon icon={faStar} />
+                  </button>
                 </div>
 
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
