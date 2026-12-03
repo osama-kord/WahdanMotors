@@ -129,6 +129,8 @@ class WorkOrder(models.Model):
                        and previous_status not in self.CLOSED_STATUSES)
         if closing_now:
             self.apply_service_close()
+        if self.status == self.Status.CANCELLED and previous_status != self.Status.CANCELLED:
+            self.return_parts()
 
     def apply_service_close(self):
         """أمر الشغل اتقفل: نظبط موعد الصيانة القادم وعداد آخر صيانة على العربية."""
@@ -150,7 +152,20 @@ class WorkOrder(models.Model):
 
     @property
     def parts_total(self):
-        return sum((p.total for p in self.part_usages.all()), Decimal('0'))
+        return sum((p.total for p in self.part_usages.all() if p.returned_at is None), Decimal('0'))
+
+    def return_parts(self):
+        """إلغاء أمر شغل: القطع المصروفة بترجع للمخزن بحركة إضافة واضحة."""
+        for usage in self.part_usages.filter(returned_at__isnull=True).select_related('part'):
+            part = usage.part
+            part.stock_qty = part.stock_qty + usage.quantity
+            part.save(update_fields=['stock_qty'])
+            StockMovement.objects.create(
+                part=part, kind=StockMovement.Kind.IN, quantity=usage.quantity,
+                reason=f'إرجاع قطع غيار — إلغاء أمر شغل {self.number}', work_order=self,
+            )
+            usage.returned_at = timezone.now()
+            usage.save(update_fields=['returned_at'])
 
     @property
     def subtotal(self):
@@ -211,6 +226,7 @@ class PartUsage(models.Model):
     part = models.ForeignKey(Part, on_delete=models.PROTECT, related_name='usages')
     quantity = models.PositiveIntegerField('الكمية', default=1)
     unit_price = models.DecimalField('سعر البيع', max_digits=10, decimal_places=2, default=0)
+    returned_at = models.DateTimeField('تاريخ الإرجاع', null=True, blank=True)
 
     class Meta:
         ordering = ['id']
@@ -290,6 +306,40 @@ class Invoice(models.Model):
     @property
     def balance(self):
         return (self.total - (self.amount_paid or Decimal('0'))).quantize(Decimal('0.01'))
+
+    def recorded_payments(self):
+        """إجمالي الدفعات المسجلة فعليًا على الفاتورة."""
+        from django.db.models import Sum
+        return (self.payments.aggregate(total=Sum('amount'))['total'] or Decimal('0')).quantize(Decimal('0.01'))
+
+    def recalc_amount_paid(self):
+        """المدفوع بيتحسب من الدفعات بس — مفيش رقم بيتكتب بالإيد."""
+        paid = self.recorded_payments()
+        self.amount_paid = paid
+        if self.status != self.Status.VOID:
+            if self.total > 0 and paid >= self.total:
+                self.status = self.Status.PAID
+            elif self.status == self.Status.PAID and paid < self.total:
+                self.status = self.Status.SENT
+        self.save(update_fields=['amount_paid', 'status'])
+        return paid
+
+
+class InvoicePayment(models.Model):
+    """دفعة على فاتورة. المدفوع على الفاتورة بيتحسب من الدفعات دي."""
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='payments')
+    amount = models.DecimalField('المبلغ', max_digits=10, decimal_places=2)
+    paid_at = models.DateTimeField('تاريخ الدفع', default=timezone.now)
+    note = models.CharField('ملاحظة', max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-paid_at', '-id']
+        verbose_name = 'دفعة'
+        verbose_name_plural = 'الدفعات'
+
+    def __str__(self):
+        return f'{self.invoice.number} - {self.amount}'
 
 
 class InvoiceLine(models.Model):

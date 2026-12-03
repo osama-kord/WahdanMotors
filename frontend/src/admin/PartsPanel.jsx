@@ -19,6 +19,7 @@ const T = {
     cost: 'التكلفة',
     price: 'سعر البيع',
     stock: 'الرصيد',
+    stockLocked: '(بيتغير من حركات المخزن)',
     reorder: 'حد الطلب',
     location: 'المكان',
     value: 'قيمة المخزون',
@@ -58,6 +59,7 @@ const T = {
     cost: 'Cost',
     price: 'Sale price',
     stock: 'Qty',
+    stockLocked: '(changed by stock movements)',
     reorder: 'Reorder at',
     location: 'Location',
     value: 'Stock value',
@@ -154,15 +156,19 @@ export default function PartsPanel() {
       ...form,
       cost_price: form.cost_price || 0,
       sale_price: form.sale_price || 0,
-      stock_qty: form.stock_qty === '' ? 0 : form.stock_qty,
     }
+    if (!editingId) payload.stock_qty = form.stock_qty === '' ? 0 : form.stock_qty
     try {
-      if (editingId) await api.patch(`/admin/parts/${editingId}/`, payload)
-      else await api.post('/admin/parts/', payload)
+      if (editingId) {
+        delete payload.stock_qty
+        await api.patch(`/admin/parts/${editingId}/`, payload)
+      } else {
+        await api.post('/admin/parts/', payload)
+      }
       setShowForm(false)
       load()
-    } catch {
-      setFormError(L.error)
+    } catch (err) {
+      setFormError(err?.response?.data?.detail || L.error)
     }
   }
 
@@ -251,7 +257,15 @@ export default function PartsPanel() {
           <input className={inputClass} placeholder={L.unit} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
           <input className={inputClass} type="number" step="0.01" placeholder={L.cost} value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
           <input className={inputClass} type="number" step="0.01" placeholder={L.price} value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
-          <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
+          {editingId ? (
+            <div className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
+              <span className="text-xs font-bold text-slate-500">{L.stock}: </span>
+              <b>{form.stock_qty}</b>
+              <span className="ms-2 text-xs text-slate-400">{L.stockLocked}</span>
+            </div>
+          ) : (
+            <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
+          )}
           <input className={inputClass} type="number" placeholder={L.reorder} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
           <input className={inputClass} placeholder={L.location} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
           {formError && <p className="text-sm text-red-500 sm:col-span-3">{formError}</p>}

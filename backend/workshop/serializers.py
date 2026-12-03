@@ -1,7 +1,9 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
-from .models import (Invoice, InvoiceLine, Part, PartUsage, StockMovement, Vehicle,
-                     WorkOrder, WorkOrderItem)
+from .models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
+                     Vehicle, WorkOrder, WorkOrderItem)
 
 
 class VehicleSerializer(serializers.ModelSerializer):
@@ -80,7 +82,8 @@ class PartSerializer(serializers.ModelSerializer):
         fields = ['id', 'code', 'name_ar', 'name_en', 'unit', 'cost_price', 'sale_price',
                   'stock_qty', 'reorder_level', 'location', 'is_active', 'low_stock',
                   'stock_value', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        # الرصيد بيتغير من حركات المخزن بس (إضافة/صرف/جرد)، مش من تعديل القطعة
+        read_only_fields = ['id', 'created_at', 'stock_qty']
 
 
 class StockMovementSerializer(serializers.ModelSerializer):
@@ -112,8 +115,9 @@ class PartUsageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PartUsage
-        fields = ['id', 'work_order', 'part', 'part_name', 'quantity', 'unit_price', 'total']
-        read_only_fields = ['id']
+        fields = ['id', 'work_order', 'part', 'part_name', 'quantity', 'unit_price', 'total',
+                  'returned_at']
+        read_only_fields = ['id', 'returned_at']
 
     def validate(self, attrs):
         part = attrs.get('part') or getattr(self.instance, 'part', None)
@@ -139,6 +143,15 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     invoice_count = serializers.IntegerField(source='invoices.count', read_only=True)
 
+    def validate_status(self, value):
+        """أمر الشغل الملغي نهائي: القطع رجعت للمخزن، فمينفعش يتفتح تاني."""
+        if self.instance is not None and self.instance.status == WorkOrder.Status.CANCELLED \
+                and value != WorkOrder.Status.CANCELLED:
+            raise serializers.ValidationError(
+                'أمر الشغل ده ملغي والقطع رجعت للمخزن، فمينفعش يتفتح تاني. اعمل أمر شغل جديد.'
+            )
+        return value
+
     class Meta:
         model = WorkOrder
         fields = ['id', 'number', 'customer', 'customer_name', 'customer_phone', 'vehicle',
@@ -158,12 +171,20 @@ class InvoiceLineSerializer(serializers.ModelSerializer):
         read_only_fields = ['id']
 
 
+class InvoicePaymentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InvoicePayment
+        fields = ['id', 'amount', 'paid_at', 'note', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
 class InvoiceSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
     work_order_number = serializers.CharField(source='work_order.number', read_only=True, default='')
     lines = InvoiceLineSerializer(many=True, read_only=True)
+    payments = InvoicePaymentSerializer(many=True, read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
     subtotal = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     tax_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
@@ -175,5 +196,21 @@ class InvoiceSerializer(serializers.ModelSerializer):
         fields = ['id', 'number', 'public_token', 'work_order', 'work_order_number', 'customer', 'customer_name',
                   'customer_phone', 'vehicle', 'vehicle_label', 'issued_at', 'due_at', 'status',
                   'status_label', 'tax_rate', 'discount', 'amount_paid', 'notes', 'lines',
-                  'subtotal', 'tax_amount', 'total', 'balance', 'created_at']
-        read_only_fields = ['id', 'number', 'created_at']
+                  'payments', 'subtotal', 'tax_amount', 'total', 'balance', 'created_at']
+        # المدفوع بيتحسب من الدفعات، فمش بيتكتب من الـ API
+        read_only_fields = ['id', 'number', 'created_at', 'amount_paid']
+
+    def validate(self, attrs):
+        """الفاتورة مابتبقاش مدفوعة غير لما الدفعات المسجلة تغطي الإجمالي."""
+        new_status = attrs.get('status')
+        if new_status != Invoice.Status.PAID:
+            return attrs
+        invoice = self.instance
+        total = invoice.total if invoice is not None else Decimal('0')
+        recorded = invoice.recorded_payments() if invoice is not None else Decimal('0')
+        if recorded < total:
+            raise serializers.ValidationError({
+                'status': 'الفاتورة مابقتش مدفوعة من غير دفعات مسجلة. سجّل الدفعة الأول '
+                          f'(المسجل {recorded} من {total}).'
+            })
+        return attrs

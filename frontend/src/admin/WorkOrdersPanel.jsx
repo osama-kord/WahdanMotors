@@ -39,6 +39,7 @@ const T = {
       delivered: 'اتسلم',
     },
     // أسماء الحالات زي ما بتظهر في الشاشة (مش أسماء الفلاتر)
+    returned: 'مرتجعة للمخزن',
     statusLabels: {
       draft: 'مسودة',
       open: 'مفتوح',
@@ -105,6 +106,7 @@ const T = {
       done: 'Done',
       delivered: 'Delivered',
     },
+    returned: 'Returned to stock',
     statusLabels: {
       draft: 'Draft',
       open: 'Open',
@@ -452,7 +454,14 @@ export default function WorkOrdersPanel() {
                   <tbody>
                     {selected.part_usages.map((u) => (
                       <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800">
-                        <td className="py-1.5">{u.part_name}</td>
+                        <td className="py-1.5">
+                          {u.part_name}
+                          {u.returned_at && (
+                            <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {L.returned}
+                            </span>
+                          )}
+                        </td>
                         <td className="py-1.5 text-center">{u.quantity}</td>
                         <td className="py-1.5 text-end">{Number(u.unit_price).toLocaleString()}</td>
                         <td className="py-1.5 text-end font-bold">{Number(u.total).toLocaleString()}</td>

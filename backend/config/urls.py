@@ -5,8 +5,6 @@ import mimetypes
 
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.urls import re_path, path
-from django.views.decorators.http import require_POST
-from django.views.decorators.csrf import csrf_exempt
 import json
 
 from bookings.views import (AdminBookingListView, AdminBookingSourcesView,
@@ -31,15 +29,6 @@ def health(request):
     return JsonResponse({'status': 'ok', 'project': 'WahdanMotors'})
 
 
-@csrf_exempt
-@require_POST
-def test_whatsapp(request):
-    """Test endpoint — sends a WhatsApp test message to the owner."""
-    from common.whatsapp import notify_owner
-    ok = notify_owner('🧪 اختبار: وهدان موتورز — الإشعارات شغّالة!')
-    return JsonResponse({'sent': ok})
-
-
 urlpatterns = [
     path('django-admin/', admin.site.urls),
     path('api/health/', health),
@@ -62,7 +51,6 @@ urlpatterns = [
     path('api/admin/customers/<int:pk>/history/', CustomerHistoryView.as_view()),
     path('api/admin/reminders/', UpcomingMaintenanceView.as_view()),
     path('api/admin/send-whatsapp/', SendWhatsAppView.as_view()),
-    path('api/admin/test-whatsapp/', test_whatsapp),
     path('api/availability/', AvailabilityView.as_view()),
     path('api/invoices/<str:token>/', PublicInvoiceView.as_view()),
     path('api/admin/vehicles/', VehicleListCreateView.as_view()),
