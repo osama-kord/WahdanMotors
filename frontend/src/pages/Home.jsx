@@ -109,13 +109,14 @@ export default function Home() {
 
       {/* ══════════════════ HERO ══════════════════ */}
       <section className="relative min-h-[92vh] flex items-center overflow-hidden bg-slate-950 text-white">
-        {/* background */}
+        {/* background — الصورة واضحة، والتعتيم بس ورا النص */}
         <img
           src={workshopHero}
           alt={t('brand')}
-          className="absolute inset-0 h-full w-full object-cover opacity-30"
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ filter: 'brightness(1.24) contrast(1.06) saturate(1.05)' }}
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-950/70 to-amber-950/60" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/40 via-slate-950/10 to-slate-950/30" />
         <div className="particles" />
 
         {/* decorative gear */}
@@ -130,7 +131,13 @@ export default function Home() {
         />
 
         <div className="relative mx-auto w-full max-w-6xl px-4 py-24 lg:py-32">
-          <div className="max-w-3xl">
+          <div className="relative max-w-3xl">
+            {/* هالة خفيفة ورا النص لوحده، مش على الصورة كلها */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-6 -inset-y-10 rounded-[3rem] bg-slate-950/65 blur-3xl sm:-inset-x-12 sm:-inset-y-12 sm:bg-slate-950/60"
+            />
+            <div className="relative">
             {/* badge */}
             <span className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/15 px-4 py-1.5 text-sm font-bold text-amber-300 backdrop-blur-sm mb-6">
               <FontAwesomeIcon icon={faShieldHalved} />
@@ -138,7 +145,7 @@ export default function Home() {
             </span>
 
             {/* headline */}
-            <h1 className="animate-fade-up-delay-1 text-4xl font-black leading-tight md:text-6xl lg:text-7xl mb-6">
+            <h1 className="animate-fade-up-delay-1 text-4xl font-black leading-tight md:text-6xl lg:text-7xl mb-6 [text-shadow:0_2px_24px_rgba(2,6,23,0.6)]">
               {isAr ? (
                 <>
                   سيارتك تستاهل{' '}
@@ -152,7 +159,7 @@ export default function Home() {
               )}
             </h1>
 
-            <p className="animate-fade-up-delay-2 max-w-xl text-lg text-slate-300 leading-relaxed mb-8">
+            <p className="animate-fade-up-delay-2 max-w-xl text-lg text-slate-200 leading-relaxed mb-8 [text-shadow:0_1px_14px_rgba(2,6,23,0.65)]">
               {t('landing.heroSubtitle')}
             </p>
 
@@ -182,6 +189,7 @@ export default function Home() {
                   {b}
                 </span>
               ))}
+            </div>
             </div>
           </div>
         </div>
