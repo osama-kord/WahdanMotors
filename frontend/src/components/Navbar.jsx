@@ -51,7 +51,6 @@ export default function Navbar({ theme, onToggleTheme }) {
     { to: '/contact',  label: t('nav.contact') },
     ...(isStaff
       ? [
-          { to: '/favorites', label: t('nav.favorites') },
           { to: '/admin',     label: t('nav.admin') },
         ]
       : []),

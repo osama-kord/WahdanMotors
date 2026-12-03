@@ -11,7 +11,8 @@ class CustomerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Customer
-        fields = ['id', 'name', 'phone', 'notes', 'created_at', 'vehicles', 'vehicle_count']
+        fields = ['id', 'name', 'phone', 'notes', 'is_favorite', 'created_at',
+                  'vehicles', 'vehicle_count']
         read_only_fields = ['id', 'created_at']
 
     def validate_phone(self, value):
