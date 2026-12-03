@@ -30,11 +30,16 @@ class PartSerializer(serializers.ModelSerializer):
 
 class StockMovementSerializer(serializers.ModelSerializer):
     part_name = serializers.CharField(source='part.name_ar', read_only=True)
+    work_order_number = serializers.SerializerMethodField()
 
     class Meta:
         model = StockMovement
-        fields = ['id', 'part', 'part_name', 'kind', 'quantity', 'reason', 'work_order', 'created_at']
+        fields = ['id', 'part', 'part_name', 'kind', 'quantity', 'reason', 'work_order',
+                  'work_order_number', 'created_at']
         read_only_fields = ['id', 'created_at']
+
+    def get_work_order_number(self, obj):
+        return obj.work_order.number if obj.work_order_id else None
 
 
 class WorkOrderItemSerializer(serializers.ModelSerializer):
@@ -60,7 +65,7 @@ class PartUsageSerializer(serializers.ModelSerializer):
         qty = attrs.get('quantity') or getattr(self.instance, 'quantity', 1)
         if self.instance is None and part and part.stock_qty < qty:
             raise serializers.ValidationError(
-                {'quantity': f'الرصيد المتاح من {part.name_ar} هو {part.stock_qty} فقط'}
+                {'quantity': f'الرصيد المتاح {part.stock_qty} فقط'}
             )
         return attrs
 

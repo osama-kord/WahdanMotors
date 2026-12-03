@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 
@@ -38,6 +38,14 @@ const T = {
     totalValue: 'قيمة المخزون كلها',
     lowCount: 'قطع تحت حد الطلب',
     edit: 'تعديل',
+    kindLabel: 'نوع الحركة',
+    reasonPlaceholder: 'مثال: توريد من المورد',
+    currentBalance: 'الرصيد الحالي',
+    adjustHint: 'الجرد بيحط الرصيد على الرقم اللي تكتبه، مش بيضيف عليه.',
+    history: 'آخر الحركات على القطعة',
+    historyLoading: 'بنجيب الحركات...',
+    noHistory: 'مفيش حركات على القطعة دي لسه',
+    saved: 'اتسجلت الحركة',
   },
   en: {
     title: 'Parts stock',
@@ -69,6 +77,14 @@ const T = {
     totalValue: 'Total stock value',
     lowCount: 'Parts at or below reorder level',
     edit: 'Edit',
+    kindLabel: 'Movement type',
+    reasonPlaceholder: 'e.g. supplier delivery',
+    currentBalance: 'Current balance',
+    adjustHint: 'Stock count sets the balance to the number you enter; it does not add to it.',
+    history: 'Recent movements',
+    historyLoading: 'Loading movements...',
+    noHistory: 'No movements for this part yet',
+    saved: 'Movement saved',
   },
 }
 
@@ -87,9 +103,12 @@ export default function PartsPanel() {
   const [formError, setFormError] = useState('')
   const [move, setMove] = useState(null)
   const [moveForm, setMoveForm] = useState({ kind: 'in', quantity: 1, reason: '' })
+  const [moveNote, setMoveNote] = useState('')
+  const [history, setHistory] = useState({ state: 'idle', rows: [] })
+  const moveRef = useRef(null)
 
-  const load = useCallback(() => {
-    setState('loading')
+  const load = useCallback((quiet) => {
+    if (!quiet) setState('loading')
     const params = new URLSearchParams()
     if (search.trim()) params.set('search', search.trim())
     if (lowOnly) params.set('low', '1')
@@ -147,12 +166,53 @@ export default function PartsPanel() {
     }
   }
 
+  const loadHistory = useCallback((partId) => {
+    setHistory({ state: 'loading', rows: [] })
+    api
+      .get(`/admin/parts/${partId}/movements/`)
+      .then((res) => setHistory({ state: 'ready', rows: res.data }))
+      .catch(() => setHistory({ state: 'error', rows: [] }))
+  }, [])
+
+  const openMove = (p) => {
+    setMove(p)
+    setMoveForm({ kind: 'in', quantity: 1, reason: '' })
+    setFormError('')
+    setMoveNote('')
+    loadHistory(p.id)
+  }
+
+  useEffect(() => {
+    if (move && moveRef.current) {
+      moveRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [move])
+
+  const fmtWhen = (iso) => {
+    try {
+      return new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    } catch {
+      return ''
+    }
+  }
+
+  const kindText = (kind) => (kind === 'in' ? L.kindIn : kind === 'out' ? L.kindOut : L.kindAdjust)
+
   const applyMove = async () => {
+    if (!move) return
     try {
       await api.post(`/admin/parts/${move.id}/adjust/`, moveForm)
-      setMove(null)
       setMoveForm({ kind: 'in', quantity: 1, reason: '' })
-      load()
+      setFormError('')
+      setMoveNote(L.saved)
+      load(true)
+      loadHistory(move.id)
     } catch (err) {
       setFormError(err?.response?.data?.detail || L.error)
     }
@@ -251,31 +311,93 @@ export default function PartsPanel() {
               </dl>
 
               <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                <button onClick={() => { setMove(p); setFormError('') }} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-amber-600 dark:border-amber-800">{L.adjust}</button>
+                <button onClick={() => openMove(p)} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-amber-600 dark:border-amber-800">{L.adjust}</button>
                 <button onClick={() => openEdit(p)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{L.edit}</button>
               </div>
+
+              {move?.id === p.id && (
+                <div ref={moveRef} className="mt-4 rounded-xl border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-black">{L.adjust} · {p.name_ar}</p>
+                    <button onClick={() => setMove(null)} className="shrink-0 text-xs font-semibold text-slate-500">{L.cancel}</button>
+                  </div>
+
+                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    <label className="block">
+                      <span className={labelClass}>{L.kindLabel}</span>
+                      <select
+                        className={`${inputClass} mt-1`}
+                        value={moveForm.kind}
+                        onChange={(e) => setMoveForm({ ...moveForm, kind: e.target.value })}
+                      >
+                        <option value="in">{L.kindIn}</option>
+                        <option value="out">{L.kindOut}</option>
+                        <option value="adjust">{L.kindAdjust}</option>
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className={labelClass}>{L.quantity}</span>
+                      <input
+                        className={`${inputClass} mt-1`}
+                        type="number"
+                        min="1"
+                        inputMode="numeric"
+                        value={moveForm.quantity}
+                        onChange={(e) => setMoveForm({ ...moveForm, quantity: e.target.value })}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={labelClass}>{L.reason}</span>
+                      <input
+                        className={`${inputClass} mt-1`}
+                        placeholder={L.reasonPlaceholder}
+                        value={moveForm.reason}
+                        onChange={(e) => setMoveForm({ ...moveForm, reason: e.target.value })}
+                      />
+                    </label>
+                  </div>
+
+                  <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    {L.currentBalance}: {p.stock_qty}
+                    {moveForm.kind === 'adjust' && <> — {L.adjustHint}</>}
+                  </p>
+
+                  {formError && <p className="mt-2 text-sm text-red-500">{formError}</p>}
+                  {moveNote && !formError && <p className="mt-2 text-sm text-emerald-600 dark:text-emerald-400">{moveNote}</p>}
+
+                  <div className="mt-3 flex gap-2">
+                    <button onClick={applyMove} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white">{L.apply}</button>
+                    <button onClick={() => setMove(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">{L.cancel}</button>
+                  </div>
+
+                  <div className="mt-4 border-t border-amber-200 pt-2 dark:border-amber-900">
+                    <p className="text-xs font-black text-slate-600 dark:text-slate-300">{L.history}</p>
+                    {history.state === 'loading' && <p className="mt-1 text-xs text-slate-500">{L.historyLoading}</p>}
+                    {history.state === 'error' && <p className="mt-1 text-xs text-red-500">{L.error}</p>}
+                    {history.state === 'ready' && history.rows.length === 0 && <p className="mt-1 text-xs text-slate-500">{L.noHistory}</p>}
+                    {history.state === 'ready' && history.rows.length > 0 && (
+                      <ul className="mt-1 divide-y divide-amber-100 dark:divide-amber-900">
+                        {history.rows.map((m) => (
+                          <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-xs">
+                            <span dir="ltr" className="font-mono text-[11px] text-slate-500">{fmtWhen(m.created_at)}</span>
+                            <span className={`rounded-full px-2 py-0.5 font-bold ${m.kind === 'in' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : m.kind === 'out' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
+                              {kindText(m.kind)}
+                            </span>
+                            <span className="font-black">{m.kind === 'in' ? '+' : m.kind === 'out' ? '−' : '='}{m.quantity}</span>
+                            <span className="min-w-0 flex-1 text-slate-600 dark:text-slate-300">{m.reason || '—'}</span>
+                            {m.work_order_number && <span dir="ltr" className="font-mono text-[11px] text-slate-500">{m.work_order_number}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
       )}
 
-      {move && (
-        <div className="mt-4 rounded-2xl border border-amber-300 p-4 dark:border-amber-800">
-          <p className="font-bold">{L.adjust}: {move.name_ar} — {L.stock} {move.stock_qty}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <select className={`${inputClass} w-40`} value={moveForm.kind} onChange={(e) => setMoveForm({ ...moveForm, kind: e.target.value })}>
-              <option value="in">{L.kindIn}</option>
-              <option value="out">{L.kindOut}</option>
-              <option value="adjust">{L.kindAdjust}</option>
-            </select>
-            <input className={`${inputClass} w-28`} type="number" min="1" value={moveForm.quantity} onChange={(e) => setMoveForm({ ...moveForm, quantity: e.target.value })} />
-            <input className={`${inputClass} sm:w-64`} placeholder={L.reason} value={moveForm.reason} onChange={(e) => setMoveForm({ ...moveForm, reason: e.target.value })} />
-            <button onClick={applyMove} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white">{L.apply}</button>
-            <button onClick={() => setMove(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">{L.cancel}</button>
-          </div>
-          {formError && <p className="mt-2 text-sm text-red-500">{formError}</p>}
-        </div>
-      )}
     </div>
   )
 }

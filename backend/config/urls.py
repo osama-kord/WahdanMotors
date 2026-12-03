@@ -16,7 +16,7 @@ from locations.views import LocationDetailView, LocationListView, LocationListCr
 from reminders.views import SendWhatsAppView
 from workshop.views import (AvailabilityView, CustomerHistoryView, InvoiceDetailView, InvoiceLineDetailView,
                            InvoiceLineListCreateView, InvoiceListCreateView, InvoicePayView,
-                           PartAdjustView, PartDetailView, PartListCreateView,
+                           PartAdjustView, PartDetailView, PartListCreateView, PartMovementsView,
                            VehicleDetailView, VehicleHistoryView, VehicleListCreateView,
                            WorkOrderDetailView, WorkOrderInvoiceView, WorkOrderItemDetailView,
                            WorkOrderItemListCreateView, WorkOrderListCreateView,
@@ -71,6 +71,7 @@ urlpatterns = [
     path('api/admin/parts/', PartListCreateView.as_view()),
     path('api/admin/parts/<int:pk>/', PartDetailView.as_view()),
     path('api/admin/parts/<int:pk>/adjust/', PartAdjustView.as_view()),
+    path('api/admin/parts/<int:pk>/movements/', PartMovementsView.as_view()),
     path('api/admin/work-orders/', WorkOrderListCreateView.as_view()),
     path('api/admin/work-orders/<int:pk>/', WorkOrderDetailView.as_view()),
     path('api/admin/work-orders/<int:pk>/items/', WorkOrderItemListCreateView.as_view()),
