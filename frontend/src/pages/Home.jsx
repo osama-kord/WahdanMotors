@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { money } from '../utils/money'
+import { loadSiteInfo, waNumber } from '../utils/siteInfo'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -66,6 +67,17 @@ function Counter({ to, suffix = '' }) {
 }
 
 export default function Home() {
+  const [waHref, setWaHref] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    loadSiteInfo('ar').then((data) => {
+      const digits = waNumber(data?.location?.phone)
+      if (alive && digits) setWaHref(`https://wa.me/${digits}`)
+    })
+    return () => { alive = false }
+  }, [])
+
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [services, setServices] = useState([])
@@ -389,15 +401,17 @@ export default function Home() {
               >
                 {t('landing.ctaPrimary')}
               </Link>
-              <a
-                href="https://wa.me/201000000000"
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-8 py-4 text-lg font-bold text-white backdrop-blur transition hover:scale-105 hover:bg-white/20"
-              >
-                <FontAwesomeIcon icon={faWhatsapp} />
-                {isAr ? 'واتساب' : 'WhatsApp'}
-              </a>
+              {waHref && (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-8 py-4 text-lg font-bold text-white backdrop-blur transition hover:scale-105 hover:bg-white/20"
+                >
+                  <FontAwesomeIcon icon={faWhatsapp} />
+                  {isAr ? 'واتساب' : 'WhatsApp'}
+                </a>
+              )}
             </div>
           </div>
         </div>
