@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faStar } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
 import { waLink } from '../utils/whatsapp'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -191,17 +192,21 @@ export default function CustomersPanel() {
 
   const remove = async (c) => {
     if (!window.confirm(t('customers.confirmDelete', { name: c.name }))) return
+    const snapshot = customers
+    // الكارت بيختفي على طول، ولو السيرفر رفض بنرجّعه
+    setCustomers((list) => list.filter((item) => item.id !== c.id))
+    if (openId === c.id) {
+      setOpenId(null)
+      setDetail(null)
+      setDetailFor(null)
+    }
+    showToast(isAr ? 'تم حذف العميل' : 'Customer deleted')
     try {
       await api.delete(`/admin/customers/${c.id}/`)
-      if (openId === c.id) {
-        setOpenId(null)
-        setDetail(null)
-        setDetailFor(null)
-      }
-      load()
     } catch (err) {
+      setCustomers(snapshot)
       const detail = err?.response?.data?.detail
-      window.alert(detail || t('admin.error'))
+      showToast(detail || (isAr ? 'مش قادرين نحذف العميل' : 'Could not delete the customer'), 'error')
     }
   }
 
@@ -279,13 +284,21 @@ export default function CustomersPanel() {
 
   const toggleFavorite = async (customer) => {
     const next = !customer.is_favorite
-    setCustomers((list) => list.map((c) => (c.id === customer.id ? { ...c, is_favorite: next } : c)))
+    // النجمة بتتقلب على طول، والطلب بيمشي في الخلفية
+    setCustomers((list) => {
+      if (onlyFavorites && !next) return list.filter((c) => c.id !== customer.id)
+      return list.map((c) => (c.id === customer.id ? { ...c, is_favorite: next } : c))
+    })
+    showToast(
+      next
+        ? (isAr ? 'تمت الإضافة إلى المفضلة' : 'Added to favorites')
+        : (isAr ? 'تمت الإزالة من المفضلة' : 'Removed from favorites')
+    )
     try {
       await api.patch(`/admin/customers/${customer.id}/`, { is_favorite: next })
-      setReloadKey((k) => k + 1)
     } catch {
       setCustomers((list) => list.map((c) => (c.id === customer.id ? { ...c, is_favorite: !next } : c)))
-      setListError(isAr ? 'مش قادرين نحفظ النجمة' : 'Could not save the star')
+      showToast(isAr ? 'مش قادرين نحفظ النجمة' : 'Could not save the star', 'error')
     }
   }
 

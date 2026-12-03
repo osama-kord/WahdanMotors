@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import AdminDashboard from './admin/AdminDashboard'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import ToastHost from './components/Toast'
 import Booking from './pages/Booking'
 import Contact from './pages/Contact'
 import Home from './pages/Home'
@@ -54,6 +55,7 @@ export default function App() {
         </Routes>
       </main>
       {!hideFooter && <Footer />}
+      <ToastHost />
     </div>
   )
 }

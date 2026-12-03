@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -101,13 +102,27 @@ export default function LocationPanel() {
 
   const remove = async (l) => {
     if (!window.confirm(t('location.confirmDelete', { name: l.name_ar }))) return
-    await api.delete(`/admin/locations/${l.id}/`)
-    load()
+    const snapshot = locations
+    setLocations((list) => list.filter((row) => row.id !== l.id))
+    showToast(isAr ? 'تم حذف الموقع' : 'Location deleted')
+    try {
+      await api.delete(`/admin/locations/${l.id}/`)
+    } catch {
+      setLocations(snapshot)
+      showToast(isAr ? 'مش قادرين نحذف الموقع' : 'Could not delete the location', 'error')
+    }
   }
 
   const toggleActive = async (l) => {
-    await api.patch(`/admin/locations/${l.id}/`, { is_active: !l.is_active })
-    load()
+    const next = !l.is_active
+    setLocations((list) => list.map((row) => (row.id === l.id ? { ...row, is_active: next } : row)))
+    showToast(next ? (isAr ? 'تم إظهار الموقع' : 'Location shown') : (isAr ? 'تم إخفاء الموقع' : 'Location hidden'))
+    try {
+      await api.patch(`/admin/locations/${l.id}/`, { is_active: next })
+    } catch {
+      setLocations((list) => list.map((row) => (row.id === l.id ? { ...row, is_active: !next } : row)))
+      showToast(isAr ? 'مش قادرين نحفظ التغيير' : 'Could not save the change', 'error')
+    }
   }
 
   return (

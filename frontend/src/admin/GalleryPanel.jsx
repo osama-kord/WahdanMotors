@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -120,13 +121,27 @@ export default function GalleryPanel() {
 
   const remove = async (item) => {
     if (!window.confirm(t('gallery.confirmDelete', { name: item.title_ar }))) return
-    await api.delete(`/admin/gallery/${item.id}/`)
-    load()
+    const snapshot = items
+    setItems((list) => list.filter((row) => row.id !== item.id))
+    showToast(isAr ? 'تم حذف العنصر' : 'Item deleted')
+    try {
+      await api.delete(`/admin/gallery/${item.id}/`)
+    } catch {
+      setItems(snapshot)
+      showToast(isAr ? 'مش قادرين نحذف العنصر' : 'Could not delete the item', 'error')
+    }
   }
 
   const toggleActive = async (item) => {
-    await api.patch(`/admin/gallery/${item.id}/`, { is_active: !item.is_active })
-    load()
+    const next = !item.is_active
+    setItems((list) => list.map((row) => (row.id === item.id ? { ...row, is_active: next } : row)))
+    showToast(next ? (isAr ? 'تم إظهار العنصر' : 'Item shown') : (isAr ? 'تم إخفاء العنصر' : 'Item hidden'))
+    try {
+      await api.patch(`/admin/gallery/${item.id}/`, { is_active: next })
+    } catch {
+      setItems((list) => list.map((row) => (row.id === item.id ? { ...row, is_active: !next } : row)))
+      showToast(isAr ? 'مش قادرين نحفظ التغيير' : 'Could not save the change', 'error')
+    }
   }
 
   return (
