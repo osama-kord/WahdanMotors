@@ -186,6 +186,22 @@ class PartAdjustView(views.APIView):
         return Response({'part': PartSerializer(part).data, 'movement': StockMovementSerializer(movement).data})
 
 
+class PartMovementsView(views.APIView):
+    """آخر حركات المخزن على قطعة غيار (الأحدث الأول)."""
+    permission_classes = [IsStaffUser]
+
+    def get(self, request, pk):
+        part = get_object_or_404(Part, pk=pk)
+        try:
+            limit = int(request.query_params.get('limit') or 10)
+        except (TypeError, ValueError):
+            limit = 10
+        limit = max(1, min(limit, 50))
+        movements = (part.movements.select_related('work_order')
+                     .order_by('-created_at', '-id')[:limit])
+        return Response(StockMovementSerializer(movements, many=True).data)
+
+
 class WorkOrderListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = WorkOrderSerializer
