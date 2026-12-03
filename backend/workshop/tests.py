@@ -226,6 +226,113 @@ class ServiceIntervalTests(APITestCase):
         self.assertFalse(row['service_due']['km_due'])
         self.assertIsNone(row['service_due']['km_left'])
 
+    def test_vehicle_interval_overrides_the_workshop_default_on_close(self):
+        self.settings_obj.service_interval_months = 6
+        self.settings_obj.save()
+        self.car.service_interval_months = 3
+        self.car.save()
+        wo = self._order(status='in_progress')
+        wo.status = 'done'
+        wo.save()
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.next_maintenance_date,
+                         add_months(timezone.localdate(wo.closed_at), 3))
+
+    def test_vehicle_without_an_interval_falls_back_to_the_workshop_default_on_close(self):
+        self.settings_obj.service_interval_months = 5
+        self.settings_obj.save()
+        self.assertIsNone(self.car.service_interval_months)
+        wo = self._order(status='in_progress')
+        wo.status = 'done'
+        wo.save()
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.next_maintenance_date,
+                         add_months(timezone.localdate(wo.closed_at), 5))
+
+    def _due(self):
+        res = self.client.get('/api/admin/vehicles/')
+        return next(v for v in res.data if v['id'] == self.car.id)['service_due']
+
+    def test_km_rule_uses_the_vehicle_interval_when_set(self):
+        self.settings_obj.service_interval_km = 10000
+        self.settings_obj.save()
+        self.car.last_service_mileage = 80000
+        self.car.mileage = 85000  # 5000 كم بس: الافتراضي (10000) مش مستحق
+        self.car.save()
+        due = self._due()
+        self.assertFalse(due['km_due'])
+        self.assertEqual(due['interval_km'], 10000)
+        self.assertEqual(due['interval_km_source'], 'workshop')
+
+        self.car.service_interval_km = 4000  # فاصل العربية دي أقصر
+        self.car.save()
+        due = self._due()
+        self.assertTrue(due['km_due'])
+        self.assertEqual(due['km_left'], -1000)
+        self.assertEqual(due['interval_km'], 4000)
+        self.assertEqual(due['interval_km_source'], 'vehicle')
+
+    def test_km_rule_with_a_longer_vehicle_interval_is_not_due(self):
+        self.settings_obj.service_interval_km = 10000
+        self.settings_obj.save()
+        self.car.last_service_mileage = 70000
+        self.car.mileage = 82000  # عدّى الافتراضي
+        self.car.save()
+        self.assertTrue(self._due()['km_due'])
+        self.car.service_interval_km = 15000
+        self.car.save()
+        due = self._due()
+        self.assertFalse(due['km_due'])
+        self.assertEqual(due['km_left'], 3000)
+
+    def test_due_payload_reports_the_months_interval_and_its_source(self):
+        self.settings_obj.service_interval_months = 6
+        self.settings_obj.save()
+        due = self._due()
+        self.assertEqual((due['interval_months'], due['interval_months_source']), (6, 'workshop'))
+        self.car.service_interval_months = 9
+        self.car.save()
+        due = self._due()
+        self.assertEqual((due['interval_months'], due['interval_months_source']), (9, 'vehicle'))
+
+    def test_vehicle_api_saves_and_clears_its_own_interval(self):
+        url = f'/api/admin/vehicles/{self.car.id}/'
+        res = self.client.patch(url, {'service_interval_months': 4, 'service_interval_km': 7500},
+                                format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['service_interval_months'], 4)
+        self.assertEqual(res.data['service_interval_km'], 7500)
+        # فاضي (نص فاضي أو null) = ارجع للافتراضي
+        res = self.client.patch(url, {'service_interval_months': '', 'service_interval_km': None},
+                                format='json')
+        self.assertEqual(res.status_code, 200)
+        self.car.refresh_from_db()
+        self.assertIsNone(self.car.service_interval_months)
+        self.assertIsNone(self.car.service_interval_km)
+
+    def test_vehicle_api_rejects_impossible_intervals_in_arabic(self):
+        url = f'/api/admin/vehicles/{self.car.id}/'
+        for body in ({'service_interval_months': 0}, {'service_interval_months': 99},
+                     {'service_interval_months': 'كتير'}, {'service_interval_km': 500},
+                     {'service_interval_km': 500000}, {'service_interval_km': -5},
+                     {'service_interval_km': 'كتير'}):
+            res = self.client.patch(url, body, format='json')
+            self.assertEqual(res.status_code, 400, body)
+            field = next(iter(body))
+            message = str(res.data[field][0])
+            self.assertIn('فاصل الصيانة', message, body)
+        self.car.refresh_from_db()
+        self.assertIsNone(self.car.service_interval_months)
+        self.assertIsNone(self.car.service_interval_km)
+
+    def test_vehicle_can_be_created_with_an_interval(self):
+        res = self.client.post('/api/admin/vehicles/', {
+            'customer': self.customer.id, 'make': 'نيسان', 'model': 'صني',
+            'service_interval_months': 12, 'service_interval_km': 20000}, format='json')
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data['service_interval_km'], 20000)
+
+
     def test_settings_api_reads_and_writes_the_interval(self):
         res = self.client.get('/api/admin/workshop/settings/')
         self.assertEqual(res.status_code, 200)
