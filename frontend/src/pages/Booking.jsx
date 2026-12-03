@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import api from '../api/client'
+import { normalizePhone, phoneKind } from '../utils/whatsapp'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-amber-900'
@@ -73,8 +74,8 @@ export default function Booking() {
     for (const key of ['service', 'preferred_date', 'preferred_time', 'customer_name', 'phone', 'car_type', 'car_model']) {
       if (!form[key].trim()) errs[key] = t('booking.required')
     }
-    const phone = form.phone.replace(/[\s-]/g, '')
-    if (form.phone && (!/^\d+$/.test(phone) || phone.length < 10)) {
+    const phone = form.phone.trim()
+    if (phone && !phoneKind(normalizePhone(phone))) {
       errs.phone = t('booking.invalidPhone')
     }
     if (form.preferred_date && form.preferred_date < todayStr()) {
@@ -162,13 +163,14 @@ export default function Booking() {
     )
   }
 
-  const field = (key, label, props = {}, required = true) => (
+  const field = (key, label, props = {}, required = true, hint = '') => (
     <div>
       <label className="mb-1 block text-sm font-semibold">
         {label}
         {required && <span className="text-red-500"> *</span>}
       </label>
       <input className={inputClass} value={form[key]} onChange={set(key)} {...props} />
+      {hint && !errors[key] && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       {errors[key] && <p className="mt-1 text-sm text-red-500">{errors[key]}</p>}
     </div>
   )
@@ -247,7 +249,7 @@ export default function Booking() {
           {errors.preferred_time && <p className="mt-1 text-sm text-red-500">{errors.preferred_time}</p>}
         </div>
         {field('customer_name', t('booking.name'), { type: 'text' })}
-        {field('phone', t('booking.phone'), { type: 'tel', dir: 'ltr', placeholder: '01xxxxxxxxx' })}
+        {field('phone', t('booking.phone'), { type: 'tel', dir: 'ltr', inputMode: 'tel', placeholder: '01012345678' }, true, t('booking.phoneHint'))}
         {field('car_type', t('booking.carType'), { type: 'text', placeholder: t('booking.carTypePlaceholder') })}
         {field('car_model', t('booking.carModel'), { type: 'text', placeholder: t('booking.carModelPlaceholder') })}
         {field('plate_number', t('booking.plate'), { type: 'text' }, false)}

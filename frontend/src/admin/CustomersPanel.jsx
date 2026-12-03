@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faStar } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
-import { waLink } from '../utils/whatsapp'
+import { isMobilePhone, normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
 import { showToast } from '../components/Toast'
 
 const inputClass =
@@ -81,6 +81,7 @@ export default function CustomersPanel() {
   const [form, setForm] = useState(emptyForm)
   const [firstCar, setFirstCar] = useState(emptyCar)
   const [formError, setFormError] = useState('')
+  const [phoneError, setPhoneError] = useState('')
   const [saving, setSaving] = useState(false)
   const [listError, setListError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -142,6 +143,7 @@ export default function CustomersPanel() {
     setFirstCar(emptyCar)
     setEditingId(null)
     setFormError('')
+    setPhoneError('')
     setShowForm(true)
   }
 
@@ -149,22 +151,32 @@ export default function CustomersPanel() {
     setForm({ name: c.name, phone: c.phone, notes: c.notes || '' })
     setEditingId(c.id)
     setFormError('')
+    setPhoneError('')
     setShowForm(true)
   }
 
-  const submit = async (e) => {
-    e.preventDefault()
+  const submit = async (e, confirmDuplicate = false) => {
+    if (e && e.preventDefault) e.preventDefault()
     if (!form.name.trim() || !form.phone.trim()) {
       setFormError(t('customers.required'))
       return
     }
+    const phone = normalizePhone(form.phone)
+    if (!phoneKind(phone)) {
+      setPhoneError(t('customers.invalidPhone'))
+      setFormError('')
+      return
+    }
+    setPhoneError('')
     setSaving(true)
     setFormError('')
+    const payload = { ...form, phone }
+    if (confirmDuplicate) payload.confirm_duplicate = true
     try {
       if (editingId) {
-        await api.patch(`/admin/customers/${editingId}/`, form)
+        await api.patch(`/admin/customers/${editingId}/`, payload)
       } else {
-        const res = await api.post('/admin/customers/', form)
+        const res = await api.post('/admin/customers/', payload)
         const newId = res.data?.id
         const hasCar = firstCar.make.trim() && firstCar.model.trim()
         if (newId && hasCar) {
@@ -181,9 +193,26 @@ export default function CustomersPanel() {
       setShowForm(false)
       setForm(emptyForm)
       setFirstCar(emptyCar)
+      setPhoneError('')
       load()
-    } catch {
-      setFormError(t('customers.saveError'))
+    } catch (err) {
+      const data = err?.response?.data
+      const duplicate = data?.duplicate_customer
+      if (duplicate && !confirmDuplicate) {
+        setSaving(false)
+        if (window.confirm(t('customers.duplicateConfirm', { name: duplicate.name }))) {
+          await submit(null, true)
+        } else {
+          setFormError(t('customers.duplicateCancelled', { name: duplicate.name }))
+        }
+        return
+      }
+      const serverPhoneError = data?.phone
+      if (serverPhoneError) {
+        setPhoneError(Array.isArray(serverPhoneError) ? serverPhoneError[0] : String(serverPhoneError))
+      } else {
+        setFormError(data?.detail || t('customers.saveError'))
+      }
     } finally {
       setSaving(false)
     }
@@ -323,7 +352,19 @@ export default function CustomersPanel() {
             {editingId ? t('customers.editTitle') : t('customers.addTitle')}
           </h3>
           <input className={inputClass} placeholder={t('customers.name')} value={form.name} onChange={set('name')} />
-          <input className={inputClass} placeholder={t('customers.phone')} dir="ltr" value={form.phone} onChange={set('phone')} />
+          <div>
+            <input
+              className={inputClass}
+              placeholder={t('customers.phone')}
+              dir="ltr"
+              inputMode="tel"
+              value={form.phone}
+              onChange={(e) => { setForm({ ...form, phone: e.target.value }); setPhoneError('') }}
+            />
+            {phoneError
+              ? <p className="mt-1 text-xs font-semibold text-red-500">{phoneError}</p>
+              : <p className="mt-1 text-xs text-slate-500">{t('customers.phoneHint')}</p>}
+          </div>
           <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={t('customers.notes')} value={form.notes} onChange={set('notes')} />
 
           {!editingId && (
@@ -391,6 +432,11 @@ export default function CustomersPanel() {
                     <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
                       {c.phone}
                     </div>
+                    {c.phone_needs_review && (
+                      <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                        {t('customers.phoneNeedsReview')}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -438,14 +484,20 @@ export default function CustomersPanel() {
                   >
                     {isOpen ? L.closeCard : L.openCard}
                   </button>
-                  <a
-                    href={waLink(c.phone, welcomeMsg(c))}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-lg bg-green-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-green-700"
-                  >
-                    {t('customers.whatsapp')}
-                  </a>
+                  {isMobilePhone(c.phone) ? (
+                    <a
+                      href={waLink(c.phone, welcomeMsg(c))}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg bg-green-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-green-700"
+                    >
+                      {t('customers.whatsapp')}
+                    </a>
+                  ) : (
+                    <span className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
+                    </span>
+                  )}
                   <button
                     onClick={() => openEdit(c)}
                     className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700"

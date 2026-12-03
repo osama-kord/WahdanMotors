@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from common.phones import InvalidPhone, clean_phone
+
 from .models import Location
 
 
@@ -27,3 +29,9 @@ class LocationSerializer(serializers.ModelSerializer):
 
     def get_embed_url(self, obj):
         return obj.embed_url
+
+    def validate_phone(self, value):
+        try:
+            return clean_phone(value, allow_blank=True)
+        except InvalidPhone as exc:
+            raise serializers.ValidationError(str(exc))

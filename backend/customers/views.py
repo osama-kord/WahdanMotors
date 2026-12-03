@@ -6,6 +6,7 @@ from rest_framework import generics, status, views
 from rest_framework.response import Response
 
 from common.permissions import IsStaffUser
+from common.phones import phone_kind
 from common.whatsapp import notify_owner
 from .models import Customer
 from .serializers import CustomerSerializer
@@ -76,6 +77,7 @@ class UpcomingMaintenanceView(views.APIView):
             'customer_id': v.customer_id,
             'name': v.customer.name,
             'phone': v.customer.phone,
+            'phone_kind': phone_kind(v.customer.phone),
             'car': v.label,
             'next_maintenance_date': v.next_maintenance_date.isoformat(),
             'overdue': v.next_maintenance_date < today,
