@@ -141,7 +141,6 @@ const resources = {
         error: 'حصلت مشكلة في تحميل البيانات',
         retry: 'جرّب تاني',
         notes: 'ملاحظات',
-        sending: 'جاري الإرسال...',
       },
       customers: {
         add: 'إضافة عميل',
@@ -167,9 +166,6 @@ const resources = {
         required: 'الاسم والتليفون مطلوبين',
         saveError: 'حصلت مشكلة في الحفظ، راجع البيانات',
         confirmDelete: 'متأكد إنك عاوز تحذف {{name}}؟',
-        sent: 'تم الإرسال',
-        sendError: 'فشل الإرسال',
-        sendDirect: 'إرسال مباشر',
         welcomeMsg: 'أهلاً {{name}}، تم تسجيل سيارتك {{car}} في وهدان موتورز. هنفكرك بمواعيد الصيانة الدورية أول بأول عشان نحافظ على سيارتك. لأي استفسار كلمنا في أي وقت.',
       },
       favorites: {
@@ -207,9 +203,6 @@ const resources = {
         dueDate: 'موعد الصيانة',
         send: 'إرسال تذكير واتساب',
         openWhatsApp: 'فتح الواتساب',
-        sendDirect: 'إرسال مباشر',
-        sent: 'تم الإرسال',
-        sendError: 'فشل الإرسال',
         msg: 'أهلاً {{name}}، بنفكرك إن موعد الصيانة الدورية لسيارتك {{car}} يوم {{date}}. احجز موعدك في وهدان موتورز عشان نحافظ على سيارتك في أفضل حالة.',
       },
       location: {
@@ -449,7 +442,6 @@ const resources = {
         error: 'Could not load the data',
         retry: 'Try again',
         notes: 'Notes',
-        sending: 'Sending...',
       },
       customers: {
         add: 'Add Customer',
@@ -475,9 +467,6 @@ const resources = {
         required: 'Name and phone are required',
         saveError: 'Failed to save, check the data',
         confirmDelete: 'Are you sure you want to delete {{name}}?',
-        sent: 'Sent',
-        sendError: 'Send failed',
-        sendDirect: 'Send Directly',
         welcomeMsg: 'Hello {{name}}, your car {{car}} has been registered at Wahdan Motors. We will remind you of periodic maintenance dates to keep your car in top shape. Contact us anytime.',
       },
       favorites: {
@@ -515,9 +504,6 @@ const resources = {
         dueDate: 'Maintenance date',
         send: 'Send WhatsApp Reminder',
         openWhatsApp: 'Open WhatsApp',
-        sendDirect: 'Send Directly',
-        sent: 'Sent',
-        sendError: 'Send failed',
         msg: 'Hello {{name}}, a reminder that periodic maintenance for your {{car}} is due on {{date}}. Book your appointment at Wahdan Motors to keep your car in top shape.',
       },
       location: {
