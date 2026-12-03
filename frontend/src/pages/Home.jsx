@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { money } from '../utils/money'
-import { loadSiteInfo, waNumber } from '../utils/siteInfo'
+import { loadSiteInfo } from '../utils/siteInfo'
+import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -72,8 +73,8 @@ export default function Home() {
   useEffect(() => {
     let alive = true
     loadSiteInfo('ar').then((data) => {
-      const digits = waNumber(data?.location?.phone)
-      if (alive && digits) setWaHref(`https://wa.me/${digits}`)
+      const href = waLink(data?.location?.phone, DEFAULT_WA_MESSAGE)
+      if (alive && href) setWaHref(href)
     })
     return () => { alive = false }
   }, [])

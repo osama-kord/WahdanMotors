@@ -32,6 +32,9 @@ export function normalizePhone(phone) {
   return phoneKind(canonical) ? canonical : ''
 }
 
+// الرسالة اللي بتتفتح مكتوبة جاهزة في واتساب من الصفحة العامة
+export const DEFAULT_WA_MESSAGE = 'أهلاً، عايز أحجز موعد صيانة'
+
 export function isMobilePhone(phone) {
   return phoneKind(normalizePhone(phone)) === 'mobile'
 }

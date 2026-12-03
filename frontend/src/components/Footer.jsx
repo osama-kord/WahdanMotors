@@ -10,7 +10,8 @@ import {
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { hoursLabel, loadSiteInfo, waNumber } from '../utils/siteInfo'
+import { hoursLabel, loadSiteInfo } from '../utils/siteInfo'
+import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 
 export default function Footer() {
   const { t, i18n } = useTranslation()
@@ -27,7 +28,7 @@ export default function Footer() {
 
   const location = site?.location || null
   const hours = hoursLabel(site?.hours, isAr)
-  const whatsapp = waNumber(location?.phone)
+  const whatsapp = waLink(location?.phone, DEFAULT_WA_MESSAGE)
 
   const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
@@ -40,7 +41,7 @@ export default function Footer() {
 
   // روابط التواصل الاجتماعي بتظهر بس لما يبقى ليها عنوان حقيقي — مفيش روابط فاضية
   const socials = whatsapp
-    ? [{ icon: faWhatsapp, href: `https://wa.me/${whatsapp}`, color: 'hover:bg-green-500', label: 'WhatsApp' }]
+    ? [{ icon: faWhatsapp, href: whatsapp, color: 'hover:bg-green-500', label: 'WhatsApp' }]
     : []
 
   return (
