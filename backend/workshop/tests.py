@@ -1,11 +1,13 @@
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from customers.models import Customer
-from workshop.models import Part, StockMovement, Vehicle, WorkOrder, WorkshopSettings, add_months
+from workshop.models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
+                             Vehicle, WorkOrder, WorkshopSettings, add_months)
 
 
 class MovementApiTests(APITestCase):
@@ -246,3 +248,171 @@ class ServiceIntervalTests(APITestCase):
         self.assertEqual(res.status_code, 400)
         self.assertIn('service_interval_months', res.data)
         self.assertIn('service_interval_km', res.data)
+
+
+class DeadEndpointTests(APITestCase):
+    """نقطة اختبار الواتساب القديمة اتشالت خلاص."""
+
+    def test_test_whatsapp_endpoint_is_gone_for_anonymous_and_staff(self):
+        self.assertEqual(self.client.post('/api/admin/test-whatsapp/').status_code, 404)
+        User = get_user_model()
+        staff = User.objects.create_user('staffx', password='x', is_staff=True)
+        self.client.force_authenticate(staff)
+        self.assertEqual(self.client.post('/api/admin/test-whatsapp/').status_code, 404)
+
+
+class InvoicePaymentTests(APITestCase):
+    """الدفعات: مفيش مبلغ سالب ولا أكبر من المتبقي، والمدفوع بيتحسب من الدفعات."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user('staff4', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل فواتير', phone='+201012345690')
+        self.invoice = Invoice.objects.create(customer=self.customer, status='sent')
+        InvoiceLine.objects.create(invoice=self.invoice, description='شغل', quantity=1, unit_price=700)
+
+    def _pay(self, amount):
+        return self.client.post(f'/api/admin/invoices/{self.invoice.id}/pay/',
+                                {'amount': amount}, format='json')
+
+    def test_total_and_balance_start_at_the_invoice_total(self):
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.total, Decimal('700.00'))
+        self.assertEqual(self.invoice.balance, Decimal('700.00'))
+
+    def test_negative_payment_is_refused(self):
+        res = self._pay('-500')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('أكبر من صفر', res.data['detail'])
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal('0'))
+        self.assertEqual(InvoicePayment.objects.count(), 0)
+
+    def test_zero_payment_is_refused(self):
+        res = self._pay('0')
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(InvoicePayment.objects.count(), 0)
+
+    def test_payment_above_the_balance_is_refused(self):
+        res = self._pay('99999')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('أكبر من المتبقي', res.data['detail'])
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal('0'))
+        self.assertEqual(self.invoice.balance, Decimal('700.00'))
+        self.assertNotEqual(self.invoice.status, Invoice.Status.PAID)
+
+    def test_partial_payment_is_recorded_and_keeps_the_invoice_unpaid(self):
+        res = self._pay('300')
+        self.assertEqual(res.status_code, 200)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal('300'))
+        self.assertEqual(self.invoice.balance, Decimal('400.00'))
+        self.assertNotEqual(self.invoice.status, Invoice.Status.PAID)
+        self.assertEqual(self.invoice.payments.count(), 1)
+
+    def test_full_payment_marks_the_invoice_paid(self):
+        res = self._pay('700')
+        self.assertEqual(res.status_code, 200)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, Invoice.Status.PAID)
+        self.assertEqual(self.invoice.balance, Decimal('0'))
+
+    def test_paying_a_fully_paid_invoice_is_refused(self):
+        self._pay('700')
+        res = self._pay('10')
+        self.assertEqual(res.status_code, 400)
+
+    def test_amount_paid_cannot_be_patched(self):
+        res = self.client.patch(f'/api/admin/invoices/{self.invoice.id}/',
+                                {'amount_paid': '700'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal('0'))
+
+    def test_invoice_cannot_be_marked_paid_without_recorded_money(self):
+        res = self.client.patch(f'/api/admin/invoices/{self.invoice.id}/',
+                                {'status': 'paid'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, Invoice.Status.SENT)
+
+    def test_invoice_can_be_marked_paid_after_the_money_is_recorded(self):
+        self._pay('700')
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, Invoice.Status.PAID)
+        self.assertEqual(self.invoice.recorded_payments(), Decimal('700.00'))
+
+
+class StockIntegrityTests(APITestCase):
+    """المخزن: الرصيد من الحركات بس، وإلغاء أمر الشغل بيرجع القطع."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user('staff5', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل مخزن', phone='+201012345691')
+        self.part = Part.objects.create(code='FLT-TEST-01', name_ar='فلتر تجربة', stock_qty=10,
+                                        sale_price=100, cost_price=60)
+        self.wo = WorkOrder.objects.create(customer=self.customer, status='in_progress')
+        self.usage = PartUsage.objects.create(work_order=self.wo, part=self.part, quantity=3)
+
+    def test_stock_qty_cannot_be_patched(self):
+        res = self.client.patch(f'/api/admin/parts/{self.part.id}/',
+                                {'stock_qty': -5}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('حركة مخزن', res.data['detail'])
+        self.part.refresh_from_db()
+        self.assertEqual(self.part.stock_qty, 7)
+
+    def test_creating_a_part_with_stock_records_an_opening_movement(self):
+        res = self.client.post('/api/admin/parts/', {
+            'code': 'OIL-TEST-02', 'name_ar': 'زيت تجربة', 'stock_qty': 6,
+            'sale_price': '200', 'cost_price': '120',
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.data['stock_qty'], 6)
+        new_part = Part.objects.get(code='OIL-TEST-02')
+        movement = new_part.movements.get()
+        self.assertEqual(movement.kind, StockMovement.Kind.IN)
+        self.assertEqual(movement.quantity, 6)
+        self.assertEqual(movement.reason, 'رصيد افتتاحي')
+
+    def test_cancelling_a_work_order_returns_its_parts(self):
+        self.part.refresh_from_db()
+        self.assertEqual(self.part.stock_qty, 7)
+
+        res = self.client.patch(f'/api/admin/work-orders/{self.wo.id}/',
+                                {'status': 'cancelled'}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.part.refresh_from_db()
+        self.assertEqual(self.part.stock_qty, 10)
+        movement = self.part.movements.filter(kind=StockMovement.Kind.IN).get()
+        self.assertEqual(movement.quantity, 3)
+        self.assertIn('إلغاء أمر شغل', movement.reason)
+        self.assertEqual(movement.work_order_id, self.wo.id)
+        self.usage.refresh_from_db()
+        self.assertIsNotNone(self.usage.returned_at)
+
+    def test_cancelling_twice_does_not_return_the_parts_twice(self):
+        self.client.patch(f'/api/admin/work-orders/{self.wo.id}/', {'status': 'cancelled'}, format='json')
+        self.wo.refresh_from_db()
+        self.wo.save()
+        self.part.refresh_from_db()
+        self.assertEqual(self.part.stock_qty, 10)
+        self.assertEqual(self.part.movements.filter(kind=StockMovement.Kind.IN).count(), 1)
+
+    def test_a_cancelled_work_order_cannot_be_delivered(self):
+        self.client.patch(f'/api/admin/work-orders/{self.wo.id}/', {'status': 'cancelled'}, format='json')
+        res = self.client.patch(f'/api/admin/work-orders/{self.wo.id}/', {'status': 'delivered'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.status, 'cancelled')
+        self.part.refresh_from_db()
+        self.assertEqual(self.part.stock_qty, 10)
+
+    def test_cancelled_work_order_stops_counting_returned_parts_in_its_total(self):
+        self.client.patch(f'/api/admin/work-orders/{self.wo.id}/', {'status': 'cancelled'}, format='json')
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.parts_total, Decimal('0'))

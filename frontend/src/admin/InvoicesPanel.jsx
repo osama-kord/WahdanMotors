@@ -214,8 +214,8 @@ export default function InvoicesPanel() {
       setNotice(L.paidDone)
       setPayAmount('')
       load()
-    } catch {
-      setNotice(L.error)
+    } catch (err) {
+      setNotice(err?.response?.data?.detail || L.error)
     }
   }
 
@@ -224,8 +224,9 @@ export default function InvoicesPanel() {
       const res = await api.patch(`/admin/invoices/${selected.id}/`, { status })
       setSelected(res.data)
       load()
-    } catch {
-      setNotice(L.error)
+    } catch (err) {
+      const detail = err?.response?.data?.status || err?.response?.data?.detail
+      setNotice(Array.isArray(detail) ? detail[0] : detail || L.error)
     }
   }
 

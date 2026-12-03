@@ -12,7 +12,7 @@ from decimal import Decimal
 from bookings.models import Booking
 from customers.models import Customer
 from services.models import Service
-from workshop.models import (Invoice, InvoiceLine, Part, PartUsage, StockMovement,
+from workshop.models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
                              Vehicle, WorkOrder, WorkOrderItem, WorkshopSettings)
 
 InvoiceLine.objects.all().delete()
@@ -167,8 +167,8 @@ for it in paid_wo.items.all():
 for u in paid_wo.part_usages.all():
     InvoiceLine.objects.create(invoice=inv1, description=f'{u.part.name_ar} ({u.part.code})',
                                quantity=u.quantity, unit_price=u.unit_price)
-inv1.amount_paid = inv1.total
-inv1.save()
+InvoicePayment.objects.create(invoice=inv1, amount=inv1.total, note='دفعة على الفاتورة')
+inv1.recalc_amount_paid()
 
 inv2 = Invoice.objects.create(work_order=sent_wo, customer=sent_wo.customer, vehicle=sent_wo.vehicle,
                               status='sent', issued_at=date.today() - timedelta(days=2),

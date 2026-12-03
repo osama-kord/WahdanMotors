@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.db.models import F, ProtectedError, Q
 from django.shortcuts import get_object_or_404
@@ -10,8 +10,8 @@ from bookings.models import Booking
 from common.permissions import IsAdminUser, IsStaffUser
 
 from .availability import slots_for
-from .models import (Invoice, InvoiceLine, Part, PartUsage, StockMovement, Vehicle,
-                     WorkOrder, WorkOrderItem, WorkshopSettings)
+from .models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
+                     Vehicle, WorkOrder, WorkOrderItem, WorkshopSettings)
 from .serializers import (InvoiceLineSerializer, InvoiceSerializer, PartSerializer,
                           PartUsageSerializer, StockMovementSerializer, VehicleSerializer,
                           WorkOrderItemSerializer, WorkOrderSerializer)
@@ -131,6 +131,19 @@ class PartListCreateView(generics.ListCreateAPIView):
     serializer_class = PartSerializer
     pagination_class = None
 
+    def perform_create(self, serializer):
+        """الرصيد الافتتاحي بيتسجل كحركة مخزن، عشان الرصيد يبقى دايمًا من الحركات."""
+        part = serializer.save()
+        try:
+            opening = int(self.request.data.get('stock_qty') or 0)
+        except (TypeError, ValueError):
+            opening = 0
+        if opening > 0:
+            part.stock_qty = opening
+            part.save(update_fields=['stock_qty'])
+            StockMovement.objects.create(part=part, kind=StockMovement.Kind.IN, quantity=opening,
+                                         reason='رصيد افتتاحي')
+
     def get_queryset(self):
         qs = Part.objects.all()
         search = self.request.query_params.get('search', '').strip()
@@ -145,6 +158,13 @@ class PartDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = PartSerializer
     queryset = Part.objects.all()
+
+    def update(self, request, *args, **kwargs):
+        if 'stock_qty' in request.data:
+            return Response({'detail': 'الرصيد مابيتعدلش من هنا. سجّل حركة مخزن (إضافة أو صرف أو جرد) '
+                                       'عشان يفضل مسجل مين غيّر الرصيد وليه.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
         try:
@@ -312,7 +332,14 @@ class InvoiceListCreateView(generics.ListCreateAPIView):
 class InvoiceDetailView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = InvoiceSerializer
-    queryset = Invoice.objects.select_related('customer', 'vehicle').prefetch_related('lines')
+    queryset = Invoice.objects.select_related('customer', 'vehicle').prefetch_related('lines', 'payments')
+
+    def update(self, request, *args, **kwargs):
+        if 'amount_paid' in request.data:
+            return Response({'detail': 'المدفوع بيتحسب من الدفعات المسجلة على الفاتورة، '
+                                       'فمينفعش يتكتب هنا. سجّل دفعة من زرار "تسجيل دفع".'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return super().update(request, *args, **kwargs)
 
 
 class InvoiceLineListCreateView(generics.ListCreateAPIView):
@@ -332,19 +359,32 @@ class InvoiceLineDetailView(generics.DestroyAPIView):
 
 
 class InvoicePayView(views.APIView):
-    """تسجيل دفعة على الفاتورة."""
+    """تسجيل دفعة على الفاتورة — المدفوع بيتحسب من الدفعات المسجلة."""
     permission_classes = [IsStaffUser]
 
     def post(self, request, pk):
-        invoice = get_object_or_404(Invoice.objects.prefetch_related('lines'), pk=pk)
+        invoice = get_object_or_404(Invoice.objects.prefetch_related('lines', 'payments'), pk=pk)
+        if invoice.status == Invoice.Status.VOID:
+            return Response({'detail': 'الفاتورة دي ملغية، مينفعش يتسجل عليها دفع'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        balance = invoice.balance
+        if balance <= 0:
+            return Response({'detail': 'الفاتورة مدفوعة بالكامل بالفعل'}, status=status.HTTP_400_BAD_REQUEST)
+
+        raw = request.data.get('amount')
         try:
-            amount = Decimal(str(request.data.get('amount') or invoice.balance))
-        except Exception:
+            amount = balance if raw in (None, '') else Decimal(str(raw))
+        except (InvalidOperation, TypeError, ValueError):
             return Response({'detail': 'المبلغ غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
-        invoice.amount_paid = (invoice.amount_paid or Decimal('0')) + amount
-        if invoice.amount_paid >= invoice.total:
-            invoice.status = Invoice.Status.PAID
-        invoice.save()
+        if amount <= 0:
+            return Response({'detail': 'المبلغ لازم يكون أكبر من صفر'}, status=status.HTTP_400_BAD_REQUEST)
+        if amount > balance:
+            return Response({'detail': f'المبلغ أكبر من المتبقي على الفاتورة ({balance})'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        InvoicePayment.objects.create(invoice=invoice, amount=amount.quantize(Decimal('0.01')),
+                                      note=str(request.data.get('note') or '')[:200])
+        invoice.recalc_amount_paid()
         return Response(InvoiceSerializer(invoice).data)
 
 
