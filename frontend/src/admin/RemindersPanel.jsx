@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
-import { waLink } from '../utils/whatsapp'
+import { isMobilePhone, waLink } from '../utils/whatsapp'
 
 export default function RemindersPanel() {
   const { t } = useTranslation()
@@ -68,14 +68,20 @@ export default function RemindersPanel() {
               {t('reminders.dueDate')}: <span dir="ltr" className="font-bold">{c.next_maintenance_date}</span>
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <a
-                href={waLink(c.phone, reminderMsg(c))}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-700"
-              >
-                {t('reminders.openWhatsApp')}
-              </a>
+              {isMobilePhone(c.phone) ? (
+                <a
+                  href={waLink(c.phone, reminderMsg(c))}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-700"
+                >
+                  {t('reminders.openWhatsApp')}
+                </a>
+              ) : (
+                <span className="rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                  {t('customers.noWhatsapp')}
+                </span>
+              )}
             </div>
           </div>
         ))}

@@ -7,6 +7,8 @@ class Customer(models.Model):
     notes = models.TextField(blank=True)
     # العميل المفضل — نجمة على العميل نفسه، بدل تبويب مفضلة منفصل
     is_favorite = models.BooleanField(default=False)
+    # رقم متسجل قبل التحقق الجديد ومش عارفين نطبّعه — محتاج مراجعة بشرية
+    phone_needs_review = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

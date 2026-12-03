@@ -2,6 +2,8 @@ from datetime import date
 
 from rest_framework import serializers
 
+from common.phones import InvalidPhone, clean_phone
+
 from .models import Booking
 
 
@@ -80,10 +82,10 @@ class BookingSerializer(serializers.ModelSerializer):
         return value
 
     def validate_phone(self, value):
-        cleaned = value.replace(' ', '').replace('-', '')
-        if not cleaned.isdigit() or len(cleaned) < 10:
-            raise serializers.ValidationError('رقم الهاتف غير صحيح')
-        return cleaned
+        try:
+            return clean_phone(value)
+        except InvalidPhone as exc:
+            raise serializers.ValidationError(str(exc))
 
 
 class BookingAdminSerializer(BookingSerializer):

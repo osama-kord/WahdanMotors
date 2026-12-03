@@ -26,7 +26,7 @@ export function loadSiteInfo(lang = 'ar') {
 }
 
 export function waNumber(phone) {
-  return normalizePhone(phone)
+  return normalizePhone(phone).replace('+', '')
 }
 
 export function formatTime(value, isAr) {
