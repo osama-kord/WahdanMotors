@@ -332,6 +332,39 @@ class InvoicePayView(views.APIView):
         return Response(InvoiceSerializer(invoice).data)
 
 
+class SiteInfoView(views.APIView):
+    """بيانات الموقع العامة: العنوان والتليفون والخريطة ومواعيد العمل — مصدر واحد للفوتر والصفحة الرئيسية."""
+    permission_classes = []
+    authentication_classes = []
+
+    def get(self, request):
+        from locations.models import Location
+
+        lang = (request.query_params.get('lang') or 'ar').lower()
+        location = Location.objects.filter(is_active=True).order_by('sort_order', '-created_at').first()
+        settings_row = WorkshopSettings.get_solo()
+        location_data = None
+        if location:
+            location_data = {
+                'id': location.id,
+                'name': location.name_en if lang == 'en' and location.name_en else location.name_ar,
+                'address': location.address_en if lang == 'en' and location.address_en else location.address_ar,
+                'phone': location.phone or '',
+                'latitude': str(location.latitude) if location.latitude is not None else None,
+                'longitude': str(location.longitude) if location.longitude is not None else None,
+                'google_maps_url': location.google_maps_url or '',
+                'embed_url': location.embed_url,
+            }
+        return Response({
+            'location': location_data,
+            'hours': {
+                'open_time': settings_row.open_time.strftime('%H:%M'),
+                'close_time': settings_row.close_time.strftime('%H:%M'),
+                'working_days': [int(d) for d in settings_row.day_list],
+            },
+        })
+
+
 class WorkshopStatsView(views.APIView):
     """أرقام سريعة للوحة الورشة."""
     permission_classes = [IsStaffUser]

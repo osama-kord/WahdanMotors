@@ -7,12 +7,27 @@ import {
   faClock,
   faArrowUp,
 } from '@fortawesome/free-solid-svg-icons'
-import { faWhatsapp, faFacebook, faInstagram, faTiktok } from '@fortawesome/free-brands-svg-icons'
+import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { hoursLabel, loadSiteInfo, waNumber } from '../utils/siteInfo'
 
 export default function Footer() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
+  const [site, setSite] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    loadSiteInfo(isAr ? 'ar' : 'en').then((data) => {
+      if (alive) setSite(data)
+    })
+    return () => { alive = false }
+  }, [isAr])
+
+  const location = site?.location || null
+  const hours = hoursLabel(site?.hours, isAr)
+  const whatsapp = waNumber(location?.phone)
 
   const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
@@ -23,12 +38,10 @@ export default function Footer() {
     { to: '/contact',  label: t('nav.contact') },
   ]
 
-  const socials = [
-    { icon: faWhatsapp, href: 'https://wa.me/201000000000', color: 'hover:bg-green-500', label: 'WhatsApp' },
-    { icon: faFacebook, href: '#', color: 'hover:bg-blue-600',  label: 'Facebook' },
-    { icon: faInstagram,href: '#', color: 'hover:bg-pink-600',  label: 'Instagram' },
-    { icon: faTiktok,   href: '#', color: 'hover:bg-slate-600', label: 'TikTok' },
-  ]
+  // روابط التواصل الاجتماعي بتظهر بس لما يبقى ليها عنوان حقيقي — مفيش روابط فاضية
+  const socials = whatsapp
+    ? [{ icon: faWhatsapp, href: `https://wa.me/${whatsapp}`, color: 'hover:bg-green-500', label: 'WhatsApp' }]
+    : []
 
   return (
     <footer className="relative bg-slate-950 text-slate-300 overflow-hidden">
@@ -51,7 +64,7 @@ export default function Footer() {
                 ? 'ورشة صيانة سيارات احترافية — نقدم أفضل خدمات الصيانة بأجهزة حديثة وفريق متخصص.'
                 : 'Professional car workshop — delivering top maintenance services with modern equipment and a skilled team.'}
             </p>
-            <div className="flex gap-2">
+            {socials.length > 0 && <div className="flex gap-2">
               {socials.map((s) => (
                 <a
                   key={s.label}
@@ -64,7 +77,7 @@ export default function Footer() {
                   <FontAwesomeIcon icon={s.icon} />
                 </a>
               ))}
-            </div>
+            </div>}
           </div>
 
           {/* quick links */}
@@ -93,18 +106,24 @@ export default function Footer() {
               {isAr ? 'تواصل معنا' : 'Contact'}
             </h3>
             <ul className="space-y-3">
-              <li className="flex items-start gap-3 text-sm text-slate-400">
-                <FontAwesomeIcon icon={faLocationDot} className="text-amber-500 mt-0.5 flex-shrink-0" />
-                <span>{isAr ? 'القاهرة، مصر' : 'Cairo, Egypt'}</span>
-              </li>
-              <li className="flex items-center gap-3 text-sm text-slate-400">
-                <FontAwesomeIcon icon={faPhone} className="text-amber-500 flex-shrink-0" />
-                <span dir="ltr">+20 100 000 0000</span>
-              </li>
-              <li className="flex items-start gap-3 text-sm text-slate-400">
-                <FontAwesomeIcon icon={faClock} className="text-amber-500 mt-0.5 flex-shrink-0" />
-                <span>{isAr ? 'السبت – الخميس: 9ص – 8م' : 'Sat–Thu: 9AM – 8PM'}</span>
-              </li>
+              {location?.address && (
+                <li className="flex items-start gap-3 text-sm text-slate-400">
+                  <FontAwesomeIcon icon={faLocationDot} className="text-amber-500 mt-0.5 flex-shrink-0" />
+                  <span>{location.address}</span>
+                </li>
+              )}
+              {location?.phone && (
+                <li className="flex items-center gap-3 text-sm text-slate-400">
+                  <FontAwesomeIcon icon={faPhone} className="text-amber-500 flex-shrink-0" />
+                  <a href={`tel:${location.phone}`} dir="ltr" className="hover:text-amber-400">{location.phone}</a>
+                </li>
+              )}
+              {hours && (
+                <li className="flex items-start gap-3 text-sm text-slate-400">
+                  <FontAwesomeIcon icon={faClock} className="text-amber-500 mt-0.5 flex-shrink-0" />
+                  <span>{hours}</span>
+                </li>
+              )}
             </ul>
           </div>
 

@@ -279,6 +279,7 @@ export default function InvoicesPanel() {
                 <span className="mx-2 text-slate-400">|</span>
                 <span className="font-semibold">{inv.customer_name}</span>
                 {inv.work_order_number && <span className="ms-2 text-xs text-slate-500">({inv.work_order_number})</span>}
+                {inv.vehicle_label && <span className="ms-2 text-xs text-slate-500">{inv.vehicle_label}</span>}
                 <span className="ms-2 text-xs text-slate-500">{inv.issued_at}</span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
