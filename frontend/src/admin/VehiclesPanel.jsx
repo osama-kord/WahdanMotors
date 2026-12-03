@@ -7,8 +7,8 @@ const inputClass =
 
 const T = {
   ar: {
-    title: 'بحث عن عربية',
-    subtitle: 'اكتب اللوحة أو الماركة أو اسم العميل، وافتح سجل العربية على طول.',
+    title: 'العربيات',
+    subtitle: 'كل عربيات الورشة، مرتبة بالأقرب للصيانة.',
     add: 'إضافة عربية',
     search: 'بحث باللوحة أو الماركة أو اسم العميل',
     customer: 'العميل',
@@ -42,8 +42,8 @@ const T = {
     loading: 'بنجيب العربيات...',
   },
   en: {
-    title: 'Car search',
-    subtitle: 'Type a plate, a make or a customer name and open the car history right away.',
+    title: 'Vehicles',
+    subtitle: 'Every car in the workshop, nearest service first.',
     add: 'Add car',
     search: 'Search plate, make or customer name',
     customer: 'Customer',
