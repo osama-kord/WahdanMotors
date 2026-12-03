@@ -17,6 +17,10 @@ class Booking(models.Model):
     preferred_date = models.DateField()
     preferred_time = models.TimeField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    # مصدر الحجز: utm_source من لينك الحملة، أو "direct" لو دخل من غير أي باراميتر
+    source = models.CharField(max_length=60, blank=True, default='')
+    utm_medium = models.CharField(max_length=60, blank=True, default='')
+    utm_campaign = models.CharField(max_length=80, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -20,7 +20,8 @@ class BookingSerializer(serializers.ModelSerializer):
         fields = ['id', 'service', 'service_name_ar', 'service_name_en',
                   'customer_name', 'phone', 'car_type', 'car_model', 'plate_number',
                   'vehicle', 'vehicle_label',
-                  'notes', 'preferred_date', 'preferred_time', 'status', 'created_at']
+                  'notes', 'preferred_date', 'preferred_time', 'status',
+                  'source', 'utm_medium', 'utm_campaign', 'created_at']
         read_only_fields = ['id', 'status', 'created_at', 'vehicle']
 
     def create(self, validated_data):

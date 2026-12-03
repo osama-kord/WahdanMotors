@@ -16,6 +16,13 @@ export default function Booking() {
   const [params] = useSearchParams()
   const isAr = i18n.language === 'ar'
 
+  // مصدر الحجز: باراميترات الحملة اللي اللينك اتفتح بيها (فيسبوك وغيره)
+  const utm = {
+    source: (params.get('utm_source') || '').trim(),
+    utm_medium: (params.get('utm_medium') || '').trim(),
+    utm_campaign: (params.get('utm_campaign') || '').trim(),
+  }
+
   const [services, setServices] = useState([])
   const [form, setForm] = useState({
     service: params.get('service') || '',
@@ -99,7 +106,7 @@ export default function Booking() {
     setState('submitting')
     setSubmitError('')
     try {
-      const res = await api.post('/bookings/', form)
+      const res = await api.post('/bookings/', { ...form, ...utm })
       setBookingId(res.data.id)
       setState('success')
     } catch (err) {
