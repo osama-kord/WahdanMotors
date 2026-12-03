@@ -83,6 +83,49 @@ class VehicleHistoryView(views.APIView):
         })
 
 
+class CustomerHistoryView(views.APIView):
+    """سجل العميل الكامل: عربياته، وكل عربية بسجلها، والإجماليات."""
+    permission_classes = [IsStaffUser]
+
+    def get(self, request, pk):
+        from customers.models import Customer
+        from customers.serializers import CustomerSerializer
+
+        customer = get_object_or_404(Customer, pk=pk)
+        vehicles = (Vehicle.objects.filter(customer=customer)
+                    .prefetch_related('work_orders__items', 'work_orders__part_usages', 'invoices__lines'))
+        blocks = []
+        total_spent = Decimal('0')
+        open_orders = 0
+        unpaid = Decimal('0')
+        for v in vehicles:
+            orders = list(v.work_orders.all())
+            invoices = list(v.invoices.all())
+            spent = sum((i.total for i in invoices if i.status != Invoice.Status.VOID), Decimal('0'))
+            total_spent += spent
+            open_orders += sum(1 for o in orders
+                               if o.status not in (WorkOrder.Status.DELIVERED, WorkOrder.Status.CANCELLED))
+            unpaid += sum((i.balance for i in invoices
+                           if i.status not in (Invoice.Status.PAID, Invoice.Status.VOID)), Decimal('0'))
+            blocks.append({
+                'vehicle': VehicleSerializer(v).data,
+                'work_orders': WorkOrderSerializer(orders, many=True).data,
+                'invoices': InvoiceSerializer(invoices, many=True).data,
+                'total_spent': str(spent),
+            })
+        return Response({
+            'customer': CustomerSerializer(customer).data,
+            'vehicles': blocks,
+            'totals': {
+                'total_spent': str(total_spent),
+                'open_work_orders': open_orders,
+                'work_orders': sum(len(b['work_orders']) for b in blocks),
+                'invoices': sum(len(b['invoices']) for b in blocks),
+                'unpaid': str(unpaid),
+            },
+        })
+
+
 class PartListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = PartSerializer

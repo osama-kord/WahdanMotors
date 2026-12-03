@@ -26,7 +26,7 @@ export default function RemindersPanel() {
   const reminderMsg = (c) =>
     t('reminders.msg', {
       name: c.name,
-      car: `${c.car_type} ${c.car_model}`,
+      car: c.car || '—',
       date: c.next_maintenance_date,
     })
 
@@ -80,7 +80,7 @@ export default function RemindersPanel() {
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              {c.car_type} {c.car_model}
+              {c.car}
             </p>
             <p className="mt-2 text-sm">
               {t('reminders.dueDate')}: <span dir="ltr" className="font-bold">{c.next_maintenance_date}</span>

@@ -7,8 +7,8 @@ const inputClass =
 
 const T = {
   ar: {
-    title: 'سيارات العملاء',
-    subtitle: 'كل عميل ممكن يكون عنده أكتر من عربية، وكل عربية ليها سجل صيانة كامل.',
+    title: 'بحث عن عربية',
+    subtitle: 'اكتب اللوحة أو الماركة أو اسم العميل، وافتح سجل العربية على طول.',
     add: 'إضافة عربية',
     search: 'بحث باللوحة أو الماركة أو اسم العميل',
     customer: 'العميل',
@@ -35,8 +35,8 @@ const T = {
     cars: 'عربية',
   },
   en: {
-    title: 'Customer cars',
-    subtitle: 'A customer can have more than one car, and each car keeps a full service history.',
+    title: 'Car search',
+    subtitle: 'Type a plate, a make or a customer name and open the car history right away.',
     add: 'Add car',
     search: 'Search plate, make or customer name',
     customer: 'Customer',

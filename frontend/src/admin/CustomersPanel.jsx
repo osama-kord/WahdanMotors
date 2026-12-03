@@ -8,32 +8,87 @@ const inputClass =
 
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
-const emptyForm = {
-  name: '',
-  phone: '',
-  car_type: '',
-  car_model: '',
-  plate_number: '',
-  notes: '',
-  next_maintenance_date: '',
+const emptyForm = { name: '', phone: '', notes: '' }
+const emptyCar = { make: '', model: '', year: '', plate_number: '', next_maintenance_date: '' }
+
+const T = {
+  ar: {
+    cars: 'عربيات العميل',
+    noCars: 'مفيش عربية مسجلة للعميل ده',
+    addCar: 'إضافة عربية',
+    openCard: 'العربيات والسجل',
+    closeCard: 'إغلاق',
+    totalSpent: 'إجمالي المصروف',
+    openOrders: 'أوامر شغل مفتوحة',
+    workOrders: 'أوامر الشغل',
+    invoices: 'الفواتير',
+    noHistory: 'مفيش سجل للعربية دي لسه',
+    noOrders: 'مفيش أوامر شغل',
+    noInvoices: 'مفيش فواتير',
+    carHistory: 'سجل الصيانة',
+    carMake: 'الماركة',
+    carModel: 'الموديل',
+    carYear: 'سنة الصنع',
+    carPlate: 'رقم اللوحة',
+    nextService: 'موعد الصيانة القادمة',
+    addCarTitle: 'عربية جديدة للعميل',
+    carRequired: 'الماركة والموديل مطلوبين',
+    savingCar: 'جاري الحفظ...',
+    carsCount: 'عدد العربيات',
+    unpaid: 'مستحق',
+  },
+  en: {
+    cars: 'Customer cars',
+    noCars: 'No cars for this customer yet',
+    addCar: 'Add car',
+    openCard: 'Cars & history',
+    closeCard: 'Close',
+    totalSpent: 'Total spent',
+    openOrders: 'Open work orders',
+    workOrders: 'Work orders',
+    invoices: 'Invoices',
+    noHistory: 'No service history for this car yet',
+    noOrders: 'No work orders',
+    noInvoices: 'No invoices',
+    carHistory: 'Service history',
+    carMake: 'Make',
+    carModel: 'Model',
+    carYear: 'Year',
+    carPlate: 'Plate',
+    nextService: 'Next service',
+    addCarTitle: 'New car for this customer',
+    carRequired: 'Make and model are required',
+    savingCar: 'Saving...',
+    carsCount: 'Cars',
+    unpaid: 'Unpaid',
+  },
 }
 
 export default function CustomersPanel() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
+  const L = T[isAr ? 'ar' : 'en']
+
   const [customers, setCustomers] = useState([])
   const [listState, setListState] = useState('loading')
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm)
+  const [firstCar, setFirstCar] = useState(emptyCar)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
-
   const [sending, setSending] = useState({})
-
   const [listError, setListError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+
+  const [openId, setOpenId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [detailFor, setDetailFor] = useState(null)
+  const [openCarId, setOpenCarId] = useState(null)
+  const [carForm, setCarForm] = useState(null)
+  const [carSaving, setCarSaving] = useState(false)
+  const [carError, setCarError] = useState('')
 
   const load = useCallback(() => {
     let cancelled = false
@@ -77,21 +132,14 @@ export default function CustomersPanel() {
 
   const openAdd = () => {
     setForm(emptyForm)
+    setFirstCar(emptyCar)
     setEditingId(null)
     setFormError('')
     setShowForm(true)
   }
 
   const openEdit = (c) => {
-    setForm({
-      name: c.name,
-      phone: c.phone,
-      car_type: c.car_type,
-      car_model: c.car_model,
-      plate_number: c.plate_number,
-      notes: c.notes,
-      next_maintenance_date: c.next_maintenance_date || '',
-    })
+    setForm({ name: c.name, phone: c.phone, notes: c.notes || '' })
     setEditingId(c.id)
     setFormError('')
     setShowForm(true)
@@ -99,20 +147,33 @@ export default function CustomersPanel() {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!form.name.trim() || !form.phone.trim() || !form.car_type.trim() || !form.car_model.trim()) {
+    if (!form.name.trim() || !form.phone.trim()) {
       setFormError(t('customers.required'))
       return
     }
     setSaving(true)
     setFormError('')
-    const payload = { ...form, next_maintenance_date: form.next_maintenance_date || null }
     try {
       if (editingId) {
-        await api.patch(`/admin/customers/${editingId}/`, payload)
+        await api.patch(`/admin/customers/${editingId}/`, form)
       } else {
-        await api.post('/admin/customers/', payload)
+        const res = await api.post('/admin/customers/', form)
+        const newId = res.data?.id
+        const hasCar = firstCar.make.trim() && firstCar.model.trim()
+        if (newId && hasCar) {
+          await api.post('/admin/vehicles/', {
+            customer: newId,
+            make: firstCar.make.trim(),
+            model: firstCar.model.trim(),
+            year: firstCar.year || null,
+            plate_number: firstCar.plate_number.trim(),
+            next_maintenance_date: firstCar.next_maintenance_date || null,
+          })
+        }
       }
       setShowForm(false)
+      setForm(emptyForm)
+      setFirstCar(emptyCar)
       load()
     } catch {
       setFormError(t('customers.saveError'))
@@ -125,12 +186,22 @@ export default function CustomersPanel() {
     if (!window.confirm(t('customers.confirmDelete', { name: c.name }))) return
     try {
       await api.delete(`/admin/customers/${c.id}/`)
+      if (openId === c.id) {
+        setOpenId(null)
+        setDetail(null)
+        setDetailFor(null)
+      }
       load()
     } catch (err) {
       const detail = err?.response?.data?.detail
       window.alert(detail || t('admin.error'))
     }
   }
+
+  const firstCarLabel = (c) => (c.vehicles && c.vehicles.length ? c.vehicles[0].label : '')
+
+  const welcomeMsg = (c) =>
+    t('customers.welcomeMsg', { name: c.name, car: firstCarLabel(c) || '—' })
 
   const sendDirect = async (c) => {
     setSending({ ...sending, [c.id]: true })
@@ -149,8 +220,57 @@ export default function CustomersPanel() {
     }
   }
 
-  const welcomeMsg = (c) =>
-    t('customers.welcomeMsg', { name: c.name, car: `${c.car_type} ${c.car_model}` })
+  const toggleCard = (c) => {
+    if (openId === c.id) {
+      setOpenId(null)
+      setDetail(null)
+      setDetailFor(null)
+      setCarForm(null)
+      return
+    }
+    setOpenId(c.id)
+    setCarForm(null)
+    setOpenCarId(null)
+    setDetail(null)
+    setDetailFor(c.id)
+    api
+      .get(`/admin/customers/${c.id}/history/`)
+      .then((r) => setDetail(r.data))
+      .catch(() => setDetail(null))
+  }
+
+  const startAddCar = () => {
+    setCarError('')
+    setCarForm({ ...emptyCar })
+  }
+
+  const saveCar = async (customerId) => {
+    if (!carForm.make.trim() || !carForm.model.trim()) {
+      setCarError(L.carRequired)
+      return
+    }
+    setCarSaving(true)
+    setCarError('')
+    try {
+      await api.post('/admin/vehicles/', {
+        customer: customerId,
+        make: carForm.make.trim(),
+        model: carForm.model.trim(),
+        year: carForm.year || null,
+        plate_number: carForm.plate_number.trim(),
+        next_maintenance_date: carForm.next_maintenance_date || null,
+      })
+      setCarForm(null)
+      load()
+      api.get(`/admin/customers/${customerId}/history/`).then((r) => setDetail(r.data)).catch(() => {})
+    } catch {
+      setCarError(t('customers.saveError'))
+    } finally {
+      setCarSaving(false)
+    }
+  }
+
+  const carBlocks = detail?.vehicles || []
 
   return (
     <div>
@@ -179,16 +299,22 @@ export default function CustomersPanel() {
           </h3>
           <input className={inputClass} placeholder={t('customers.name')} value={form.name} onChange={set('name')} />
           <input className={inputClass} placeholder={t('customers.phone')} dir="ltr" value={form.phone} onChange={set('phone')} />
-          <input className={inputClass} placeholder={t('customers.carType')} value={form.car_type} onChange={set('car_type')} />
-          <input className={inputClass} placeholder={t('customers.carModel')} value={form.car_model} onChange={set('car_model')} />
-          <input className={inputClass} placeholder={t('customers.plate')} value={form.plate_number} onChange={set('plate_number')} />
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {t('customers.nextMaintenance')}
-            </label>
-            <input className={inputClass} type="date" value={form.next_maintenance_date} onChange={set('next_maintenance_date')} />
-          </div>
           <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={t('customers.notes')} value={form.notes} onChange={set('notes')} />
+
+          {!editingId && (
+            <>
+              <h4 className="text-sm font-bold text-slate-600 sm:col-span-2 dark:text-slate-300">{L.addCarTitle}</h4>
+              <input className={inputClass} placeholder={L.carMake} value={firstCar.make} onChange={(e) => setFirstCar({ ...firstCar, make: e.target.value })} />
+              <input className={inputClass} placeholder={L.carModel} value={firstCar.model} onChange={(e) => setFirstCar({ ...firstCar, model: e.target.value })} />
+              <input className={inputClass} placeholder={L.carPlate} value={firstCar.plate_number} onChange={(e) => setFirstCar({ ...firstCar, plate_number: e.target.value })} />
+              <input className={inputClass} type="number" placeholder={L.carYear} value={firstCar.year} onChange={(e) => setFirstCar({ ...firstCar, year: e.target.value })} />
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
+                <input className={inputClass} type="date" value={firstCar.next_maintenance_date} onChange={(e) => setFirstCar({ ...firstCar, next_maintenance_date: e.target.value })} />
+              </div>
+            </>
+          )}
+
           {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
           <div className="flex gap-2 sm:col-span-2">
             <button
@@ -227,70 +353,201 @@ export default function CustomersPanel() {
 
       {listState === 'ready' && customers.length > 0 && (
         <div className="mt-6 grid gap-3">
-          {customers.map((c) => (
-            <div
-              key={c.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
-            >
-              <div className="min-w-0">
-                <div className="text-base font-black leading-tight">{c.name}</div>
-                <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
-                  {c.phone}
+          {customers.map((c) => {
+            const isOpen = openId === c.id
+            return (
+              <div
+                key={c.id}
+                className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+              >
+                <div className="min-w-0">
+                  <div className="text-base font-black leading-tight">{c.name}</div>
+                  <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
+                    {c.phone}
+                  </div>
                 </div>
-              </div>
 
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
-                <div>
-                  <dt className={labelClass}>{t('customers.car')}</dt>
-                  <dd className="mt-0.5">
-                    {c.car_type} {c.car_model}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={labelClass}>{t('customers.plate')}</dt>
-                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap font-mono">
-                    {c.plate_number || '—'}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className={labelClass}>{t('customers.nextMaintenance')}</dt>
-                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
-                    {c.next_maintenance_date || '—'}
-                  </dd>
-                </div>
-              </dl>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                  <div>
+                    <dt className={labelClass}>{L.carsCount}</dt>
+                    <dd className="mt-0.5">{c.vehicle_count ?? (c.vehicles?.length || 0)}</dd>
+                  </div>
+                  <div>
+                    <dt className={labelClass}>{L.nextService}</dt>
+                    <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
+                      {(c.vehicles || []).map((v) => v.next_maintenance_date).filter(Boolean).sort()[0] || '—'}
+                    </dd>
+                  </div>
+                </dl>
 
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                <a
-                  href={waLink(c.phone, welcomeMsg(c))}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-lg bg-green-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-green-700"
-                >
-                  {t('customers.whatsapp')}
-                </a>
-                <button
-                  disabled={sending[c.id]}
-                  onClick={() => sendDirect(c)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700 disabled:opacity-50"
-                >
-                  {sending[c.id] ? t('admin.sending') : t('customers.sendDirect')}
-                </button>
-                <button
-                  onClick={() => openEdit(c)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700"
-                >
-                  {t('customers.edit')}
-                </button>
-                <button
-                  onClick={() => remove(c)}
-                  className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900"
-                >
-                  {t('customers.delete')}
-                </button>
+                {(c.vehicles || []).length > 0 && (
+                  <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+                    {(c.vehicles || []).map((v) => (
+                      <li key={v.id} className="flex flex-wrap items-center gap-x-2">
+                        <span>{v.make} {v.model}</span>
+                        <span dir="ltr" className="font-mono text-xs text-slate-500">{v.plate_number || '—'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                  <button
+                    onClick={() => toggleCard(c)}
+                    className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                  >
+                    {isOpen ? L.closeCard : L.openCard}
+                  </button>
+                  <a
+                    href={waLink(c.phone, welcomeMsg(c))}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg bg-green-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-green-700"
+                  >
+                    {t('customers.whatsapp')}
+                  </a>
+                  <button
+                    disabled={sending[c.id]}
+                    onClick={() => sendDirect(c)}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700 disabled:opacity-50"
+                  >
+                    {sending[c.id] ? t('admin.sending') : t('customers.sendDirect')}
+                  </button>
+                  <button
+                    onClick={() => openEdit(c)}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700"
+                  >
+                    {t('customers.edit')}
+                  </button>
+                  <button
+                    onClick={() => remove(c)}
+                    className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900"
+                  >
+                    {t('customers.delete')}
+                  </button>
+                </div>
+
+                {isOpen && (
+                  <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+                    {detailFor === c.id && !detail && <p className="text-sm text-slate-500">...</p>}
+                    {detailFor === c.id && detail && (
+                      <>
+                        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                          <span>
+                            <span className="text-slate-500">{L.totalSpent}: </span>
+                            <b dir="ltr">{Number(detail.totals.total_spent).toLocaleString()} EGP</b>
+                          </span>
+                          <span>
+                            <span className="text-slate-500">{L.openOrders}: </span>
+                            <b>{detail.totals.open_work_orders}</b>
+                          </span>
+                          {Number(detail.totals.unpaid) > 0 && (
+                            <span>
+                              <span className="text-slate-500">{L.unpaid}: </span>
+                              <b dir="ltr">{Number(detail.totals.unpaid).toLocaleString()} EGP</b>
+                            </span>
+                          )}
+                        </div>
+
+                        {carBlocks.length === 0 && <p className="mt-3 text-sm text-slate-500">{L.noCars}</p>}
+
+                        {carBlocks.map((block) => {
+                          const v = block.vehicle
+                          const carOpen = openCarId === v.id
+                          return (
+                            <div key={v.id} className="mt-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <span className="font-bold">{v.make} {v.model}</span>
+                                  {v.year && <span className="ms-1 text-sm text-slate-500">({v.year})</span>}
+                                  <span className="mx-2 text-slate-400">|</span>
+                                  <span dir="ltr" className="font-mono text-sm">{v.plate_number || '—'}</span>
+                                  {v.next_maintenance_date && (
+                                    <>
+                                      <span className="mx-2 text-slate-400">|</span>
+                                      <span className="text-xs text-slate-500">{L.nextService}: </span>
+                                      <span dir="ltr" className="text-xs font-semibold">{v.next_maintenance_date}</span>
+                                    </>
+                                  )}
+                                </div>
+                                <button
+                                  onClick={() => setOpenCarId(carOpen ? null : v.id)}
+                                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
+                                >
+                                  {carOpen ? L.closeCard : L.carHistory}
+                                </button>
+                              </div>
+
+                              {carOpen && (
+                                <div className="mt-3 border-t border-slate-100 pt-2 dark:border-slate-800">
+                                  <p className="text-sm font-bold">
+                                    {L.totalSpent}: <span dir="ltr">{Number(block.total_spent).toLocaleString()} EGP</span>
+                                  </p>
+                                  <h5 className="mt-3 text-xs font-black text-slate-500">{L.workOrders}</h5>
+                                  {block.work_orders.length === 0 && <p className="text-sm text-slate-500">{L.noOrders}</p>}
+                                  {block.work_orders.map((o) => (
+                                    <div key={o.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
+                                      <span><b>{o.number}</b> — {o.complaint || '—'}</span>
+                                      <span className="text-xs text-slate-500">{o.status_label} · {Number(o.total).toLocaleString()} EGP · {o.opened_at?.slice(0, 10)}</span>
+                                    </div>
+                                  ))}
+                                  <h5 className="mt-3 text-xs font-black text-slate-500">{L.invoices}</h5>
+                                  {block.invoices.length === 0 && <p className="text-sm text-slate-500">{L.noInvoices}</p>}
+                                  {block.invoices.map((i) => (
+                                    <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
+                                      <span><b>{i.number}</b> — {i.issued_at}</span>
+                                      <span className="text-xs text-slate-500">{i.status_label} · {Number(i.total).toLocaleString()} EGP</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </>
+                    )}
+
+                    {carForm ? (
+                      <div className="mt-4 grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900">
+                        <h5 className="text-sm font-bold sm:col-span-2">{L.addCarTitle}</h5>
+                        <input className={inputClass} placeholder={L.carMake} value={carForm.make} onChange={(e) => setCarForm({ ...carForm, make: e.target.value })} />
+                        <input className={inputClass} placeholder={L.carModel} value={carForm.model} onChange={(e) => setCarForm({ ...carForm, model: e.target.value })} />
+                        <input className={inputClass} placeholder={L.carPlate} value={carForm.plate_number} onChange={(e) => setCarForm({ ...carForm, plate_number: e.target.value })} />
+                        <input className={inputClass} type="number" placeholder={L.carYear} value={carForm.year} onChange={(e) => setCarForm({ ...carForm, year: e.target.value })} />
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
+                          <input className={inputClass} type="date" value={carForm.next_maintenance_date} onChange={(e) => setCarForm({ ...carForm, next_maintenance_date: e.target.value })} />
+                        </div>
+                        {carError && <p className="text-sm text-red-500 sm:col-span-2">{carError}</p>}
+                        <div className="flex gap-2 sm:col-span-2">
+                          <button
+                            onClick={() => saveCar(c.id)}
+                            disabled={carSaving}
+                            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white disabled:opacity-60"
+                          >
+                            {carSaving ? L.savingCar : t('customers.save')}
+                          </button>
+                          <button
+                            onClick={() => setCarForm(null)}
+                            className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700"
+                          >
+                            {t('customers.cancel')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={startAddCar}
+                        className="mt-4 rounded-xl border border-amber-400 px-4 py-2 text-sm font-bold text-amber-700 dark:border-amber-700 dark:text-amber-400"
+                      >
+                        + {L.addCar}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

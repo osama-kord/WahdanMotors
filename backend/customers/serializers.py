@@ -1,13 +1,17 @@
 from rest_framework import serializers
 
+from workshop.serializers import VehicleSerializer
+
 from .models import Customer
 
 
 class CustomerSerializer(serializers.ModelSerializer):
+    vehicles = VehicleSerializer(many=True, read_only=True)
+    vehicle_count = serializers.IntegerField(source='vehicles.count', read_only=True)
+
     class Meta:
         model = Customer
-        fields = ['id', 'name', 'phone', 'car_type', 'car_model', 'plate_number',
-                  'notes', 'next_maintenance_date', 'created_at']
+        fields = ['id', 'name', 'phone', 'notes', 'created_at', 'vehicles', 'vehicle_count']
         read_only_fields = ['id', 'created_at']
 
     def validate_phone(self, value):

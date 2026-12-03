@@ -67,6 +67,7 @@ const T = {
     close: 'إغلاق',
     delete: 'حذف',
     required: 'العميل والشكوى مطلوبين',
+    vehicleRequired: 'اختار العربية بتاعة العميل',
     error: 'حصلت مشكلة، جرّب تاني',
     add: 'إضافة',
     invoiceDone: 'الفاتورة اتعملت',
@@ -123,6 +124,7 @@ const T = {
     close: 'Close',
     delete: 'Delete',
     required: 'Customer and complaint are required',
+    vehicleRequired: 'Pick the customer car',
     error: 'Something went wrong, try again',
     add: 'Add',
     invoiceDone: 'Invoice created',
@@ -179,6 +181,10 @@ export default function WorkOrdersPanel() {
     e.preventDefault()
     if (!form.customer || !form.complaint.trim()) {
       setFormError(L.required)
+      return
+    }
+    if (!form.vehicle && customerVehicles.length > 0) {
+      setFormError(L.vehicleRequired)
       return
     }
     setSaving(true)
@@ -271,6 +277,11 @@ export default function WorkOrdersPanel() {
 
   const customerVehicles = vehicles.filter((v) => String(v.customer) === String(form.customer))
 
+  const pickCustomer = (id) => {
+    const mine = vehicles.filter((v) => String(v.customer) === String(id))
+    setForm({ ...form, customer: id, vehicle: mine.length === 1 ? String(mine[0].id) : '' })
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -288,7 +299,7 @@ export default function WorkOrdersPanel() {
 
       {showForm && (
         <form onSubmit={createOrder} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:grid-cols-2">
-          <select className={inputClass} value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value, vehicle: '' })}>
+          <select className={inputClass} value={form.customer} onChange={(e) => pickCustomer(e.target.value)}>
             <option value="">{L.pickCustomer}</option>
             {customers.map((c) => (
               <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>

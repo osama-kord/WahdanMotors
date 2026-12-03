@@ -6,15 +6,34 @@ from .models import Booking
 
 
 class BookingSerializer(serializers.ModelSerializer):
+    """الحجز بياخد بيانات العربية من الفورم، وبيخزّنها كسجل سيارة حقيقي عند الإنشاء."""
+
     service_name_ar = serializers.CharField(source='service.name_ar', read_only=True)
     service_name_en = serializers.CharField(source='service.name_en', read_only=True)
+    vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
+    car_type = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=80)
+    car_model = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=80)
+    plate_number = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=20)
 
     class Meta:
         model = Booking
         fields = ['id', 'service', 'service_name_ar', 'service_name_en',
                   'customer_name', 'phone', 'car_type', 'car_model', 'plate_number',
+                  'vehicle', 'vehicle_label',
                   'notes', 'preferred_date', 'preferred_time', 'status', 'created_at']
-        read_only_fields = ['id', 'status', 'created_at']
+        read_only_fields = ['id', 'status', 'created_at', 'vehicle']
+
+    def create(self, validated_data):
+        car = {key: validated_data.pop(key, '') for key in ('car_type', 'car_model', 'plate_number')}
+        booking = super().create(validated_data)
+        booking._car = car
+        validated_data['_car'] = car
+        return booking
+
+    def update(self, instance, validated_data):
+        for key in ('car_type', 'car_model', 'plate_number'):
+            validated_data.pop(key, None)
+        return super().update(instance, validated_data)
 
     def validate_preferred_date(self, value):
         if value < date.today():
@@ -68,4 +87,4 @@ class BookingSerializer(serializers.ModelSerializer):
 
 class BookingAdminSerializer(BookingSerializer):
     class Meta(BookingSerializer.Meta):
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'created_at', 'vehicle']

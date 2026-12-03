@@ -13,11 +13,13 @@ from django.contrib.auth import get_user_model
 
 from bookings.models import Booking
 from customers.models import Customer
+from workshop.models import Vehicle
 from favorites.models import Favorite
 from locations.models import Location
 from services.models import GalleryItem, Service
 
 Booking.objects.all().delete()
+Vehicle.objects.all().delete()
 Customer.objects.all().delete()
 Favorite.objects.all().delete()
 GalleryItem.objects.all().delete()
@@ -73,11 +75,15 @@ CUSTOMERS = [
 today = date.today()
 customers = []
 for name, phone, car_type, car_model, plate, offset in CUSTOMERS:
-    customers.append(Customer.objects.create(
-        name=name, phone=phone, car_type=car_type, car_model=car_model,
-        plate_number=plate, next_maintenance_date=today + timedelta(days=offset),
+    customer = Customer.objects.create(
+        name=name, phone=phone,
         notes='بيانات تجريبية' if offset < 0 else '',
-    ))
+    )
+    Vehicle.objects.create(
+        customer=customer, make=car_type, model=car_model, plate_number=plate,
+        next_maintenance_date=today + timedelta(days=offset),
+    )
+    customers.append(customer)
 
 BOOKINGS = [
     ('محمود عبد الرحمن', '01001234501', 'تويوتا', 'كورولا 2019', 'ط ن ب 4821', 'تغيير زيت وفلتر', -3, '10:30', 'completed'),
@@ -95,13 +101,18 @@ BOOKINGS = [
     ('إسلام فتحي', '01001234513', 'هيونداي', 'أكسنت 2016', 'ط ن م 2846', 'فحص كمبيوتر (أعطال)', 6, '10:30', 'pending'),
 ]
 for name, phone, car_type, car_model, plate, service, offset, time, status in BOOKINGS:
-    Booking.objects.create(
+    booking = Booking.objects.create(
         service=services[service], customer_name=name, phone=phone,
-        car_type=car_type, car_model=car_model, plate_number=plate,
         preferred_date=today + timedelta(days=offset),
         preferred_time=time, status=status,
         notes='حجز تجريبي للعرض' if status == 'pending' else '',
     )
+    # نفس منطق الفورم العام: الحجز بيتربط بعميل وعربية حقيقيين
+    customer = Customer.objects.filter(phone=phone).first()
+    vehicle = Vehicle.objects.filter(customer=customer, plate_number=plate).first() if customer else None
+    booking.customer = customer
+    booking.vehicle = vehicle
+    booking.save(update_fields=['customer', 'vehicle'])
 
 User = get_user_model()
 password = os.environ.get('DEMO_ADMIN_PASSWORD')
