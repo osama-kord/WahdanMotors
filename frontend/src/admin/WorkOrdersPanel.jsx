@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { workOrderStatusText } from '../utils/statusLabels'
 import api from '../api/client'
 
 const inputClass =
@@ -499,7 +500,7 @@ export default function WorkOrdersPanel({ openId = null }) {
                 {o.technician && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({o.technician})</span>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span>
+                <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{workOrderStatusText(o, i18n.language)}</span>
                 <span className="text-sm font-bold">{Number(o.total).toLocaleString()} EGP</span>
                 <button
                   onClick={() => { setNotice(''); setSelected(selected?.id === o.id ? null : o); refreshSelected(o.id) }}
@@ -536,7 +537,7 @@ export default function WorkOrdersPanel({ openId = null }) {
                   <td className="px-3 py-3 font-semibold">{o.customer_name}</td>
                   <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi></td>
                   <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{o.technician || '—'}</td>
-                  <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span></td>
+                  <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{workOrderStatusText(o, i18n.language)}</span></td>
                   <td className="px-3 py-3 font-bold whitespace-nowrap">{Number(o.total).toLocaleString()} EGP</td>
                   <td className="px-3 py-3 text-end">
                     <div className="flex flex-wrap items-center justify-end gap-2">
