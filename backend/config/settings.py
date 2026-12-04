@@ -88,7 +88,11 @@ STORAGES = {
 }
 STATICFILES_DIRS = [BASE_DIR / 'spa']
 # مزوّد تخزين صور المعرض (services/storage.py). فاضي = الرفع مقفول لحد ما يتوصّل مزوّد.
-GALLERY_STORAGE = env('GALLERY_STORAGE', default='')
+CLOUDINARY_CLOUD_NAME = env('CLOUDINARY_CLOUD_NAME', default='')
+CLOUDINARY_API_KEY = env('CLOUDINARY_API_KEY', default='')
+CLOUDINARY_API_SECRET = env('CLOUDINARY_API_SECRET', default='')
+_cloudinary_ready = all([CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET])
+GALLERY_STORAGE = env('GALLERY_STORAGE', default='cloudinary' if _cloudinary_ready else '')
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 

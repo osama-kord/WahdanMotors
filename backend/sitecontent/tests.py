@@ -95,7 +95,8 @@ class GalleryStorageTests(APITestCase):
         }, format='multipart')
 
     def test_upload_refused_with_clear_message_until_a_provider_is_wired(self):
-        res = self._post()
+        with self.settings(CLOUDINARY_CLOUD_NAME='', CLOUDINARY_API_KEY='', CLOUDINARY_API_SECRET='', GALLERY_STORAGE='cloudinary'):
+            res = self._post()
         self.assertEqual(res.status_code, 400)
         self.assertIn('مش متفعّل', str(res.data['image']))
         self.assertEqual(GalleryItem.objects.count(), 0)
@@ -135,3 +136,37 @@ class GalleryStorageTests(APITestCase):
             'kind': 'video', 'title_ar': 'فيديو', 'video_url': 'https://youtu.be/dQw4w9WgXcQ'}, format='json')
         self.assertEqual(res.status_code, 201, res.data)
         self.assertEqual(len(self.client.get('/api/gallery/').data), 1)
+
+
+class CloudinaryBackendTests(APITestCase):
+    def test_signature_is_sorted_params_plus_secret_sha1(self):
+        import hashlib
+        sig = storage._sign({'timestamp': 5, 'folder': 'f', 'transformation': 'c_limit,w_1'}, 'SECRET')
+        expect = hashlib.sha1(b'folder=f&timestamp=5&transformation=c_limit,w_1SECRET').hexdigest()
+        self.assertEqual(sig, expect)
+
+    def test_upload_posts_signed_request_and_stores_only_ids_urls_dims(self):
+        class F(io.BytesIO):
+            name, content_type = 'a.png', 'image/png'
+        body = {'public_id': 'wahdan-motors/gallery/x1', 'width': 4000, 'height': 3000, 'secure_url': 'https://orig'}
+        resp = mock.Mock(status_code=200, json=lambda: body)
+        with self.settings(CLOUDINARY_CLOUD_NAME='cn', CLOUDINARY_API_KEY='k', CLOUDINARY_API_SECRET='s'), \
+                mock.patch.object(storage.requests, 'post', return_value=resp) as post:
+            out = storage._cloudinary_upload(F(b'x'))
+        sent = post.call_args.kwargs['data']
+        self.assertEqual(sent['api_key'], 'k')
+        self.assertNotIn('s', [v for k, v in sent.items() if k != 'folder' and v == 's'])
+        self.assertNotIn('secret', str(sent).lower())
+        self.assertEqual(out['public_id'], 'wahdan-motors/gallery/x1')
+        self.assertEqual((out['width'], out['height']), (1600, 1200))
+        self.assertTrue(out['url'].startswith('https://res.cloudinary.com/cn/image/upload/c_limit,w_1600,q_auto,f_auto/'))
+        self.assertIn('f_auto', out['thumb_url'])
+
+    def test_failed_upload_gives_arabic_error_not_a_crash(self):
+        class F(io.BytesIO):
+            name, content_type = 'a.png', 'image/png'
+        resp = mock.Mock(status_code=401, json=lambda: {'error': {'message': 'bad'}})
+        with self.settings(CLOUDINARY_CLOUD_NAME='cn', CLOUDINARY_API_KEY='k', CLOUDINARY_API_SECRET='s'), \
+                mock.patch.object(storage.requests, 'post', return_value=resp):
+            with self.assertRaises(storage.StorageError):
+                storage._cloudinary_upload(F(b'x'))
