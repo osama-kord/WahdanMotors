@@ -672,3 +672,46 @@ class WorkOrderStateMachineTests(APITestCase):
         wo = self.make('in_progress')
         res = self.client.get(f'/api/admin/work-orders/{wo.id}/')
         self.assertEqual(res.data['allowed_next'], ['waiting_parts', 'done', 'cancelled'])
+
+
+class ServiceDueWorklistTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user('rem', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل', phone='+201012345671')
+        self.today = timezone.localdate()
+
+    def car(self, plate, **kw):
+        return Vehicle.objects.create(customer=self.customer, make='تويوتا', model='يارس',
+                                      plate_number=plate, **kw)
+
+    def test_sorted_nearest_first_with_interval_and_reason(self):
+        self.car('B', next_maintenance_date=self.today + timedelta(days=10),
+                 service_interval_months=6, service_interval_km=10000)
+        self.car('A', next_maintenance_date=self.today - timedelta(days=5),
+                 service_interval_months=3, service_interval_km=5000)
+        self.car('Z', next_maintenance_date=self.today + timedelta(days=90))
+        rows = self.client.get('/api/admin/reminders/?days=30').data
+        self.assertEqual([r['car'].split(' - ')[-1] for r in rows], ['A', 'B'])
+        a = rows[0]
+        self.assertTrue(a['overdue'])
+        self.assertEqual(a['days_left'], -5)
+        self.assertEqual((a['interval_months'], a['interval_km']), (3, 5000))
+        self.assertEqual(a['reasons'], ['date'])
+        self.assertEqual(rows[1]['days_left'], 10)
+
+    def test_car_past_its_km_interval_shows_even_without_a_date(self):
+        self.car('K', mileage=61000, last_service_mileage=50000, service_interval_km=10000)
+        self.car('OK', mileage=55000, last_service_mileage=50000, service_interval_km=10000)
+        rows = self.client.get('/api/admin/reminders/').data
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]['km_due'])
+        self.assertEqual(rows[0]['km_left'], -1000)
+        self.assertIsNone(rows[0]['next_maintenance_date'])
+        self.assertTrue(rows[0]['overdue'])
+
+    def test_customer_search_finds_by_make_model_and_plate(self):
+        self.car('ABC123')
+        for q in ('ABC123', 'تويوتا', 'يارس'):
+            res = self.client.get('/api/admin/customers/', {'search': q})
+            self.assertEqual(len(res.data), 1, q)

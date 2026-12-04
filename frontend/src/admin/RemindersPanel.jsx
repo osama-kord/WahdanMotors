@@ -4,7 +4,43 @@ import api from '../api/client'
 import { isMobilePhone, waLink } from '../utils/whatsapp'
 
 export default function RemindersPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isAr = i18n.language === 'ar'
+  const X = isAr
+    ? {
+        every: (m, k) => `كل ${m} شهر · كل ${Number(k).toLocaleString()} كم`,
+        dateOver: (d) => `فات الميعاد بـ ${Math.abs(d)} يوم`,
+        today: 'الميعاد النهارده',
+        inDays: (d) => `باقي ${d} يوم`,
+        kmOver: (n) => `عدّت الفاصل بـ ${Math.abs(n).toLocaleString()} كم`,
+        kmNow: 'وصلت للفاصل بالكيلومترات',
+        noDate: 'مفيش موعد متسجل',
+        reason: 'سبب الاستحقاق',
+        odo: 'العداد',
+        last: 'آخر صيانة عند',
+      }
+    : {
+        every: (m, k) => `every ${m} months · every ${Number(k).toLocaleString()} km`,
+        dateOver: (d) => `${Math.abs(d)} days overdue`,
+        today: 'Due today',
+        inDays: (d) => `${d} days left`,
+        kmOver: (n) => `${Math.abs(n).toLocaleString()} km past the interval`,
+        kmNow: 'Reached the mileage interval',
+        noDate: 'No date set',
+        reason: 'Due because',
+        odo: 'Odometer',
+        last: 'Last service at',
+      }
+  const reasonsOf = (c) => {
+    const r = []
+    if (c.days_left !== null && c.days_left !== undefined) {
+      if (c.days_left < 0) r.push(X.dateOver(c.days_left))
+      else if (c.days_left === 0) r.push(X.today)
+      else r.push(X.inDays(c.days_left))
+    }
+    if (c.km_due) r.push(c.km_left < 0 ? X.kmOver(c.km_left) : X.kmNow)
+    return r
+  }
   const [items, setItems] = useState([])
   const [state, setState] = useState('loading')
 
@@ -26,7 +62,7 @@ export default function RemindersPanel() {
     t('reminders.msg', {
       name: c.name,
       car: c.car || '—',
-      date: c.next_maintenance_date,
+      date: c.next_maintenance_date || '—',
     })
 
   return (
@@ -65,7 +101,30 @@ export default function RemindersPanel() {
               {c.car}
             </p>
             <p className="mt-2 text-sm">
-              {t('reminders.dueDate')}: <span dir="ltr" className="font-bold">{c.next_maintenance_date}</span>
+              {t('reminders.dueDate')}:{' '}
+              {c.next_maintenance_date ? (
+                <span dir="ltr" className="font-bold">{c.next_maintenance_date}</span>
+              ) : (
+                <span className="font-bold">{X.noDate}</span>
+              )}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {X.reason}: {reasonsOf(c).join(' + ')}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {X.every(c.interval_months, c.interval_km)}
+              {c.mileage != null && (
+                <>
+                  {' · '}
+                  {X.odo} <span dir="ltr">{Number(c.mileage).toLocaleString()}</span>
+                  {c.last_service_mileage != null && (
+                    <>
+                      {' · '}
+                      {X.last} <span dir="ltr">{Number(c.last_service_mileage).toLocaleString()}</span>
+                    </>
+                  )}
+                </>
+              )}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {isMobilePhone(c.phone) ? (
