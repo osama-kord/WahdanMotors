@@ -7,6 +7,25 @@ import { normalizePhone } from './whatsapp'
 let cache = null
 let pending = null
 
+// بعد ما صاحب الورشة يحفظ تعديل من اللوحة
+export function clearSiteInfo() {
+  cache = null
+  pending = null
+}
+
+// نص عربي أو إنجليزي من حقلين base_ar / base_en، والإنجليزي الفاضي بيرجع للعربي
+export function pick(obj, base, isAr) {
+  if (!obj) return ''
+  const ar = obj[`${base}_ar`] ?? ''
+  const en = obj[`${base}_en`] ?? ''
+  return isAr ? ar : en || ar
+}
+
+// عنصر قايمة شكله {ar, en}
+export function pickItem(item, isAr) {
+  return isAr ? item.ar : item.en || item.ar
+}
+
 export function loadSiteInfo(lang = 'ar') {
   if (cache && cache.lang === lang) return Promise.resolve(cache.data)
   if (pending && pending.lang === lang) return pending.promise
@@ -61,4 +80,34 @@ export function hoursLabel(hours, isAr) {
   const days = formatDays(hours.working_days, isAr)
   const span = `${formatTime(hours.open_time, isAr)} – ${formatTime(hours.close_time, isAr)}`
   return days ? `${days}: ${span}` : span
+}
+
+// مواعيد العمل لكل يوم → سطور مدمجة. العرض بيبدأ من السبت.
+const WEEK_ORDER = [5, 6, 0, 1, 2, 3, 4]
+
+export function openingHoursLines(list, isAr) {
+  if (!Array.isArray(list) || list.length !== 7) return []
+  const byDay = Object.fromEntries(list.map((h) => [h.day, h]))
+  const names = isAr ? DAY_AR : DAY_EN
+  const keyOf = (h) => (h.closed ? 'closed' : `${h.open}-${h.close}`)
+  const groups = []
+  WEEK_ORDER.forEach((d) => {
+    const h = byDay[d]
+    if (!h) return
+    const last = groups[groups.length - 1]
+    if (last && last.key === keyOf(h)) last.days.push(d)
+    else groups.push({ key: keyOf(h), days: [d], h })
+  })
+  if (groups.length === 1 && !groups[0].h.closed) {
+    return [`${isAr ? 'كل يوم' : 'Every day'}: ${formatTime(groups[0].h.open, isAr)} – ${formatTime(groups[0].h.close, isAr)}`]
+  }
+  return groups.map((g) => {
+    const first = names[g.days[0]]
+    const lastName = names[g.days[g.days.length - 1]]
+    const label = g.days.length === 1 ? first : `${first} – ${lastName}`
+    const value = g.h.closed
+      ? (isAr ? 'إجازة' : 'Closed')
+      : `${formatTime(g.h.open, isAr)} – ${formatTime(g.h.close, isAr)}`
+    return `${label}: ${value}`
+  })
 }

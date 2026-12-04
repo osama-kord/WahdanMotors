@@ -10,7 +10,7 @@ import {
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { hoursLabel, loadSiteInfo } from '../utils/siteInfo'
+import { loadSiteInfo, openingHoursLines, pick } from '../utils/siteInfo'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 
 export default function Footer() {
@@ -27,8 +27,10 @@ export default function Footer() {
   }, [isAr])
 
   const location = site?.location || null
-  const hours = hoursLabel(site?.hours, isAr)
-  const whatsapp = waLink(location?.phone, DEFAULT_WA_MESSAGE)
+  const hoursLines = openingHoursLines(site?.opening_hours, isAr)
+  const phone = site?.phone || ''
+  const whatsapp = waLink(site?.whatsapp, DEFAULT_WA_MESSAGE)
+  const footerText = pick(site?.content, 'footer_text', isAr)
 
   const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
@@ -61,9 +63,7 @@ export default function Footer() {
               <span className="text-xl font-black text-white">{t('brand')}</span>
             </div>
             <p className="text-sm leading-relaxed text-slate-400 mb-5">
-              {isAr
-                ? 'ورشة صيانة سيارات احترافية — نقدم أفضل خدمات الصيانة بأجهزة حديثة وفريق متخصص.'
-                : 'Professional car workshop — delivering top maintenance services with modern equipment and a skilled team.'}
+              {footerText}
             </p>
             {socials.length > 0 && <div className="flex gap-2">
               {socials.map((s) => (
@@ -113,16 +113,16 @@ export default function Footer() {
                   <span>{location.address}</span>
                 </li>
               )}
-              {location?.phone && (
+              {phone && (
                 <li className="flex items-center gap-3 text-sm text-slate-400">
                   <FontAwesomeIcon icon={faPhone} className="text-amber-500 flex-shrink-0" />
-                  <a href={`tel:${location.phone}`} dir="ltr" className="hover:text-amber-400">{location.phone}</a>
+                  <a href={`tel:${phone}`} dir="ltr" className="hover:text-amber-400">{phone}</a>
                 </li>
               )}
-              {hours && (
+              {hoursLines.length > 0 && (
                 <li className="flex items-start gap-3 text-sm text-slate-400">
                   <FontAwesomeIcon icon={faClock} className="text-amber-500 mt-0.5 flex-shrink-0" />
-                  <span>{hours}</span>
+                  <span>{hoursLines.map((l) => <span key={l} className="block">{l}</span>)}</span>
                 </li>
               )}
             </ul>

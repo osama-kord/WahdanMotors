@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     'locations',
     'favorites',
     'workshop',
+    'sitecontent',
 ]
 
 MIDDLEWARE = [
@@ -86,6 +87,8 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
 }
 STATICFILES_DIRS = [BASE_DIR / 'spa']
+# مزوّد تخزين صور المعرض (services/storage.py). فاضي = الرفع مقفول لحد ما يتوصّل مزوّد.
+GALLERY_STORAGE = env('GALLERY_STORAGE', default='')
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
