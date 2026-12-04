@@ -16,7 +16,7 @@ from common.permissions import IsAdminUser, IsStaffUser
 
 from .availability import slots_for
 from .models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
-                     Vehicle, WorkOrder, WorkOrderItem, WorkshopSettings)
+                     Vehicle, WorkOrder, WorkOrderItem, WorkshopSettings, PayMethod)
 from .serializers import (InvoiceLineSerializer, InvoiceSerializer, PartSerializer,
                           PartUsageSerializer, StockMovementSerializer, VehicleSerializer,
                           WorkOrderItemSerializer, WorkOrderSerializer)
@@ -353,6 +353,12 @@ class WorkOrderPartListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         usage = serializer.save()
         part = usage.part
+        if usage.customer_supplied:
+            audit.log(self.request, AuditLog.Action.STOCK_CHANGE, part, part.name_ar,
+                      before={'stock_qty': part.stock_qty}, after={
+                          'stock_qty': part.stock_qty, 'kind': 'customer_supplied', 'quantity': usage.quantity,
+                          'reason': f'قطعة من العميل على أمر شغل {usage.work_order.number} (مفيش خصم من المخزن)'})
+            return
         part.refresh_from_db(fields=['stock_qty'])
         audit.log(self.request, AuditLog.Action.STOCK_CHANGE, part, part.name_ar,
                   before={'stock_qty': part.stock_qty + usage.quantity},
@@ -369,6 +375,12 @@ class WorkOrderPartDetailView(views.APIView):
             return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
         usage = get_object_or_404(PartUsage.objects.select_related('part', 'work_order'), pk=usage_id, work_order_id=pk)
         part = usage.part
+        if usage.customer_supplied:
+            audit.log(request, AuditLog.Action.DELETE, usage, part.name_ar, object_type='partusage',
+                      before={'customer_supplied': True, 'quantity': usage.quantity,
+                              'work_order': usage.work_order.number}, after=None)
+            usage.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
         stock_before = part.stock_qty
         part.stock_qty += usage.quantity
         part.save(update_fields=['stock_qty'])
@@ -530,13 +542,16 @@ class InvoicePayView(views.APIView):
 
         paid_before = invoice.amount_paid
         status_before = invoice.status
-        InvoicePayment.objects.create(invoice=invoice, amount=amount.quantize(Decimal('0.01')),
+        method = request.data.get('method') or 'cash'
+        if method not in PayMethod.values:
+            return Response({'detail': 'طريقة الدفع غير صحيحة'}, status=status.HTTP_400_BAD_REQUEST)
+        InvoicePayment.objects.create(invoice=invoice, amount=amount.quantize(Decimal('0.01')), method=method,
                                       note=str(request.data.get('note') or '')[:200])
         invoice.recalc_amount_paid()
         audit.log(request, AuditLog.Action.PAYMENT_CREATE, invoice, getattr(invoice, 'number', invoice.pk),
                   before={'amount_paid': str(paid_before), 'status': status_before},
                   after={'amount_paid': str(invoice.amount_paid), 'status': invoice.status,
-                         'payment': str(amount.quantize(Decimal('0.01')))})
+                         'payment': str(amount.quantize(Decimal('0.01'))), 'method': method})
         return Response(InvoiceSerializer(invoice).data)
 
 
@@ -554,7 +569,7 @@ class InvoicePaymentReverseView(views.APIView):
         reason = str(request.data.get('note') or '').strip()[:120]
         note = f'عكس دفعة #{payment.id}' + (f': {reason}' if reason else '')
         paid_before, status_before = invoice.amount_paid, invoice.status
-        reversal = InvoicePayment.objects.create(invoice=invoice, amount=-payment.amount, note=note,
+        reversal = InvoicePayment.objects.create(invoice=invoice, amount=-payment.amount, note=note, method=payment.method,
                                                  reversal_of=payment)
         invoice.recalc_amount_paid()
         audit.log(request, AuditLog.Action.PAYMENT_REVERSE, invoice, getattr(invoice, 'number', invoice.pk),
@@ -679,7 +694,10 @@ class WorkshopStatsView(views.APIView):
             for u in wo.part_usages.all():
                 if u.returned_at is not None:
                     continue
-                parts_cost += Decimal(u.quantity) * (u.part.cost_price or Decimal('0'))
+                if u.customer_supplied:
+                    parts[u.part.name_ar]['revenue'] += u.total
+                    continue
+                parts_cost += u.cost_total
                 parts[u.part.name_ar]['quantity'] += u.quantity
                 parts[u.part.name_ar]['revenue'] += u.total
             tech = (wo.technician or '').strip() or 'من غير فني'

@@ -27,6 +27,12 @@ class AuditLog(models.Model):
         TASK_ASSIGN = 'task_assign', 'إسناد مهمة'
         TASK_STATUS = 'task_status', 'تغيير حالة مهمة'
         QUALITY_REVIEW = 'quality_review', 'مراجعة جودة'
+        EXPENSE_SAVE = 'expense_save', 'تسجيل أو تعديل مصروف'
+        SUPPLIER_SAVE = 'supplier_save', 'إضافة أو تعديل مورد'
+        PURCHASE_SAVE = 'purchase_save', 'فاتورة شراء'
+        PURCHASE_RECEIVE = 'purchase_receive', 'استلام فاتورة شراء'
+        SUPPLIER_PAYMENT = 'supplier_payment', 'دفعة لمورد'
+        SUPPLIER_RETURN = 'supplier_return', 'مرتجع لمورد'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')
