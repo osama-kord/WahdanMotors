@@ -39,7 +39,7 @@ class SiteContentSerializer(serializers.ModelSerializer):
     class Meta:
         model = SiteContent
         fields = ['phone', 'whatsapp', *TEXT_FIELDS, 'trust_items', 'strip_items', 'why_cards',
-                  'steps', 'spotlight_bullets', 'hours', 'updated_at']
+                  'steps', 'spotlight_bullets', 'hours', 'is_published', 'updated_at']
         read_only_fields = ['updated_at']
 
     def _phone(self, value):

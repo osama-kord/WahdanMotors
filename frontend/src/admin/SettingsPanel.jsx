@@ -1,9 +1,60 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { clearSiteInfo } from '../utils/siteInfo'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+
+function PublishCard() {
+  const [on, setOn] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api.get('/admin/site-content/').then((r) => setOn(!!r.data.is_published)).catch(() => setOn(null))
+  }, [])
+  if (on === null) return null
+  const flip = async () => {
+    const next = !on
+    const ok = window.confirm(
+      next
+        ? 'هتشيل البانر التجريبي وتسمح لجوجل يفهرس الموقع. اتأكد إن الخدمات والأسعار والعنوان والمواعيد حقيقية. تكمّل؟'
+        : 'هيرجع البانر التجريبي ويتمنع الفهرسة. تكمّل؟',
+    )
+    if (!ok) return
+    setBusy(true)
+    try {
+      const r = await api.patch('/admin/site-content/', { is_published: next })
+      setOn(!!r.data.is_published)
+      clearSiteInfo()
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mt-6 max-w-3xl rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h3 className="font-black">الموقع جاهز للنشر</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            {on
+              ? 'شغّال: البانر التجريبي مخفي والموقع مسموح له يظهر في جوجل.'
+              : 'مقفول: البانر التجريبي ظاهر والموقع ممنوع من الفهرسة. شغّله لما تدخل الخدمات والأسعار والعنوان الحقيقية.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          disabled={busy}
+          onClick={flip}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? 'bg-green-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+        >
+          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'start-1' : 'end-1'}`} />
+        </button>
+      </div>
+    </div>
+  )
+}
 
 const DAYS = [
   { value: 0, ar: 'الاثنين', en: 'Monday' },
@@ -128,8 +179,9 @@ export default function SettingsPanel() {
   const fieldError = (key) => (Array.isArray(errors[key]) ? errors[key][0] : errors[key])
 
   return (
-    <div className="mt-6 max-w-3xl">
-      <p className="mt-1 text-sm text-slate-500">{L.subtitle}</p>
+    <div className="max-w-3xl">
+      <PublishCard />
+      <p className="mt-6 text-sm text-slate-500">{L.subtitle}</p>
 
       <form onSubmit={save} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
         <div>

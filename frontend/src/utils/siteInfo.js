@@ -11,6 +11,7 @@ let pending = null
 export function clearSiteInfo() {
   cache = null
   pending = null
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('site-info-change'))
 }
 
 // نص عربي أو إنجليزي من حقلين base_ar / base_en، والإنجليزي الفاضي بيرجع للعربي
