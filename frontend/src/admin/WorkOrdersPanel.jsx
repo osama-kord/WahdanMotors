@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { workOrderStatusText } from '../utils/statusLabels'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 
 const inputClass =
@@ -246,7 +247,7 @@ export default function WorkOrdersPanel({ openId = null }) {
     } catch (err) {
       const d = err?.response?.data
       const msg = Array.isArray(d?.status) ? d.status[0] : null
-      setNotice(msg || L.error)
+      setNotice(msg || d?.detail || apiErrorMessage(err, L.error))
     }
   }
 
@@ -261,14 +262,14 @@ export default function WorkOrdersPanel({ openId = null }) {
       })
       setItemForm({ description: '', quantity: 1, unit_price: '' })
       refreshSelected(selected.id)
-    } catch {
-      setNotice(L.error)
+    } catch (err) {
+      setNotice(apiErrorMessage(err, L.error))
     }
   }
 
   const removeItem = async (itemId) => {
     if (!window.confirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تحذف البند ده؟ هيتحذف نهائي وهيتسجل في سجل المراجعة.' : 'Delete this line? It is permanent and is written to the audit log.')) return
-    await api.delete(`/admin/work-orders/${selected.id}/items/${itemId}/`).catch(() => {})
+    await api.delete(`/admin/work-orders/${selected.id}/items/${itemId}/`).catch((err) => setNotice(apiErrorMessage(err, L.error)))
     refreshSelected(selected.id)
   }
 
@@ -284,14 +285,14 @@ export default function WorkOrdersPanel({ openId = null }) {
       refreshSelected(selected.id)
       api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
     } catch (err) {
-      const detail = err?.response?.data?.quantity?.[0] || err?.response?.data?.detail || L.error
+      const detail = err?.response?.data?.quantity?.[0] || apiErrorMessage(err, L.error)
       setNotice(detail)
     }
   }
 
   const removePart = async (usageId) => {
     if (!window.confirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تشيل القطعة دي من أمر الشغل؟ هترجع للمخزن.' : 'Remove this part from the work order? It goes back to stock.')) return
-    await api.delete(`/admin/work-orders/${selected.id}/parts/${usageId}/`).catch(() => {})
+    await api.delete(`/admin/work-orders/${selected.id}/parts/${usageId}/`).catch((err) => setNotice(apiErrorMessage(err, L.error)))
     refreshSelected(selected.id)
     api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
   }
