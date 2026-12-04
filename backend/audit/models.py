@@ -22,6 +22,11 @@ class AuditLog(models.Model):
         INSPECTION_REOPEN = 'inspection_reopen', 'إعادة فتح فحص'
         INSPECTION_SHARE = 'inspection_share', 'مشاركة تقرير فحص'
         INSPECTION_PHOTO = 'inspection_photo', 'صورة فحص'
+        TECHNICIAN_SAVE = 'technician_save', 'إضافة أو تعديل فني'
+        TASK_CREATE = 'task_create', 'إنشاء مهمة'
+        TASK_ASSIGN = 'task_assign', 'إسناد مهمة'
+        TASK_STATUS = 'task_status', 'تغيير حالة مهمة'
+        QUALITY_REVIEW = 'quality_review', 'مراجعة جودة'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')

@@ -9,7 +9,7 @@ from django.test import TransactionTestCase
 from rest_framework.test import APITestCase
 
 from customers.models import Customer
-from workshop.models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
+from workshop.models import (QualityReview, Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
                              Vehicle, WorkOrder, WorkOrderItem, WorkshopSettings, add_months)
 
 
@@ -637,6 +637,8 @@ class WorkOrderStateMachineTests(APITestCase):
     def test_every_allowed_move_works(self):
         for src, dst in self.ALLOWED:
             wo = self.make(src)
+            if dst == 'delivered':
+                QualityReview.objects.create(work_order=wo, result='pass')
             res = self.move(wo, dst)
             self.assertEqual(res.status_code, 200, (src, dst, res.data))
             self.assertEqual(res.data['status'], dst)
@@ -1048,6 +1050,7 @@ class E2EFindingsTests(APITestCase):
         wo.refresh_from_db()
         self.assertEqual(wo.status, 'done')
         Invoice.objects.create(customer=self.customer, work_order=wo, status='sent')
+        QualityReview.objects.create(work_order=wo, result='pass')
         res = self.client.patch(f'/api/admin/work-orders/{wo.id}/', {'status': 'delivered'}, format='json')
         self.assertEqual(res.status_code, 200)
 
