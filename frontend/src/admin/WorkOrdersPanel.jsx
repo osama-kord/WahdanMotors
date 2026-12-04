@@ -517,26 +517,26 @@ export default function WorkOrdersPanel({ openId = null }) {
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
             <tr>
-              <th className="px-4 py-2.5 text-start">{L.number}</th>
-              <th className="px-4 py-2.5 text-start">{L.customer}</th>
-              <th className="px-4 py-2.5 text-start">{L.vehicle}</th>
-              <th className="px-4 py-2.5 text-start">{L.technician}</th>
-              <th className="px-4 py-2.5 text-start">{L.status}</th>
-              <th className="px-4 py-2.5 text-start">{L.total}</th>
-              <th className="px-4 py-2.5 text-start">{AL}</th>
+              <th className="px-3 py-2.5 text-start">{L.number}</th>
+              <th className="px-3 py-2.5 text-start">{L.customer}</th>
+              <th className="px-3 py-2.5 text-start">{L.vehicle}</th>
+              <th className="px-3 py-2.5 text-start">{L.technician}</th>
+              <th className="px-3 py-2.5 text-start">{L.status}</th>
+              <th className="px-3 py-2.5 text-start">{L.total}</th>
+              <th className="px-3 py-2.5 text-start">{AL}</th>
             </tr>
           </thead>
           <tbody>
             {orders.map((o) => (
               <Fragment key={o.id}>
                 <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
-                  <td className="px-4 py-3 font-black">{o.number}</td>
-                  <td className="px-4 py-3 font-semibold">{o.customer_name}</td>
-                  <td className="px-4 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi></td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{o.technician || '—'}</td>
-                  <td className="px-4 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span></td>
-                  <td className="px-4 py-3 font-bold whitespace-nowrap">{Number(o.total).toLocaleString()} EGP</td>
-                  <td className="px-4 py-3 text-end">
+                  <td className="px-3 py-3 font-black">{o.number}</td>
+                  <td className="px-3 py-3 font-semibold">{o.customer_name}</td>
+                  <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi></td>
+                  <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{o.technician || '—'}</td>
+                  <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span></td>
+                  <td className="px-3 py-3 font-bold whitespace-nowrap">{Number(o.total).toLocaleString()} EGP</td>
+                  <td className="px-3 py-3 text-end">
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <button
                         onClick={() => { setNotice(''); setSelected(selected?.id === o.id ? null : o); refreshSelected(o.id) }}

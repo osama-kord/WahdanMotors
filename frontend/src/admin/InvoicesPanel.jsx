@@ -369,39 +369,37 @@ export default function InvoicesPanel() {
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
             <tr>
-              <th className="px-4 py-2.5 text-start">{L.number}</th>
-              <th className="px-4 py-2.5 text-start">{L.customer}</th>
-              <th className="px-4 py-2.5 text-start">{VL}</th>
-              <th className="px-4 py-2.5 text-start">{L.issued}</th>
-              <th className="px-4 py-2.5 text-start">{L.status}</th>
-              <th className="px-4 py-2.5 text-start">{L.total}</th>
-              <th className="px-4 py-2.5 text-start">{L.balance}</th>
-              <th className="px-4 py-2.5 text-start">{AL}</th>
+              <th className="px-3 py-2.5 text-start">{L.number}</th>
+              <th className="px-3 py-2.5 text-start">{L.customer}</th>
+              <th className="px-3 py-2.5 text-start">{VL}</th>
+                            <th className="px-3 py-2.5 text-start">{L.status}</th>
+              <th className="px-3 py-2.5 text-start">{L.total}</th>
+              <th className="px-3 py-2.5 text-start">{L.balance}</th>
+              <th className="px-3 py-2.5 text-start">{AL}</th>
             </tr>
           </thead>
           <tbody>
             {invoices.map((inv) => (
               <Fragment key={inv.id}>
                 <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
-                  <td className="px-4 py-3 font-black">{inv.number}</td>
-                  <td className="px-4 py-3"><span className="font-semibold">{inv.customer_name}</span>{inv.work_order_number && <span className="ms-2 text-xs text-slate-500">({inv.work_order_number})</span>}</td>
-                  <td className="px-4 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
-                  <td className="px-4 py-3"><bdi dir="ltr" className="whitespace-nowrap text-xs text-slate-500">{inv.issued_at}</bdi></td>
-                  <td className="px-4 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span></td>
-                  <td className="px-4 py-3 font-bold whitespace-nowrap">{Number(inv.total).toLocaleString()} EGP</td>
-                  <td className="px-4 py-3 whitespace-nowrap">{Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-400">—</span>}</td>
-                  <td className="px-4 py-3 text-end">
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button onClick={() => open(inv)} className="min-h-9 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
+                  <td className="px-3 py-3"><div className="whitespace-nowrap font-black">{inv.number}</div><bdi dir="ltr" className="whitespace-nowrap text-xs text-slate-500">{inv.issued_at}</bdi></td>
+                  <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{inv.work_order_number && <div className="text-xs text-slate-500">{inv.work_order_number}</div>}</td>
+                  <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
+                  <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span></td>
+                  <td className="px-3 py-3 font-bold whitespace-nowrap">{Number(inv.total).toLocaleString()} EGP</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-400">—</span>}</td>
+                  <td className="px-3 py-3 text-end">
+                    <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                      <button onClick={() => open(inv)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold dark:border-slate-700">
                         {selected?.id === inv.id ? L.close : L.details}
                       </button>
                       {inv.public_token && (
-                        <a href={`/invoice/${inv.public_token}`} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
+                        <a href={`/invoice/${inv.public_token}`} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
                           {L.print}
                         </a>
                       )}
                       {inv.public_token && (
-                        <button onClick={() => shareWhatsApp(inv)} className="min-h-9 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">
+                        <button onClick={() => shareWhatsApp(inv)} className="min-h-9 whitespace-nowrap rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">
                           {L.share}
                         </button>
                       )}
@@ -409,7 +407,7 @@ export default function InvoicesPanel() {
                   </td>
                 </tr>
                 {selected?.id === inv.id && (
-                  <tr className="bg-slate-50/60 dark:bg-slate-900/40"><td colSpan={8} className="px-4 pb-4">{renderDetail(inv)}</td></tr>
+                  <tr className="bg-slate-50/60 dark:bg-slate-900/40"><td colSpan={7} className="px-4 pb-4">{renderDetail(inv)}</td></tr>
                 )}
               </Fragment>
             ))}

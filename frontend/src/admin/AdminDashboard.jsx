@@ -158,7 +158,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         >
           {isAr ? 'شوف الموقع' : 'View site'}
         </Link>
-        <nav className="mt-3 grid gap-4" aria-label={isAr ? 'أقسام لوحة التحكم' : 'Dashboard sections'}>
+        <nav className="mt-2 grid gap-3" aria-label={isAr ? 'أقسام لوحة التحكم' : 'Dashboard sections'}>
           {groups.map((g) => (
             <div key={g.label}>
               <p className="px-3 text-xs font-bold text-slate-500 dark:text-slate-400">{g.label}</p>
@@ -168,7 +168,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
                     key={tb.key}
                     onClick={() => setTab(tb.key)}
                     aria-current={tab === tb.key ? 'page' : undefined}
-                    className={`min-h-11 rounded-lg px-3 py-2 text-start text-sm font-bold transition ${
+                    className={`min-h-11 rounded-lg px-3 py-2 text-start text-sm font-bold transition lg:min-h-9 lg:py-1.5 ${
                       tab === tb.key
                         ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -206,7 +206,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {['workOrders', 'parts', 'invoices'].includes(tab) ? (
-          <span className="text-sm font-bold text-slate-500">{t('admin.title_' + tab)}</span>
+          <span className="text-sm font-bold text-slate-500 lg:hidden">{t('admin.title_' + tab)}</span>
         ) : (
           <h1 className="min-w-0 text-2xl font-black sm:text-3xl">{t(`admin.title_${tab}`)}</h1>
         )}
