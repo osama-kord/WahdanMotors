@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 
+const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
@@ -151,6 +152,7 @@ export default function InvoicesPanel() {
   const [lineForm, setLineForm] = useState({ description: '', quantity: 1, unit_price: '' })
   const [notice, setNotice] = useState('')
   const [payAmount, setPayAmount] = useState('')
+  const [payMethod, setPayMethod] = useState('cash')
 
   const load = useCallback(() => {
     setState('loading')
@@ -247,7 +249,7 @@ export default function InvoicesPanel() {
 
   const pay = async () => {
     try {
-      const res = await api.post(`/admin/invoices/${selected.id}/pay/`, payAmount ? { amount: payAmount } : {})
+      const res = await api.post(`/admin/invoices/${selected.id}/pay/`, payAmount ? { amount: payAmount, method: payMethod } : { method: payMethod })
       setSelected(res.data)
       setNotice(L.paidDone)
       setPayAmount('')
@@ -327,6 +329,9 @@ export default function InvoicesPanel() {
               {selected.status !== 'draft' && selected.status !== 'void' && Number(selected.balance) > 0 && (
                 <>
                   <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+                  <select className={`${inputClass} w-36`} value={payMethod} onChange={(e) => setPayMethod(e.target.value)} aria-label="method">
+                    {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v[i18n.language === 'ar' ? 0 : 1]}</option>)}
+                  </select>
                   <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
                 </>
               )}
@@ -350,6 +355,7 @@ export default function InvoicesPanel() {
                     <span>
                       <b dir="ltr">{Number(p.amount).toLocaleString()} EGP</b>
                       <bdi dir="ltr" className="ms-2 text-xs text-slate-500 dark:text-slate-400">{String(p.paid_at || '').slice(0, 10)}</bdi>
+                      {p.method && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{(METHODS[p.method] || [p.method, p.method])[i18n.language === 'ar' ? 0 : 1]}</span>}
                       {p.reversal_of && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{L.reversal}</span>}
                       {p.reversed && <span className="ms-2 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{L.reversed}</span>}
                       {p.note && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{p.note}</span>}

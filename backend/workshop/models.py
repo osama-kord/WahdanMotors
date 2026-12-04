@@ -187,7 +187,7 @@ class WorkOrder(models.Model):
 
     def return_parts(self):
         """إلغاء أمر شغل: القطع المصروفة بترجع للمخزن بحركة إضافة واضحة."""
-        for usage in self.part_usages.filter(returned_at__isnull=True).select_related('part'):
+        for usage in self.part_usages.filter(returned_at__isnull=True, customer_supplied=False).select_related('part'):
             part = usage.part
             part.stock_qty = part.stock_qty + usage.quantity
             part.save(update_fields=['stock_qty'])
@@ -246,6 +246,8 @@ class StockMovement(models.Model):
     quantity = models.IntegerField('الكمية')
     reason = models.CharField('السبب', max_length=200, blank=True)
     work_order = models.ForeignKey(WorkOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='stock_movements')
+    purchase = models.ForeignKey('workshop.PurchaseInvoice', on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='stock_movements')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -261,6 +263,8 @@ class PartUsage(models.Model):
     quantity = models.PositiveIntegerField('الكمية', default=1)
     unit_price = models.DecimalField('سعر البيع', max_digits=10, decimal_places=2, default=0)
     returned_at = models.DateTimeField('تاريخ الإرجاع', null=True, blank=True)
+    customer_supplied = models.BooleanField('قطعة من العميل (مش من مخزن الورشة)', default=False)
+    unit_cost = models.DecimalField('التكلفة وقت الصرف', max_digits=10, decimal_places=2, null=True, blank=True)
     quotation_line = models.OneToOneField('workshop.QuotationLine', null=True, blank=True,
                                           on_delete=models.SET_NULL, related_name='part_usage')
 
@@ -276,12 +280,21 @@ class PartUsage(models.Model):
     def total(self):
         return (Decimal(self.quantity) * Decimal(self.unit_price)).quantize(Decimal('0.01'))
 
+    @property
+    def cost_total(self):
+        if self.customer_supplied:
+            return Decimal('0.00')
+        cost = self.unit_cost if self.unit_cost is not None else (self.part.cost_price or Decimal('0'))
+        return (Decimal(self.quantity) * Decimal(cost)).quantize(Decimal('0.01'))
+
     def save(self, *args, **kwargs):
         creating = self.pk is None
-        if creating and not self.unit_price:
+        if creating and not self.unit_price and not self.customer_supplied:
             self.unit_price = self.part.sale_price
+        if creating and self.unit_cost is None:
+            self.unit_cost = Decimal('0') if self.customer_supplied else self.part.cost_price
         super().save(*args, **kwargs)
-        if creating:
+        if creating and not self.customer_supplied:
             self.part.stock_qty = self.part.stock_qty - self.quantity
             self.part.save(update_fields=['stock_qty'])
             StockMovement.objects.create(
@@ -363,8 +376,17 @@ class Invoice(models.Model):
         return paid
 
 
+class PayMethod(models.TextChoices):
+    CASH = 'cash', 'كاش'
+    CARD = 'card', 'كارت / فيزا'
+    TRANSFER = 'transfer', 'تحويل بنكي'
+    WALLET = 'wallet', 'محفظة إلكترونية'
+    OTHER = 'other', 'أخرى'
+
+
 class InvoicePayment(models.Model):
     """دفعة على فاتورة. المدفوع على الفاتورة بيتحسب من الدفعات دي."""
+    method = models.CharField('طريقة الدفع', max_length=10, choices=PayMethod.choices, default=PayMethod.CASH)
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='payments')
     amount = models.DecimalField('المبلغ', max_digits=10, decimal_places=2)
     paid_at = models.DateTimeField('تاريخ الدفع', default=timezone.now)
@@ -833,3 +855,156 @@ class QualityReview(models.Model):
 
     def __str__(self):
         return f'{self.work_order.number}: {self.get_result_display()}'
+
+
+# ------------------------------------------------------------ المحاسبة والمشتريات
+
+class ExpenseCategory(models.Model):
+    name = models.CharField('التصنيف', max_length=80, unique=True)
+    is_active = models.BooleanField('متاح', default=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'تصنيف مصروف'
+        verbose_name_plural = 'تصنيفات المصروفات'
+
+    def __str__(self):
+        return self.name
+
+
+class Expense(models.Model):
+    """مصروف يومي. لو اتربط بأمر شغل بيدخل في تكلفته."""
+    date = models.DateField('التاريخ', default=timezone.localdate, db_index=True)
+    category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name='expenses')
+    amount = models.DecimalField('المبلغ', max_digits=10, decimal_places=2)
+    method = models.CharField('طريقة الدفع', max_length=10, choices=PayMethod.choices, default=PayMethod.CASH)
+    description = models.CharField('البيان', max_length=200, blank=True)
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='expenses', verbose_name='أمر الشغل')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-id']
+        verbose_name = 'مصروف'
+        verbose_name_plural = 'المصروفات'
+
+
+class Supplier(models.Model):
+    name = models.CharField('المورد', max_length=120, unique=True)
+    phone = models.CharField('التليفون', max_length=30, blank=True)
+    address = models.CharField('العنوان', max_length=200, blank=True)
+    notes = models.TextField('ملاحظات', blank=True)
+    is_active = models.BooleanField('متاح', default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'مورد'
+        verbose_name_plural = 'الموردين'
+
+    def __str__(self):
+        return self.name
+
+
+class PurchaseInvoice(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'مسودة'
+        RECEIVED = 'received', 'اتستلمت'
+        CANCELLED = 'cancelled', 'ملغية'
+
+    number = models.CharField('رقم فاتورة الشراء', max_length=20, unique=True, blank=True)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='purchases')
+    supplier_ref = models.CharField('رقم فاتورة المورد', max_length=60, blank=True)
+    date = models.DateField('التاريخ', default=timezone.localdate)
+    status = models.CharField('الحالة', max_length=10, choices=Status.choices, default=Status.DRAFT)
+    notes = models.TextField('ملاحظات', blank=True)
+    received_at = models.DateTimeField('وقت الاستلام', null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-id']
+        verbose_name = 'فاتورة شراء'
+        verbose_name_plural = 'فواتير الشراء'
+
+    def __str__(self):
+        return self.number
+
+    def save(self, *args, **kwargs):
+        if not self.number:
+            self.number = next_number(PurchaseInvoice, 'PUR')
+        super().save(*args, **kwargs)
+
+    @property
+    def total(self):
+        return sum((l.total for l in self.lines.all()), Decimal('0')).quantize(Decimal('0.01'))
+
+    @property
+    def paid(self):
+        return (self.payments.aggregate(t=models.Sum('amount'))['t'] or Decimal('0')).quantize(Decimal('0.01'))
+
+    @property
+    def returned_total(self):
+        return sum((r.total for r in self.returns.all()), Decimal('0')).quantize(Decimal('0.01'))
+
+    @property
+    def balance(self):
+        if self.status != self.Status.RECEIVED:
+            return Decimal('0.00')
+        return (self.total - self.returned_total - self.paid).quantize(Decimal('0.01'))
+
+
+class PurchaseLine(models.Model):
+    purchase = models.ForeignKey(PurchaseInvoice, on_delete=models.CASCADE, related_name='lines')
+    part = models.ForeignKey(Part, on_delete=models.PROTECT, related_name='purchase_lines')
+    quantity = models.PositiveIntegerField('الكمية', default=1)
+    unit_cost = models.DecimalField('سعر الشراء', max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        ordering = ['id']
+
+    @property
+    def total(self):
+        return (Decimal(self.quantity) * Decimal(self.unit_cost)).quantize(Decimal('0.01'))
+
+    @property
+    def returned_qty(self):
+        return sum(r.quantity for r in self.returns.all())
+
+
+class SupplierPayment(models.Model):
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='payments')
+    purchase = models.ForeignKey(PurchaseInvoice, on_delete=models.PROTECT, related_name='payments')
+    amount = models.DecimalField('المبلغ', max_digits=10, decimal_places=2)
+    method = models.CharField('طريقة الدفع', max_length=10, choices=PayMethod.choices, default=PayMethod.CASH)
+    paid_at = models.DateField('التاريخ', default=timezone.localdate, db_index=True)
+    note = models.CharField('ملاحظة', max_length=200, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-paid_at', '-id']
+
+
+class SupplierReturn(models.Model):
+    """مرتجع للمورد: بينقص المخزن وبينقص اللي علينا للمورد."""
+    purchase = models.ForeignKey(PurchaseInvoice, on_delete=models.PROTECT, related_name='returns')
+    line = models.ForeignKey(PurchaseLine, on_delete=models.PROTECT, related_name='returns')
+    quantity = models.PositiveIntegerField('الكمية')
+    unit_cost = models.DecimalField('سعر الشراء', max_digits=10, decimal_places=2)
+    reason = models.CharField('السبب', max_length=200, blank=True)
+    returned_at = models.DateField('التاريخ', default=timezone.localdate, db_index=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-returned_at', '-id']
+
+    @property
+    def total(self):
+        return (Decimal(self.quantity) * Decimal(self.unit_cost)).quantize(Decimal('0.01'))

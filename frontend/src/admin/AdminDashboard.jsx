@@ -17,6 +17,7 @@ import InvoicesPanel from './InvoicesPanel'
 import QuotationsPanel from './QuotationsPanel'
 import InspectionsPanel from './InspectionsPanel'
 import TechniciansPanel from './TechniciansPanel'
+import AccountingPanel from './AccountingPanel'
 import SettingsPanel from './SettingsPanel'
 
 const inputClass =
@@ -128,6 +129,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
     { key: 'reminders', label: t('admin.tabReminders') },
     ...(isAdmin
       ? [
+          { key: 'accounting', label: t('admin.tabAccounting') },
           { key: 'content', label: t('admin.tabContent') },
           { key: 'location', label: t('admin.tabLocation') },
           { key: 'services', label: t('admin.tabServices') },
@@ -142,7 +144,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const groups = [
     { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'inspections', 'technicians', 'quotations', 'bookings', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
-    { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'stats'] },
+    { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'accounting', 'stats'] },
     { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'content', 'services', 'gallery'] },
     { label: isAr ? 'الإدارة' : 'Admin', keys: ['settings', 'audit'] },
   ]
@@ -244,6 +246,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       {tab === 'audit' && <AuditPanel />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} isAdmin={isAdmin} />}
       {tab === 'technicians' && <TechniciansPanel isAdmin={isAdmin} />}
+      {tab === 'accounting' && isAdmin && <AccountingPanel />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}
       {tab === 'inspections' && (

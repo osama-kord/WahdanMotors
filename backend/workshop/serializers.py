@@ -186,7 +186,7 @@ class PartUsageSerializer(serializers.ModelSerializer):
     class Meta:
         model = PartUsage
         fields = ['id', 'work_order', 'part', 'part_name', 'quantity', 'unit_price', 'total',
-                  'returned_at', 'quotation_line']
+                  'returned_at', 'quotation_line', 'customer_supplied']
         read_only_fields = ['id', 'returned_at', 'quotation_line']
 
     def validate(self, attrs):
@@ -198,7 +198,7 @@ class PartUsageSerializer(serializers.ModelSerializer):
             })
         part = attrs.get('part') or getattr(self.instance, 'part', None)
         qty = attrs.get('quantity') or getattr(self.instance, 'quantity', 1)
-        if self.instance is None and part and part.stock_qty < qty:
+        if self.instance is None and part and not attrs.get('customer_supplied') and part.stock_qty < qty:
             raise serializers.ValidationError(
                 {'quantity': f'الرصيد المتاح {part.stock_qty} فقط'}
             )
@@ -333,7 +333,7 @@ class InvoicePaymentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = InvoicePayment
-        fields = ['id', 'amount', 'paid_at', 'note', 'reversal_of', 'reversed', 'created_at']
+        fields = ['id', 'amount', 'method', 'paid_at', 'note', 'reversal_of', 'reversed', 'created_at']
         read_only_fields = ['id', 'created_at', 'reversal_of']
 
 

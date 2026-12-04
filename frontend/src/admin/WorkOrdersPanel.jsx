@@ -4,6 +4,7 @@ import { workOrderStatusText } from '../utils/statusLabels'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import WorkOrderTasks from './WorkOrderTasks'
+import WorkOrderProfit from './WorkOrderProfit'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -173,7 +174,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const [itemForm, setItemForm] = useState({ description: '', quantity: 1, unit_price: '' })
-  const [partForm, setPartForm] = useState({ part: '', quantity: 1 })
+  const [partForm, setPartForm] = useState({ part: '', quantity: 1, supplied: false })
   const [notice, setNotice] = useState('')
 
   const load = useCallback(() => {
@@ -284,8 +285,10 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
         work_order: selected.id,
         part: partForm.part,
         quantity: partForm.quantity,
+        customer_supplied: partForm.supplied,
+        ...(partForm.supplied ? { unit_price: partForm.price || 0 } : {}),
       })
-      setPartForm({ part: '', quantity: 1 })
+      setPartForm({ part: '', quantity: 1, supplied: false, price: '' })
       refreshSelected(selected.id)
       api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
     } catch (err) {
@@ -381,6 +384,11 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                 <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800">
                   <td className="py-1.5">
                     {u.part_name}
+                    {u.customer_supplied && (
+                      <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                        {i18n.language === 'ar' ? 'من العميل' : 'Customer part'}
+                      </span>
+                    )}
                     {u.returned_at && (
                       <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                         {L.returned}
@@ -405,6 +413,13 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               ))}
             </select>
             <input className={`${inputClass} w-24`} type="number" min="1" value={partForm.quantity} onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })} />
+            <label className="flex items-center gap-1 text-xs font-bold">
+              <input type="checkbox" checked={partForm.supplied} onChange={(e) => setPartForm({ ...partForm, supplied: e.target.checked })} />
+              {i18n.language === 'ar' ? 'القطعة من العميل (مش بتتخصم من المخزن)' : 'Customer-supplied (no stock deduction)'}
+            </label>
+            {partForm.supplied && (
+              <input className={`${inputClass} w-28`} type="number" min="0" placeholder={i18n.language === 'ar' ? 'سعر التركيب' : 'Fitting price'} value={partForm.price || ''} onChange={(e) => setPartForm({ ...partForm, price: e.target.value })} />
+            )}
             <button onClick={addPart} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
           </div>
 
@@ -420,6 +435,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               {isArQ ? 'الفحوصات' : 'Inspections'}: {selected.inspections.map((i) => `${i.number} (${i.stage_label} · ${i.status_label})`).join(' · ')}
             </p>
           )}
+          {isAdmin && <WorkOrderProfit order={selected} />}
           <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
