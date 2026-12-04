@@ -14,6 +14,7 @@ const emptyForm = {
   address_ar: '',
   address_en: '',
   phone: '',
+  whatsapp: '',
   latitude: '',
   longitude: '',
   google_maps_url: '',
@@ -62,6 +63,7 @@ export default function LocationPanel() {
       address_ar: l.address_ar,
       address_en: l.address_en || '',
       phone: l.phone || '',
+      whatsapp: l.whatsapp || '',
       latitude: l.latitude || '',
       longitude: l.longitude || '',
       google_maps_url: l.google_maps_url || '',
@@ -179,6 +181,13 @@ export default function LocationPanel() {
           />
           <input
             className={inputClass}
+            placeholder={t('location.whatsapp')}
+            dir="ltr"
+            value={form.whatsapp}
+            onChange={set('whatsapp')}
+          />
+          <input
+            className={inputClass}
             placeholder={t('location.googleMaps')}
             value={form.google_maps_url}
             onChange={set('google_maps_url')}
@@ -239,6 +248,10 @@ export default function LocationPanel() {
                 <div>
                   <dt className={labelClass}>{t('location.phone')}</dt>
                   <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.phone || '—'}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('location.whatsapp')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.whatsapp || l.phone || '—'}</dd>
                 </div>
                 <div>
                   <dt className={labelClass}>{t('location.maps')}</dt>

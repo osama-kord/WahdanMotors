@@ -61,24 +61,17 @@ class SiteContentTests(APITestCase):
     def test_admin_edit_shows_on_public_endpoint(self):
         self.client.force_authenticate(self.admin)
         res = self.client.patch('/api/admin/site-content/', {
-            'phone': '01012345678', 'whatsapp': '01112345678', 'hero_title_ar': 'أهلاً بيك',
+            'hero_title_ar': 'أهلاً بيك',
             'steps': [{'ar': 'خطوة واحدة', 'en': ''}],
         }, format='json')
         self.assertEqual(res.status_code, 200, res.data)
         self.client.force_authenticate(None)
         pub = self.client.get('/api/site-info/').data
-        self.assertEqual(pub['phone'], '+201012345678')
-        self.assertEqual(pub['whatsapp'], '+201112345678')
         self.assertEqual(pub['content']['hero_title_ar'], 'أهلاً بيك')
         self.assertEqual(pub['content']['steps'], [{'ar': 'خطوة واحدة', 'en': ''}])
 
     def test_validation(self):
         self.client.force_authenticate(self.admin)
-        bad_phone = self.client.patch('/api/admin/site-content/', {'phone': '123'}, format='json')
-        self.assertEqual(bad_phone.status_code, 400)
-        hours = [{'day': d, 'closed': False, 'open': '18:00', 'close': '09:00'} for d in range(7)]
-        self.assertEqual(self.client.patch('/api/admin/site-content/', {'hours': hours}, format='json').status_code, 400)
-        self.assertEqual(self.client.patch('/api/admin/site-content/', {'hours': hours[:3]}, format='json').status_code, 400)
         no_ar = self.client.patch('/api/admin/site-content/', {'steps': [{'ar': '', 'en': 'x'}]}, format='json')
         self.assertEqual(no_ar.status_code, 400)
         self.assertEqual(self.client.patch('/api/admin/site-content/', {'hero_title_ar': ' '}, format='json').status_code, 400)
