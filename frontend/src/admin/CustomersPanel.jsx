@@ -349,27 +349,27 @@ export default function CustomersPanel() {
 
   const renderOpen = (c) => openId !== c.id ? null : (
                   <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
-                    {detailFor === c.id && !detail && <p className="text-sm text-slate-500">...</p>}
+                    {detailFor === c.id && !detail && <p className="text-sm text-slate-500 dark:text-slate-400">...</p>}
                     {detailFor === c.id && detail && (
                       <>
                         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
                           <span>
-                            <span className="text-slate-500">{L.totalSpent}: </span>
+                            <span className="text-slate-500 dark:text-slate-400">{L.totalSpent}: </span>
                             <b dir="ltr">{Number(detail.totals.total_spent).toLocaleString()} EGP</b>
                           </span>
                           <span>
-                            <span className="text-slate-500">{L.openOrders}: </span>
+                            <span className="text-slate-500 dark:text-slate-400">{L.openOrders}: </span>
                             <b>{detail.totals.open_work_orders}</b>
                           </span>
                           {Number(detail.totals.unpaid) > 0 && (
                             <span>
-                              <span className="text-slate-500">{L.unpaid}: </span>
+                              <span className="text-slate-500 dark:text-slate-400">{L.unpaid}: </span>
                               <b dir="ltr">{Number(detail.totals.unpaid).toLocaleString()} EGP</b>
                             </span>
                           )}
                         </div>
 
-                        {carBlocks.length === 0 && <p className="mt-3 text-sm text-slate-500">{L.noCars}</p>}
+                        {carBlocks.length === 0 && <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{L.noCars}</p>}
 
                         {carBlocks.map((block) => {
                           const v = block.vehicle
@@ -379,19 +379,19 @@ export default function CustomersPanel() {
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="min-w-0">
                                   <span className="font-bold">{v.make} {v.model}</span>
-                                  {v.year && <span className="ms-1 text-sm text-slate-500">({v.year})</span>}
+                                  {v.year && <span className="ms-1 text-sm text-slate-500 dark:text-slate-400">({v.year})</span>}
                                   <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                                   <span dir="ltr" className="font-mono text-sm">{v.plate_number || '—'}</span>
                                   {v.mileage != null && (
                                     <>
                                       <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
-                                      <span dir="ltr" className="text-xs text-slate-500">{Number(v.mileage).toLocaleString()} كم</span>
+                                      <span dir="ltr" className="text-xs text-slate-500 dark:text-slate-400">{Number(v.mileage).toLocaleString()} كم</span>
                                     </>
                                   )}
                                   {v.next_maintenance_date && (
                                     <>
                                       <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
-                                      <span className="text-xs text-slate-500">{L.nextService}: </span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{L.nextService}: </span>
                                       <span dir="ltr" className="text-xs font-semibold">{v.next_maintenance_date}</span>
                                     </>
                                   )}
@@ -430,20 +430,20 @@ export default function CustomersPanel() {
                                   <p className="text-sm font-bold">
                                     {L.totalSpent}: <span dir="ltr">{Number(block.total_spent).toLocaleString()} EGP</span>
                                   </p>
-                                  <h5 className="mt-3 text-xs font-black text-slate-500">{L.workOrders}</h5>
-                                  {block.work_orders.length === 0 && <p className="text-sm text-slate-500">{L.noOrders}</p>}
+                                  <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.workOrders}</h5>
+                                  {block.work_orders.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noOrders}</p>}
                                   {block.work_orders.map((o) => (
                                     <div key={o.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
                                       <span><b>{o.number}</b> — {o.complaint || '—'}</span>
-                                      <span className="text-xs text-slate-500">{o.status_label} · {Number(o.total).toLocaleString()} EGP · {o.opened_at?.slice(0, 10)}</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{o.status_label} · {Number(o.total).toLocaleString()} EGP · {o.opened_at?.slice(0, 10)}</span>
                                     </div>
                                   ))}
-                                  <h5 className="mt-3 text-xs font-black text-slate-500">{L.invoices}</h5>
-                                  {block.invoices.length === 0 && <p className="text-sm text-slate-500">{L.noInvoices}</p>}
+                                  <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.invoices}</h5>
+                                  {block.invoices.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noInvoices}</p>}
                                   {block.invoices.map((i) => (
                                     <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
                                       <span><b>{i.number}</b> — {i.issued_at}</span>
-                                      <span className="text-xs text-slate-500">{i.status_label} · {Number(i.total).toLocaleString()} EGP</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{i.status_label} · {Number(i.total).toLocaleString()} EGP</span>
                                     </div>
                                   ))}
                                 </div>
@@ -467,12 +467,12 @@ export default function CustomersPanel() {
                           <input className={inputClass} type="date" value={carForm.next_maintenance_date} onChange={(e) => setCarForm({ ...carForm, next_maintenance_date: e.target.value })} />
                         </div>
                         <IntervalFields form={carForm} setForm={setCarForm} isAr={isAr} />
-                        {carError && <p className="text-sm text-red-500 sm:col-span-2">{carError}</p>}
+                        {carError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{carError}</p>}
                         <div className="flex gap-2 sm:col-span-2">
                           <button
                             onClick={() => saveCar(c.id)}
                             disabled={carSaving}
-                            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white disabled:opacity-60"
+                            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 disabled:opacity-60"
                           >
                             {carSaving ? L.savingCar : t('customers.save')}
                           </button>
@@ -517,7 +517,7 @@ export default function CustomersPanel() {
         </button>
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
+          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
         >
           {t('customers.add')}
         </button>
@@ -542,8 +542,8 @@ export default function CustomersPanel() {
               onChange={(e) => { setForm({ ...form, phone: e.target.value }); setPhoneError('') }}
             />
             {phoneError
-              ? <p className="mt-1 text-xs font-semibold text-red-500">{phoneError}</p>
-              : <p className="mt-1 text-xs text-slate-500">{t('customers.phoneHint')}</p>}
+              ? <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-400">{phoneError}</p>
+              : <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('customers.phoneHint')}</p>}
           </div>
           <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={t('customers.notes')} value={form.notes} onChange={set('notes')} />
 
@@ -563,12 +563,12 @@ export default function CustomersPanel() {
             </>
           )}
 
-          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
+          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
           <div className="flex gap-2 sm:col-span-2">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
             >
               {saving ? t('customers.saving') : t('customers.save')}
             </button>
@@ -583,10 +583,10 @@ export default function CustomersPanel() {
         </form>
       )}
 
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
+      {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
       {listState === 'error' && (
         <div className="mt-8">
-          <p className="text-red-500">{t('admin.error')}{listError ? ` — ${listError}` : ''}</p>
+          <p className="text-red-700 dark:text-red-400">{t('admin.error')}{listError ? ` — ${listError}` : ''}</p>
           <button
             onClick={() => setReloadKey((k) => k + 1)}
             className="mt-3 rounded-xl border border-slate-300 px-5 py-2 text-sm font-bold dark:border-slate-700"
@@ -596,7 +596,7 @@ export default function CustomersPanel() {
         </div>
       )}
       {listState === 'ready' && customers.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('customers.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('customers.empty')}</p>
       )}
 
       {listState === 'ready' && customers.length > 0 && (
@@ -630,7 +630,7 @@ export default function CustomersPanel() {
                           </button>
                           <div>
                             <div className="font-black">{c.name}</div>
-                            <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500">{c.phone}</div>
+                            <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500 dark:text-slate-400">{c.phone}</div>
                             {c.phone_needs_review && <p className="text-xs font-semibold text-orange-700 dark:text-amber-400">{t('customers.phoneNeedsReview')}</p>}
                           </div>
                         </div>
@@ -639,7 +639,7 @@ export default function CustomersPanel() {
                         {(c.vehicles || []).length === 0 ? '—' : (c.vehicles || []).map((v) => (
                           <div key={v.id} className="flex flex-wrap items-center gap-x-2">
                             <span>{v.make} {v.model}</span>
-                            <span dir="ltr" className="font-mono text-xs text-slate-500">{v.plate_number || '—'}</span>
+                            <span dir="ltr" className="font-mono text-xs text-slate-500 dark:text-slate-400">{v.plate_number || '—'}</span>
                           </div>
                         ))}
                       </td>
@@ -687,7 +687,7 @@ export default function CustomersPanel() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-base font-black leading-tight">{c.name}</div>
-                    <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
+                    <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500 dark:text-slate-400">
                       {c.phone}
                     </div>
                     {c.phone_needs_review && (
@@ -729,7 +729,7 @@ export default function CustomersPanel() {
                     {(c.vehicles || []).map((v) => (
                       <li key={v.id} className="flex flex-wrap items-center gap-x-2">
                         <span>{v.make} {v.model}</span>
-                        <span dir="ltr" className="font-mono text-xs text-slate-500">{v.plate_number || '—'}</span>
+                        <span dir="ltr" className="font-mono text-xs text-slate-500 dark:text-slate-400">{v.plate_number || '—'}</span>
                       </li>
                     ))}
                   </ul>

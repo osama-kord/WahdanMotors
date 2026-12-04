@@ -12,7 +12,7 @@ export default function NotFound() {
         {isAr ? 'ممكن الرابط اتغيّر أو اتكتب غلط.' : 'The link may have changed or been typed wrong.'}
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link to="/" className="rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-white hover:bg-amber-600">
+        <Link to="/" className="rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-slate-950 hover:bg-amber-600">
           {isAr ? 'الصفحة الرئيسية' : 'Home'}
         </Link>
         <Link to="/booking" className="rounded-xl border border-slate-300 px-6 py-2.5 font-bold dark:border-slate-700">

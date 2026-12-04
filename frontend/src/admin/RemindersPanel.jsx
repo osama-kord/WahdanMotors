@@ -69,10 +69,10 @@ export default function RemindersPanel() {
     <div>
       <p className="mt-4 text-slate-600 dark:text-slate-300">{t('reminders.subtitle')}</p>
 
-      {state === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {state === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {state === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
+      {state === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
       {state === 'ready' && items.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('reminders.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('reminders.empty')}</p>
       )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

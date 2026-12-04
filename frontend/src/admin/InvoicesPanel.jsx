@@ -298,7 +298,7 @@ export default function InvoicesPanel() {
                   <td className="py-1.5 text-end">{Number(l.unit_price).toLocaleString()}</td>
                   <td className="py-1.5 text-end font-bold">{Number(l.total).toLocaleString()}</td>
                   <td className="py-1.5 text-end">
-                    {selected.status === 'draft' && <button onClick={() => removeLine(l.id)} className="text-xs text-red-500">{L.delete}</button>}
+                    {selected.status === 'draft' && <button onClick={() => removeLine(l.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>}
                   </td>
                 </tr>
               ))}
@@ -346,10 +346,10 @@ export default function InvoicesPanel() {
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span>
                       <b dir="ltr">{Number(p.amount).toLocaleString()} EGP</b>
-                      <bdi dir="ltr" className="ms-2 text-xs text-slate-500">{String(p.paid_at || '').slice(0, 10)}</bdi>
+                      <bdi dir="ltr" className="ms-2 text-xs text-slate-500 dark:text-slate-400">{String(p.paid_at || '').slice(0, 10)}</bdi>
                       {p.reversal_of && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{L.reversal}</span>}
                       {p.reversed && <span className="ms-2 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{L.reversed}</span>}
-                      {p.note && <span className="ms-2 text-xs text-slate-500">{p.note}</span>}
+                      {p.note && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{p.note}</span>}
                     </span>
                     {Number(p.amount) > 0 && !p.reversed && selected.status !== 'void' && (
                       <button onClick={() => reversePayment(p)} className="min-h-9 rounded-lg border border-red-300 px-3 py-1 text-xs font-bold text-red-700 dark:border-red-900 dark:text-red-400">{L.reverse}</button>
@@ -369,9 +369,9 @@ export default function InvoicesPanel() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-black">{L.title}</h2>
-          <p className="text-sm text-slate-500">{L.subtitle}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
         </div>
-        <button onClick={() => setShowForm((v) => !v)} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-600">
+        <button onClick={() => setShowForm((v) => !v)} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600">
           {L.newInvoice}
         </button>
       </div>
@@ -385,7 +385,7 @@ export default function InvoicesPanel() {
             ))}
           </select>
           <input className={`${inputClass} w-28`} type="number" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} placeholder={L.tax} />
-          <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white">{L.save}</button>
+          <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950">{L.save}</button>
           <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
         </form>
       )}
@@ -402,8 +402,8 @@ export default function InvoicesPanel() {
         ))}
       </div>
 
-      {state === 'error' && <p className="mt-4 text-sm text-red-500">{L.error}</p>}
-      {state === 'ready' && invoices.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
+      {state === 'error' && <p className="mt-4 text-sm text-red-700 dark:text-red-400">{L.error}</p>}
+      {state === 'ready' && invoices.length === 0 && <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{L.empty}</p>}
 
       <div className="mt-4 grid gap-2 lg:hidden">
         {invoices.map((inv) => (
@@ -413,9 +413,9 @@ export default function InvoicesPanel() {
                 <span className="font-black">{inv.number}</span>
                 <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <span className="font-semibold">{inv.customer_name}</span>
-                {inv.work_order_number && <span className="ms-2 text-xs text-slate-500">({inv.work_order_number})</span>}
-                {inv.vehicle_label && <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="ms-2 inline-block whitespace-nowrap text-xs text-slate-500">{inv.vehicle_label}</bdi>}
-                <span aria-hidden="true" className="mx-2 text-xs text-slate-400">·</span><bdi dir="ltr" className="inline-block whitespace-nowrap text-xs text-slate-500">{inv.issued_at}</bdi>
+                {inv.work_order_number && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({inv.work_order_number})</span>}
+                {inv.vehicle_label && <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="ms-2 inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.vehicle_label}</bdi>}
+                <span aria-hidden="true" className="mx-2 text-xs text-slate-500 dark:text-slate-400">·</span><bdi dir="ltr" className="inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.issued_at}</bdi>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span>
@@ -467,12 +467,12 @@ export default function InvoicesPanel() {
             {invoices.map((inv) => (
               <Fragment key={inv.id}>
                 <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
-                  <td className="px-3 py-3"><div className="whitespace-nowrap font-black">{inv.number}</div><bdi dir="ltr" className="whitespace-nowrap text-xs text-slate-500">{inv.issued_at}</bdi></td>
-                  <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{inv.work_order_number && <div className="text-xs text-slate-500">{inv.work_order_number}</div>}</td>
+                  <td className="px-3 py-3"><div className="whitespace-nowrap font-black">{inv.number}</div><bdi dir="ltr" className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.issued_at}</bdi></td>
+                  <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{inv.work_order_number && <div className="text-xs text-slate-500 dark:text-slate-400">{inv.work_order_number}</div>}</td>
                   <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
                   <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span></td>
                   <td className="px-3 py-3 font-bold whitespace-nowrap">{Number(inv.total).toLocaleString()} EGP</td>
-                  <td className="px-3 py-3 whitespace-nowrap">{inv.status !== 'draft' && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-400">—</span>}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{inv.status !== 'draft' && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-500 dark:text-slate-400">—</span>}</td>
                   <td className="px-3 py-3 text-end">
                     <div className="flex flex-nowrap items-center justify-end gap-1.5">
                       <button onClick={() => open(inv)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold dark:border-slate-700">

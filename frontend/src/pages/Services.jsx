@@ -40,7 +40,7 @@ export default function Services() {
           ))}
         </div>
       )}
-      {state === 'error' && <p className="mt-10 text-center text-red-500">{t('services.error')}</p>}
+      {state === 'error' && <p className="mt-10 text-center text-red-700 dark:text-red-400">{t('services.error')}</p>}
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {services.map((s, idx) => (
@@ -71,7 +71,7 @@ export default function Services() {
             </p>
             <Link
               to={`/booking?service=${s.id}`}
-              className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-center font-bold text-white shadow-sm transition hover:bg-amber-600"
+              className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-center font-bold text-slate-950 shadow-sm transition hover:bg-amber-600"
             >
               {t('services.book')}
               <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} className="text-xs" />

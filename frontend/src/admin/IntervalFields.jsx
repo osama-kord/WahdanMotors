@@ -43,7 +43,7 @@ export default function IntervalFields({ form, setForm, isAr }) {
   return (
     <div className="rounded-xl border border-slate-200 p-3 sm:col-span-2 dark:border-slate-700">
       <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{L.title}</p>
-      <p className="mt-0.5 text-xs text-slate-500">{L.hint}</p>
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{L.hint}</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.months}</label>

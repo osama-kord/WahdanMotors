@@ -86,8 +86,8 @@ export default function SiteContentPanel() {
       .catch(() => setState('error'))
   }, [])
 
-  if (state === 'loading') return <p className="mt-8 text-slate-500">جاري التحميل...</p>
-  if (state === 'error') return <p className="mt-8 text-red-500">مش قادرين نحمّل محتوى الموقع. جرّب تاني.</p>
+  if (state === 'loading') return <p className="mt-8 text-slate-500 dark:text-slate-400">جاري التحميل...</p>
+  if (state === 'error') return <p className="mt-8 text-red-700 dark:text-red-400">مش قادرين نحمّل محتوى الموقع. جرّب تاني.</p>
 
   const set = (key) => (e) => setData({ ...data, [key]: e.target.value })
   const text = (key, label, props = {}) => (
@@ -175,10 +175,10 @@ export default function SiteContentPanel() {
         </div>
       </div>
 
-      {error && <p className="text-sm font-bold text-red-500">{error}</p>}
+      {error && <p className="text-sm font-bold text-red-700 dark:text-red-400">{error}</p>}
       <div className="sticky bottom-3 z-10 lg:bottom-0 lg:border-t lg:border-slate-200 lg:bg-white lg:py-3 dark:lg:border-slate-800 dark:lg:bg-slate-950">
         <button type="submit" disabled={saving}
-          className="rounded-xl bg-amber-500 px-8 py-3 font-black text-white shadow-lg hover:bg-amber-600 disabled:opacity-60">
+          className="rounded-xl bg-amber-500 px-8 py-3 font-black text-slate-950 shadow-lg hover:bg-amber-600 disabled:opacity-60">
           {saving ? 'جاري الحفظ...' : 'حفظ التغييرات'}
         </button>
       </div>

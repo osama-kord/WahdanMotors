@@ -196,7 +196,7 @@ export default function Booking() {
               setState('idle')
               setForm({ ...form, preferred_date: '', preferred_time: '', notes: '' })
             }}
-            className="mt-6 rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-white hover:bg-amber-600"
+            className="mt-6 rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-slate-950 hover:bg-amber-600"
           >
             {t('booking.newBooking')}
           </button>
@@ -212,8 +212,8 @@ export default function Booking() {
         {required && <span className="text-red-700 dark:text-red-400"> *</span>}
       </label>
       <input className={inputClass} value={form[key]} onChange={set(key)} {...props} />
-      {hint && !errors[key] && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-      {errors[key] && <p className="mt-1 text-sm text-red-500">{errors[key]}</p>}
+      {hint && !errors[key] && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+      {errors[key] && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors[key]}</p>}
     </div>
   )
 
@@ -236,7 +236,7 @@ export default function Booking() {
               </option>
             ))}
           </select>
-          {errors.service && <p className="mt-1 text-sm text-red-500">{errors.service}</p>}
+          {errors.service && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.service}</p>}
         </div>
 
         {field('preferred_date', t('booking.date'), { type: 'date', min: todayStr() })}
@@ -246,14 +246,14 @@ export default function Booking() {
             <span className="text-red-700 dark:text-red-400"> *</span>
           </label>
           {!form.preferred_date && (
-            <p className="text-sm text-slate-500">{isAr ? 'اختار التاريخ الأول عشان نشوف المواعيد المتاحة' : 'Pick the date first to see open slots'}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{isAr ? 'اختار التاريخ الأول عشان نشوف المواعيد المتاحة' : 'Pick the date first to see open slots'}</p>
           )}
-          {slotsState === 'loading' && <p className="text-sm text-slate-500">{isAr ? 'بنجيب المواعيد...' : 'Loading slots...'}</p>}
+          {slotsState === 'loading' && <p className="text-sm text-slate-500 dark:text-slate-400">{isAr ? 'بنجيب المواعيد...' : 'Loading slots...'}</p>}
           {slotsState === 'error' && (
-            <p className="text-sm text-red-500">{isAr ? 'مش قادرين نجيب المواعيد — جرّب تاني' : 'Could not load slots — try again'}</p>
+            <p className="text-sm text-red-700 dark:text-red-400">{isAr ? 'مش قادرين نجيب المواعيد — جرّب تاني' : 'Could not load slots — try again'}</p>
           )}
           {slots && !slots.is_working_day && (
-            <p className="text-sm font-semibold text-red-500">
+            <p className="text-sm font-semibold text-red-700 dark:text-red-400">
               {isAr ? 'الورشة مغلقة في اليوم ده — اختار يوم تاني' : 'The workshop is closed that day — pick another day'}
             </p>
           )}
@@ -281,14 +281,14 @@ export default function Booking() {
                   )
                 })}
               </div>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {isAr
                   ? `مواعيد العمل ${slots.open_time} — ${slots.close_time}. الأوقات المشطوبة مكتملة.`
                   : `Working hours ${slots.open_time} — ${slots.close_time}. Crossed-out slots are full.`}
               </p>
             </>
           )}
-          {errors.preferred_time && <p className="mt-1 text-sm text-red-500">{errors.preferred_time}</p>}
+          {errors.preferred_time && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.preferred_time}</p>}
         </div>
         {field('customer_name', t('booking.name'), { type: 'text' })}
         {field('phone', t('booking.phone'), { type: 'tel', dir: 'ltr', inputMode: 'tel', placeholder: '01012345678' }, true, t('booking.phoneHint'))}
@@ -317,7 +317,7 @@ export default function Booking() {
         <button
           type="submit"
           disabled={state === 'submitting'}
-          className="rounded-xl bg-amber-500 px-6 py-3 text-lg font-bold text-white transition hover:bg-amber-600 disabled:opacity-60 sm:col-span-2"
+          className="rounded-xl bg-amber-500 px-6 py-3 text-lg font-bold text-slate-950 transition hover:bg-amber-600 disabled:opacity-60 sm:col-span-2"
         >
           {state === 'submitting' ? t('booking.submitting') : t('booking.submit')}
         </button>

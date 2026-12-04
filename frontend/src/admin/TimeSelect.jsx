@@ -26,7 +26,7 @@ export default function TimeSelect({ value, onChange, isAr = true, label = '' })
           <option key={n} value={n}>{n}</option>
         ))}
       </select>
-      <span className="font-bold text-slate-500">:</span>
+      <span className="font-bold text-slate-500 dark:text-slate-400">:</span>
       <select className={selectClass} value={minute} aria-label={`${label} ${isAr ? 'الدقيقة' : 'minute'}`}
         onChange={(e) => emit(hour12, Number(e.target.value), pm)}>
         {minutes.map((n) => (

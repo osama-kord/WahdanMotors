@@ -318,7 +318,7 @@ export default function WorkOrdersPanel({ openId = null }) {
         <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-bold text-slate-500">{L.status}</label>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.status}</label>
               <select className={inputClass} value={selected.status} onChange={(e) => patch({ status: e.target.value })}>
                 {[selected.status, ...(selected.allowed_next || [])].map((s) => (
                   <option key={s} value={s}>{L.statusLabels?.[s] || L.filters?.[s] || s}</option>
@@ -326,7 +326,7 @@ export default function WorkOrdersPanel({ openId = null }) {
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-500">{L.technician}</label>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.technician}</label>
               <input
                 className={inputClass}
                 defaultValue={selected.technician}
@@ -334,7 +334,7 @@ export default function WorkOrdersPanel({ openId = null }) {
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-500">{L.complaint}</label>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.complaint}</label>
               <textarea
                 className={inputClass}
                 rows={2}
@@ -343,7 +343,7 @@ export default function WorkOrdersPanel({ openId = null }) {
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-500">{L.diagnosis}</label>
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.diagnosis}</label>
               <textarea
                 className={inputClass}
                 rows={2}
@@ -363,7 +363,7 @@ export default function WorkOrdersPanel({ openId = null }) {
                   <td className="py-1.5 text-end">{Number(it.unit_price).toLocaleString()}</td>
                   <td className="py-1.5 text-end font-bold">{Number(it.total).toLocaleString()}</td>
                   <td className="py-1.5 text-end">
-                    <button onClick={() => removeItem(it.id)} className="text-xs text-red-500">{L.delete}</button>
+                    <button onClick={() => removeItem(it.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>
                   </td>
                 </tr>
               ))}
@@ -393,7 +393,7 @@ export default function WorkOrdersPanel({ openId = null }) {
                   <td className="py-1.5 text-end">{Number(u.unit_price).toLocaleString()}</td>
                   <td className="py-1.5 text-end font-bold">{Number(u.total).toLocaleString()}</td>
                   <td className="py-1.5 text-end">
-                    <button onClick={() => removePart(u.id)} className="text-xs text-red-500">{L.delete}</button>
+                    <button onClick={() => removePart(u.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>
                   </td>
                 </tr>
               ))}
@@ -431,11 +431,11 @@ export default function WorkOrdersPanel({ openId = null }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-black">{L.title}</h2>
-          <p className="text-sm text-slate-500">{L.subtitle}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
         </div>
         <button
           onClick={() => setShowForm((v) => !v)}
-          className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-600"
+          className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600"
         >
           {L.newOrder}
         </button>
@@ -458,9 +458,9 @@ export default function WorkOrdersPanel({ openId = null }) {
           <input className={inputClass} placeholder={L.technician} value={form.technician} onChange={(e) => setForm({ ...form, technician: e.target.value })} />
           <input className={inputClass} type="number" placeholder={L.mileage} value={form.mileage_in} onChange={(e) => setForm({ ...form, mileage_in: e.target.value })} />
           <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={L.complaint} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
-          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
+          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
           <div className="flex gap-2 sm:col-span-2">
-            <button type="submit" disabled={saving} className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60">
+            <button type="submit" disabled={saving} className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60">
               {saving ? L.saving : L.save}
             </button>
             <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">
@@ -482,9 +482,9 @@ export default function WorkOrdersPanel({ openId = null }) {
         ))}
       </div>
 
-      {state === 'loading' && <p className="mt-6 text-sm text-slate-500">...</p>}
-      {state === 'error' && <p className="mt-6 text-sm text-red-500">{L.error}</p>}
-      {state === 'ready' && orders.length === 0 && <p className="mt-6 text-sm text-slate-500">{L.empty}</p>}
+      {state === 'loading' && <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">...</p>}
+      {state === 'error' && <p className="mt-6 text-sm text-red-700 dark:text-red-400">{L.error}</p>}
+      {state === 'ready' && orders.length === 0 && <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.empty}</p>}
 
       <div className="mt-4 grid gap-2 lg:hidden">
         {orders.map((o) => (
@@ -496,7 +496,7 @@ export default function WorkOrdersPanel({ openId = null }) {
                 <span className="font-semibold">{o.customer_name}</span>
                 <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="inline-block whitespace-nowrap text-sm text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi>
-                {o.technician && <span className="ms-2 text-xs text-slate-500">({o.technician})</span>}
+                {o.technician && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({o.technician})</span>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span>
