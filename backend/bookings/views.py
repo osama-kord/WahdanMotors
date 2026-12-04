@@ -54,6 +54,23 @@ class BookingCreateView(generics.CreateAPIView):
     permission_classes = [AllowAny]
     serializer_class = BookingSerializer
 
+    def create(self, request, *args, **kwargs):
+        # ضغطتين ورا بعض على «تأكيد» ماينفعش يعملوا حجزين: نفس الموبايل والخدمة والميعاد بيرجّع الحجز الأول
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from common.phones import InvalidPhone, clean_phone
+        data = request.data
+        try:
+            dup = Booking.objects.filter(
+                phone=clean_phone(data.get('phone')), service_id=data.get('service'),
+                preferred_date=data.get('preferred_date'), preferred_time=data.get('preferred_time'),
+            ).exclude(status=Booking.Status.CANCELLED).order_by('id').first()
+        except (InvalidPhone, DjangoValidationError, ValueError, TypeError):
+            dup = None
+        if dup:
+            return Response(self.get_serializer(dup).data, status=200)
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         booking = serializer.save()
         # المصدر: من الفورم، أو من باراميترات اللينك نفسه، وإلا "direct"
@@ -121,6 +138,16 @@ class AdminBookingUpdateView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = BookingAdminSerializer
     queryset = Booking.objects.select_related('service', 'customer', 'vehicle')
+
+    def perform_update(self, serializer):
+        before = serializer.instance.status
+        booking = serializer.save()
+        if booking.status != before:
+            from audit import logger
+            from audit.models import AuditLog
+            logger.log(self.request, AuditLog.Action.BOOKING_STATUS, booking,
+                       f'#{booking.id} {booking.customer_name}',
+                       before={'status': before}, after={'status': booking.status})
 
 class AdminBookingConvertView(APIView):
     """حوّل الحجز لأمر شغل: العميل والعربية والشكوى بتتملّي من الحجز، والحجز يتعلّم «اتحوّل»."""

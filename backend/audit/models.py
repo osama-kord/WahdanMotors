@@ -11,6 +11,7 @@ class AuditLog(models.Model):
         STOCK_CHANGE = 'stock_change', 'تغيير في المخزن'
         DELETE = 'delete', 'حذف'
         PAYMENT_REVERSE = 'payment_reverse', 'عكس دفعة'
+        BOOKING_STATUS = 'booking_status', 'تغيير حالة حجز'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')

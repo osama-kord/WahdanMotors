@@ -53,7 +53,7 @@ class AuditLogTests(APITestCase):
         self.assertEqual(AuditLog.objects.filter(action='stock_change').count(), 2)
 
     def test_payment_is_logged(self):
-        inv = Invoice.objects.create(customer=self.customer)
+        inv = Invoice.objects.create(customer=self.customer, status='sent')
         InvoiceLine.objects.create(invoice=inv, description='x', quantity=1, unit_price=Decimal('200'))
         res = self.client.post(f'/api/admin/invoices/{inv.id}/pay/', {'amount': '50'}, format='json')
         self.assertEqual(res.status_code, 200, res.data)

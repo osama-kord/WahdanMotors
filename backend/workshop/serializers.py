@@ -55,6 +55,28 @@ class VehicleSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(f'{label} لازم يكون بين {low} و {high}')
         return value
 
+    @staticmethod
+    def _plate_key(value):
+        return ''.join((value or '').split()).upper()
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        plate = attrs.get('plate_number')
+        key = self._plate_key(plate)
+        if key:
+            others = Vehicle.objects.exclude(plate_number='').select_related('customer')
+            if self.instance is not None:
+                others = others.exclude(pk=self.instance.pk)
+            existing = next((v for v in others if self._plate_key(v.plate_number) == key), None)
+            confirmed = (self.initial_data or {}).get('confirm_duplicate') in (True, 1, '1', 'true', 'True', 'yes')
+            if existing and not confirmed:
+                raise serializers.ValidationError({
+                    'plate_number': [f'اللوحة دي متسجلة بالفعل على {existing.make} {existing.model} '
+                                     f'للعميل "{existing.customer.name}" — متأكد إنك عايز عربية تانية بنفس اللوحة؟'],
+                    'duplicate_vehicle': {'id': existing.id, 'customer': existing.customer.name},
+                })
+        return attrs
+
     def validate_service_interval_months(self, value):
         return self._validate_interval('service_interval_months', value)
 
@@ -122,6 +144,14 @@ class PartSerializer(serializers.ModelSerializer):
                   'stock_value', 'created_at']
         # الرصيد بيتغير من حركات المخزن بس (إضافة/صرف/جرد)، مش من تعديل القطعة
         read_only_fields = ['id', 'created_at', 'stock_qty']
+        extra_kwargs = {
+            'cost_price': {'min_value': 0, 'error_messages': {
+                'min_value': 'سعر التكلفة مينفعش يكون بالسالب', 'invalid': 'سعر التكلفة لازم يكون رقم'}},
+            'sale_price': {'min_value': 0, 'error_messages': {
+                'min_value': 'سعر البيع مينفعش يكون بالسالب', 'invalid': 'سعر البيع لازم يكون رقم'}},
+            'reorder_level': {'min_value': 0, 'error_messages': {
+                'min_value': 'حد إعادة الطلب مينفعش يكون بالسالب', 'invalid': 'حد إعادة الطلب لازم يكون رقم صحيح'}},
+        }
 
 
 class StockMovementSerializer(serializers.ModelSerializer):
@@ -206,6 +236,11 @@ class WorkOrderSerializer(serializers.ModelSerializer):
         if current == WorkOrder.Status.DELIVERED:
             raise serializers.ValidationError(
                 'أمر الشغل ده اتسلّم للعميل، فمينفعش تغيّر حالته. اعمل أمر شغل جديد.')
+        if value == WorkOrder.Status.DELIVERED:
+            invoices = list(self.instance.invoices.values_list('status', flat=True))
+            if invoices and all(s == 'void' for s in invoices):
+                raise serializers.ValidationError(
+                    'فاتورة أمر الشغل ده ملغية. اعمل فاتورة جديدة الأول وبعدين سلّم العربية.')
         allowed = WorkOrder.TRANSITIONS.get(current, ())
         if value not in allowed:
             nxt = '، '.join(labels[s] for s in allowed)

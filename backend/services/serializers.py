@@ -17,6 +17,13 @@ class ServiceSerializer(serializers.ModelSerializer):
 class AdminServiceSerializer(ServiceSerializer):
     class Meta(ServiceSerializer.Meta):
         fields = ServiceSerializer.Meta.fields + ['is_active']
+        extra_kwargs = {
+            'price': {'min_value': 0, 'error_messages': {
+                'min_value': 'السعر مينفعش يكون بالسالب', 'invalid': 'السعر لازم يكون رقم'}},
+            'duration_minutes': {'min_value': 1, 'error_messages': {
+                'min_value': 'المدة لازم تكون دقيقة على الأقل', 'invalid': 'المدة لازم تكون رقم صحيح'}},
+            'name_en': {'required': False, 'allow_blank': True},
+        }
 
 
 def video_embed_url(url):

@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db.models import F, ProtectedError, Q
 from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import ValidationError
 from rest_framework import generics, status, views
 from rest_framework.response import Response
 
@@ -139,11 +140,13 @@ class PartListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         """الرصيد الافتتاحي بيتسجل كحركة مخزن، عشان الرصيد يبقى دايمًا من الحركات."""
-        part = serializer.save()
         try:
             opening = int(self.request.data.get('stock_qty') or 0)
         except (TypeError, ValueError):
-            opening = 0
+            raise ValidationError({'stock_qty': 'الرصيد الافتتاحي لازم يكون رقم صحيح'})
+        if opening < 0:
+            raise ValidationError({'stock_qty': 'الرصيد الافتتاحي مينفعش يكون بالسالب'})
+        part = serializer.save()
         if opening > 0:
             part.stock_qty = opening
             part.save(update_fields=['stock_qty'])
@@ -260,10 +263,24 @@ class WorkOrderListCreateView(generics.ListCreateAPIView):
         return qs
 
 
+WORK_ORDER_LOCKED_MSG = ('أمر الشغل ده اتسلّم للعميل، فبنوده وقطعه وإجمالياته اتقفلت. '
+                         'لو فيه تعديل لازم اعمل أمر شغل جديد.')
+
+
+def work_order_is_delivered(pk):
+    return WorkOrder.objects.filter(pk=pk, status=WorkOrder.Status.DELIVERED).exists()
+
+
 class WorkOrderDetailView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = WorkOrderSerializer
     queryset = WorkOrder.objects.select_related('customer', 'vehicle').prefetch_related('items', 'part_usages')
+
+    def update(self, request, *args, **kwargs):
+        order = self.get_object()
+        if order.status == WorkOrder.Status.DELIVERED and any(k not in ('status', 'notes') for k in request.data):
+            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         before = serializer.instance.status
@@ -281,6 +298,11 @@ class WorkOrderItemListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         return WorkOrderItem.objects.filter(work_order_id=self.kwargs['pk'])
 
+    def create(self, request, *args, **kwargs):
+        if work_order_is_delivered(self.kwargs['pk']):
+            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        return super().create(request, *args, **kwargs)
+
 
 class WorkOrderItemDetailView(AuditDeleteMixin, generics.DestroyAPIView):
     def audit_label(self, obj):
@@ -294,6 +316,11 @@ class WorkOrderItemDetailView(AuditDeleteMixin, generics.DestroyAPIView):
     queryset = WorkOrderItem.objects.all()
     lookup_url_kwarg = 'item_id'
 
+    def destroy(self, request, *args, **kwargs):
+        if work_order_is_delivered(self.kwargs['pk']):
+            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        return super().destroy(request, *args, **kwargs)
+
 
 class WorkOrderPartListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsStaffUser]
@@ -302,6 +329,11 @@ class WorkOrderPartListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         return PartUsage.objects.filter(work_order_id=self.kwargs['pk']).select_related('part')
+
+    def create(self, request, *args, **kwargs):
+        if work_order_is_delivered(self.kwargs['pk']):
+            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         usage = serializer.save()
@@ -318,6 +350,8 @@ class WorkOrderPartDetailView(views.APIView):
     permission_classes = [IsStaffUser]
 
     def delete(self, request, pk, usage_id):
+        if work_order_is_delivered(pk):
+            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
         usage = get_object_or_404(PartUsage.objects.select_related('part', 'work_order'), pk=usage_id, work_order_id=pk)
         part = usage.part
         stock_before = part.stock_qty
@@ -403,6 +437,9 @@ class InvoiceDetailView(generics.RetrieveUpdateAPIView):
                 k in request.data for k in ('tax_rate', 'discount', 'customer', 'vehicle', 'work_order')):
             return Response({'detail': INVOICE_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
         new_status = request.data.get('status')
+        if new_status == Invoice.Status.SENT and not invoice.lines.exists():
+            return Response({'detail': 'الفاتورة فاضية. ضيف بند واحد على الأقل قبل ما تعلّمها مرسلة.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         if new_status in (Invoice.Status.VOID, Invoice.Status.DRAFT) and invoice.recorded_payments() > 0:
             msg = ('الفاتورة دي عليها دفعات مسجلة، فمينفعش تتلغي.'
                    if new_status == Invoice.Status.VOID else

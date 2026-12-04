@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 
 const inputClass =
@@ -168,7 +169,7 @@ export default function PartsPanel() {
       setShowForm(false)
       load()
     } catch (err) {
-      setFormError(err?.response?.data?.detail || L.error)
+      setFormError(apiErrorMessage(err, L.error))
     }
   }
 
@@ -220,7 +221,7 @@ export default function PartsPanel() {
       load(true)
       loadHistory(move.id)
     } catch (err) {
-      setFormError(err?.response?.data?.detail || L.error)
+      setFormError(apiErrorMessage(err, L.error))
     }
   }
 

@@ -135,9 +135,12 @@ const STATUS_COLORS = {
   void: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
 }
 
+const STATUS_EN = { draft: 'Draft', sent: 'Sent', paid: 'Paid', void: 'Void' }
+
 export default function InvoicesPanel() {
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const statusText = (inv) => (i18n.language === 'ar' ? inv.status_label : STATUS_EN[inv.status] || inv.status_label)
   const [invoices, setInvoices] = useState([])
   const [state, setState] = useState('loading')
   const [filter, setFilter] = useState('')
@@ -231,7 +234,7 @@ export default function InvoicesPanel() {
       `${L.shareMsg} ${inv.number} ${L.shareMsgFrom}`,
       `${L.shareTotal}: ${Number(inv.total).toLocaleString()} EGP`,
     ]
-    if (Number(inv.balance) > 0) parts.push(`${L.shareDue}: ${Number(inv.balance).toLocaleString()} EGP`)
+    if (inv.status !== 'void' && Number(inv.balance) > 0) parts.push(`${L.shareDue}: ${Number(inv.balance).toLocaleString()} EGP`)
     parts.push(link)
     window.open(`https://wa.me/${intl}?text=${encodeURIComponent(parts.join('\n'))}`, '_blank', 'noopener')
   }
@@ -318,7 +321,7 @@ export default function InvoicesPanel() {
               <span>{L.tax}: <b>{Number(selected.tax_amount).toLocaleString()}</b></span>
               <span className="text-base">{L.total}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
               <span>{L.paid}: <b>{Number(selected.amount_paid).toLocaleString()}</b></span>
-              <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{selected.status === 'draft' ? '—' : Number(selected.balance).toLocaleString()}</b></span>
+              <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{['draft', 'void'].includes(selected.status) ? '—' : Number(selected.balance).toLocaleString()}</b></span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selected.status !== 'draft' && selected.status !== 'void' && Number(selected.balance) > 0 && (
@@ -418,9 +421,9 @@ export default function InvoicesPanel() {
                 <span aria-hidden="true" className="mx-2 text-xs text-slate-500 dark:text-slate-400">·</span><bdi dir="ltr" className="inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.issued_at}</bdi>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span>
+                <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{statusText(inv)}</span>
                 <span className="text-sm font-bold">{Number(inv.total).toLocaleString()} EGP</span>
-                {inv.status !== 'draft' && Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-700 dark:text-red-400">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
+                {!['draft', 'void'].includes(inv.status) && Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-700 dark:text-red-400">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
                 <button onClick={() => open(inv)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
                   {selected?.id === inv.id ? L.close : L.details}
                 </button>
@@ -470,9 +473,9 @@ export default function InvoicesPanel() {
                   <td className="px-3 py-3"><div className="whitespace-nowrap font-black">{inv.number}</div><bdi dir="ltr" className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.issued_at}</bdi></td>
                   <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{inv.work_order_number && <div className="text-xs text-slate-500 dark:text-slate-400">{inv.work_order_number}</div>}</td>
                   <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
-                  <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span></td>
+                  <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{statusText(inv)}</span></td>
                   <td className="px-3 py-3 font-bold whitespace-nowrap">{Number(inv.total).toLocaleString()} EGP</td>
-                  <td className="px-3 py-3 whitespace-nowrap">{inv.status !== 'draft' && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-500 dark:text-slate-400">—</span>}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{!['draft', 'void'].includes(inv.status) && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-500 dark:text-slate-400">—</span>}</td>
                   <td className="px-3 py-3 text-end">
                     <div className="flex flex-nowrap items-center justify-end gap-1.5">
                       <button onClick={() => open(inv)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold dark:border-slate-700">

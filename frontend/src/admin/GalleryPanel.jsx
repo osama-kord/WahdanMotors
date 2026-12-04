@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
 
@@ -97,7 +98,7 @@ export default function GalleryPanel() {
     fd.append('title_en', form.title_en || '')
     fd.append('video_url', form.video_url || '')
     fd.append('is_active', form.is_active)
-    fd.append('sort_order', form.sort_order)
+    if (form.sort_order !== '' && form.sort_order != null) fd.append('sort_order', form.sort_order)
     if (form.image) fd.append('image', form.image)
 
     try {
@@ -113,8 +114,7 @@ export default function GalleryPanel() {
       setShowForm(false)
       load()
     } catch (err) {
-      const imgErr = err?.response?.data?.image
-      setFormError((Array.isArray(imgErr) ? imgErr[0] : imgErr) || t('gallery.saveError'))
+      setFormError(apiErrorMessage(err, t('gallery.saveError')))
     } finally {
       setSaving(false)
     }
