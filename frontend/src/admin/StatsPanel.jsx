@@ -35,7 +35,8 @@ const T = {
     repeatNone: 'مفيش عميل قفل عنده أمرين شغل لسه',
     repeatCount: (a, b) => `${a} من ${b} عميل رجعوا أكتر من مرة`,
     spent: 'صرف',
-    open: 'شغل مفتوح دلوقتي',
+    open: 'الورشة دلوقتي',
+    inShop: 'اللي في الورشة (لسه ما اتسلمتش)',
     unpaid: 'فواتير مش مدفوعة بالكامل',
     todayBookings: 'حجوزات النهارده',
     pendingBookings: 'حجوزات مستنية رد',
@@ -75,7 +76,8 @@ const T = {
     repeatNone: 'No customer has two closed orders yet',
     repeatCount: (a, b) => `${a} of ${b} customers came back more than once`,
     spent: 'Spent',
-    open: 'Open work now',
+    open: 'Workshop right now',
+    inShop: 'In the workshop (not yet delivered)',
     unpaid: 'Unpaid or part-paid invoices',
     todayBookings: 'Bookings today',
     pendingBookings: 'Bookings waiting for a reply',
@@ -242,7 +244,7 @@ export default function StatsPanel() {
               ))}
             </Box>
             <Box title={L.open}>
-              <Row left={L.open} right={data.open_work_orders} />
+              <Row left={L.inShop} right={data.open_work_orders} />
               <Row left={L.todayBookings} right={data.today_bookings} />
               <Row left={L.pendingBookings} right={data.pending_bookings} />
               <Row left={L.unpaid} sub={`${L.unpaidTotal} ${money(data.unpaid_total)} ${L.egp}`} right={data.unpaid_invoices} />
