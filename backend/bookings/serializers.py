@@ -89,5 +89,19 @@ class BookingSerializer(serializers.ModelSerializer):
 
 
 class BookingAdminSerializer(BookingSerializer):
+    work_order_id = serializers.IntegerField(source='work_order.id', read_only=True, default=None)
+    work_order_number = serializers.CharField(source='work_order.number', read_only=True, default=None)
+
+    def validate_status(self, value):
+        current = self.instance.status if self.instance is not None else None
+        if value == current:
+            return value
+        if value == Booking.Status.CONVERTED:
+            raise serializers.ValidationError('التحويل لأمر شغل بيتم بزرار «حوّل لأمر شغل» بس.')
+        if current == Booking.Status.CONVERTED:
+            raise serializers.ValidationError('الحجز ده اتحوّل لأمر شغل، فمينفعش تغيّر حالته.')
+        return value
+
     class Meta(BookingSerializer.Meta):
+        fields = BookingSerializer.Meta.fields + ['work_order_id', 'work_order_number']
         read_only_fields = ['id', 'created_at', 'vehicle']

@@ -4,12 +4,14 @@ import api from '../api/client'
 import { showToast } from '../components/Toast'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
+const CONVERTED_AR = 'اتحوّل لأمر شغل'
 
 const badgeClass = {
   pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
   confirmed: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
   completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
   cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300',
+  converted: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
 }
 
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
@@ -28,13 +30,14 @@ function sourceLabel(value, isAr) {
   return key === 'direct' ? 'Direct' : key
 }
 
-export default function BookingsPanel() {
+export default function BookingsPanel({ onOpenWorkOrder }) {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [bookings, setBookings] = useState([])
   const [filter, setFilter] = useState('all')
   const [listState, setListState] = useState('loading')
   const [sources, setSources] = useState([])
+  const [converting, setConverting] = useState(null)
 
   const load = useCallback((opts = {}) => {
     if (!opts.silent) setListState('loading')
@@ -73,10 +76,28 @@ export default function BookingsPanel() {
     }
   }
 
+  const statusLabel = (st) => (st === 'converted' ? (isAr ? CONVERTED_AR : 'Converted to work order') : t(`admin.${st}`))
+
+  const convert = async (b) => {
+    setConverting(b.id)
+    try {
+      const res = await api.post(`/admin/bookings/${b.id}/convert/`)
+      showToast(isAr ? `تم إنشاء أمر الشغل ${res.data.number}` : `Work order ${res.data.number} created`)
+      load({ silent: true })
+      onOpenWorkOrder?.(res.data.id)
+    } catch (err) {
+      const msg = err?.response?.data?.detail
+      showToast(msg || (isAr ? 'مش قادرين نحوّل الحجز' : 'Could not convert the booking'), 'error')
+      load({ silent: true })
+    } finally {
+      setConverting(null)
+    }
+  }
+
   return (
     <div>
       <div className="mt-6 flex flex-wrap gap-2">
-        {['all', ...STATUSES].map((s) => (
+        {['all', ...STATUSES, 'converted'].map((s) => (
           <button
             key={s}
             onClick={() => setFilter(s)}
@@ -131,7 +152,7 @@ export default function BookingsPanel() {
                   <span
                     className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}
                   >
-                    {t(`admin.${b.status}`)}
+                    {statusLabel(b.status)}
                   </span>
                   <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     {sourceLabel(b.source, isAr)}
@@ -159,17 +180,37 @@ export default function BookingsPanel() {
                 <div>
                   <dt className={labelClass}>{t('admin.actions')}</dt>
                   <dd className="mt-1">
-                    <select
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                      value={b.status}
-                      onChange={(e) => changeStatus(b.id, e.target.value)}
-                    >
-                      {STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {t(`admin.${s}`)}
-                        </option>
-                      ))}
-                    </select>
+                    {b.status === 'converted' ? (
+                      <button
+                        onClick={() => b.work_order_id && onOpenWorkOrder?.(b.work_order_id)}
+                        className="w-full rounded-lg border border-purple-300 px-2 py-2 text-sm font-bold text-purple-700 dark:border-purple-800 dark:text-purple-300"
+                      >
+                        {isAr ? `افتح ${b.work_order_number || 'أمر الشغل'}` : `Open ${b.work_order_number || 'work order'}`}
+                      </button>
+                    ) : (
+                      <div className="grid gap-2">
+                        <select
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                          value={b.status}
+                          onChange={(e) => changeStatus(b.id, e.target.value)}
+                        >
+                          {STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {t(`admin.${s}`)}
+                            </option>
+                          ))}
+                        </select>
+                        {b.status !== 'cancelled' && b.status !== 'completed' && (
+                          <button
+                            disabled={converting === b.id}
+                            onClick={() => convert(b)}
+                            className="w-full rounded-lg bg-amber-500 px-2 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+                          >
+                            {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </dd>
                 </div>
               </dl>
