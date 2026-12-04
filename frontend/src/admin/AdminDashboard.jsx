@@ -10,6 +10,7 @@ import GalleryPanel from './GalleryPanel'
 import SiteContentPanel from './SiteContentPanel'
 import WorkOrdersPanel from './WorkOrdersPanel'
 import StatsPanel from './StatsPanel'
+import AuditPanel from './AuditPanel'
 import PartsPanel from './PartsPanel'
 import InvoicesPanel from './InvoicesPanel'
 import SettingsPanel from './SettingsPanel'
@@ -124,6 +125,7 @@ export default function AdminDashboard() {
           { key: 'services', label: t('admin.tabServices') },
           { key: 'gallery', label: t('admin.tabGallery') },
           { key: 'settings', label: t('admin.tabSettings') },
+          { key: 'audit', label: t('admin.tabAudit') },
         ]
       : []),
   ]
@@ -161,6 +163,7 @@ export default function AdminDashboard() {
       </div>
 
       {tab === 'stats' && <StatsPanel />}
+      {tab === 'audit' && <AuditPanel />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}

@@ -7,6 +7,8 @@ from rest_framework import generics, status, views
 from rest_framework.response import Response
 
 from bookings.models import Booking
+from audit import logger as audit
+from audit.models import AuditLog
 from common.permissions import IsAdminUser, IsStaffUser
 
 from .availability import slots_for
@@ -143,6 +145,8 @@ class PartListCreateView(generics.ListCreateAPIView):
             part.save(update_fields=['stock_qty'])
             StockMovement.objects.create(part=part, kind=StockMovement.Kind.IN, quantity=opening,
                                          reason='رصيد افتتاحي')
+            audit.log(self.request, AuditLog.Action.STOCK_CHANGE, part, part.name_ar,
+                      before={'stock_qty': 0}, after={'stock_qty': opening, 'reason': 'رصيد افتتاحي'})
 
     def get_queryset(self):
         qs = Part.objects.all()
@@ -191,6 +195,7 @@ class PartAdjustView(views.APIView):
         if qty <= 0:
             return Response({'detail': 'الكمية لازم تكون أكبر من صفر'}, status=status.HTTP_400_BAD_REQUEST)
 
+        stock_before = part.stock_qty
         if kind == StockMovement.Kind.IN:
             part.stock_qty += qty
         elif kind == StockMovement.Kind.OUT:
@@ -203,6 +208,10 @@ class PartAdjustView(views.APIView):
         movement = StockMovement.objects.create(
             part=part, kind=kind, quantity=qty, reason=request.data.get('reason', ''),
         )
+        audit.log(request, AuditLog.Action.STOCK_CHANGE, part, part.name_ar,
+                  before={'stock_qty': stock_before},
+                  after={'stock_qty': part.stock_qty, 'kind': kind, 'quantity': qty,
+                         'reason': request.data.get('reason', '')})
         return Response({'part': PartSerializer(part).data, 'movement': StockMovementSerializer(movement).data})
 
 
@@ -249,6 +258,13 @@ class WorkOrderDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = WorkOrderSerializer
     queryset = WorkOrder.objects.select_related('customer', 'vehicle').prefetch_related('items', 'part_usages')
 
+    def perform_update(self, serializer):
+        before = serializer.instance.status
+        order = serializer.save()
+        if order.status != before:
+            audit.log(self.request, AuditLog.Action.WORK_ORDER_STATUS, order, order.number,
+                      before={'status': before}, after={'status': order.status})
+
 
 class WorkOrderItemListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsStaffUser]
@@ -274,6 +290,15 @@ class WorkOrderPartListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         return PartUsage.objects.filter(work_order_id=self.kwargs['pk']).select_related('part')
 
+    def perform_create(self, serializer):
+        usage = serializer.save()
+        part = usage.part
+        part.refresh_from_db(fields=['stock_qty'])
+        audit.log(self.request, AuditLog.Action.STOCK_CHANGE, part, part.name_ar,
+                  before={'stock_qty': part.stock_qty + usage.quantity},
+                  after={'stock_qty': part.stock_qty, 'kind': 'out', 'quantity': usage.quantity,
+                         'reason': f'صرف على أمر شغل {usage.work_order.number}'})
+
 
 class WorkOrderPartDetailView(views.APIView):
     """حذف قطعة مصروفة وإرجاعها للمخزن."""
@@ -282,10 +307,15 @@ class WorkOrderPartDetailView(views.APIView):
     def delete(self, request, pk, usage_id):
         usage = get_object_or_404(PartUsage.objects.select_related('part', 'work_order'), pk=usage_id, work_order_id=pk)
         part = usage.part
+        stock_before = part.stock_qty
         part.stock_qty += usage.quantity
         part.save(update_fields=['stock_qty'])
         StockMovement.objects.create(part=part, kind=StockMovement.Kind.IN, quantity=usage.quantity,
                                      reason=f'إرجاع من أمر شغل {usage.work_order.number}')
+        audit.log(request, AuditLog.Action.STOCK_CHANGE, part, part.name_ar,
+                  before={'stock_qty': stock_before},
+                  after={'stock_qty': part.stock_qty, 'kind': 'in', 'quantity': usage.quantity,
+                         'reason': f'إرجاع من أمر شغل {usage.work_order.number}'})
         usage.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -394,9 +424,15 @@ class InvoicePayView(views.APIView):
             return Response({'detail': f'المبلغ أكبر من المتبقي على الفاتورة ({balance})'},
                             status=status.HTTP_400_BAD_REQUEST)
 
+        paid_before = invoice.amount_paid
+        status_before = invoice.status
         InvoicePayment.objects.create(invoice=invoice, amount=amount.quantize(Decimal('0.01')),
                                       note=str(request.data.get('note') or '')[:200])
         invoice.recalc_amount_paid()
+        audit.log(request, AuditLog.Action.PAYMENT_CREATE, invoice, getattr(invoice, 'number', invoice.pk),
+                  before={'amount_paid': str(paid_before), 'status': status_before},
+                  after={'amount_paid': str(invoice.amount_paid), 'status': invoice.status,
+                         'payment': str(amount.quantize(Decimal('0.01')))})
         return Response(InvoiceSerializer(invoice).data)
 
 
