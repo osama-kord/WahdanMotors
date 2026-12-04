@@ -148,7 +148,7 @@ export default function Footer() {
 
         {/* bottom bar */}
         <div className="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             © {new Date().getFullYear()} {t('brand')}. {isAr ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
           </p>
           <button

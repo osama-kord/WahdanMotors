@@ -160,7 +160,7 @@ export default function Login() {
 
 
           <div className="mt-3 text-center">
-            <Link to="/" className="text-xs text-slate-500 hover:text-slate-400 transition-colors">
+            <Link to="/" className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-400 transition-colors">
               {isAr ? '← الرجوع للموقع' : '← Back to website'}
             </Link>
           </div>

@@ -150,7 +150,7 @@ export default function StatsPanel() {
 
       {full && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">{L.period}</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{L.period}</span>
           {PERIODS.map((n) => (
             <button
               key={n}
@@ -167,8 +167,8 @@ export default function StatsPanel() {
         </div>
       )}
 
-      {state === 'loading' && !data && <p className="mt-8 text-slate-500">{L.loading}</p>}
-      {state === 'error' && <p className="mt-8 text-red-500">{L.error}</p>}
+      {state === 'loading' && !data && <p className="mt-8 text-slate-500 dark:text-slate-400">{L.loading}</p>}
+      {state === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{L.error}</p>}
 
       {data && (
         <div className={`mt-6 grid gap-4 ${state === 'loading' ? 'opacity-60' : ''}`}>
@@ -186,10 +186,10 @@ export default function StatsPanel() {
               <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">{L.profitNote}</p>
 
               <Box title={L.perDay}>
-                {data.revenue_by_day.length === 0 && <p className="text-sm text-slate-500">{L.noData}</p>}
+                {data.revenue_by_day.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
                 {data.revenue_by_day.map((d) => (
                   <div key={d.date} className="flex items-center gap-2 text-xs">
-                    <span dir="ltr" className="w-20 shrink-0 font-mono text-slate-500">{d.date.slice(5)}</span>
+                    <span dir="ltr" className="w-20 shrink-0 font-mono text-slate-500 dark:text-slate-400">{d.date.slice(5)}</span>
                     <div className="h-3 flex-1 rounded-full bg-slate-100 dark:bg-slate-800">
                       <div className="h-3 rounded-full bg-amber-500" style={{ width: `${(Number(d.revenue) / maxDay) * 100}%` }} />
                     </div>
@@ -200,19 +200,19 @@ export default function StatsPanel() {
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <Box title={L.topServices}>
-                  {data.top_services.length === 0 && <p className="text-sm text-slate-500">{L.noData}</p>}
+                  {data.top_services.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
                   {data.top_services.map((s) => (
                     <Row key={s.name} left={s.name} sub={`${s.orders} ${L.orders}`} right={`${money(s.revenue)} ${L.egp}`} />
                   ))}
                 </Box>
                 <Box title={L.topParts}>
-                  {data.top_parts.length === 0 && <p className="text-sm text-slate-500">{L.noData}</p>}
+                  {data.top_parts.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
                   {data.top_parts.map((p) => (
                     <Row key={p.name} left={p.name} sub={`${p.quantity} ${L.pieces}`} right={`${money(p.revenue)} ${L.egp}`} />
                   ))}
                 </Box>
                 <Box title={L.technicians} note={L.techNote}>
-                  {data.technicians.length === 0 && <p className="text-sm text-slate-500">{L.noData}</p>}
+                  {data.technicians.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
                   {data.technicians.map((t) => (
                     <Row
                       key={t.name}
@@ -226,7 +226,7 @@ export default function StatsPanel() {
                   title={L.repeat}
                   note={data.customers_with_closed_orders ? L.repeatCount(data.repeat_customer_count, data.customers_with_closed_orders) : null}
                 >
-                  {data.repeat_customers.length === 0 && <p className="text-sm text-slate-500">{L.repeatNone}</p>}
+                  {data.repeat_customers.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.repeatNone}</p>}
                   {data.repeat_customers.map((c) => (
                     <Row key={c.id} left={c.name} sub={`${c.orders} ${L.orders}`} right={`${L.spent} ${money(c.spent)} ${L.egp}`} />
                   ))}
@@ -237,7 +237,7 @@ export default function StatsPanel() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Box title={L.lowStock}>
-              {(data.low_stock || []).length === 0 && <p className="text-sm text-slate-500">{L.lowNone}</p>}
+              {(data.low_stock || []).length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.lowNone}</p>}
               {(data.low_stock || []).map((p) => (
                 <Row key={p.id} left={p.name} sub={`${L.limit} ${p.reorder_level}`}
                   right={<span className={p.stock_qty === 0 ? 'text-red-600' : 'text-orange-700 dark:text-amber-400'}>{L.left} {p.stock_qty}</span>} />

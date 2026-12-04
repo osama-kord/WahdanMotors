@@ -56,11 +56,11 @@ function LoginForm({ onLogin }) {
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
         />
-        {state === 'error' && <p className="text-sm text-red-500">{t('admin.loginError')}</p>}
+        {state === 'error' && <p className="text-sm text-red-700 dark:text-red-400">{t('admin.loginError')}</p>}
         <button
           type="submit"
           disabled={state === 'loading'}
-          className="rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+          className="rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
         >
           {state === 'loading' ? t('admin.loggingIn') : t('admin.login')}
         </button>
@@ -206,7 +206,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {['workOrders', 'parts', 'invoices'].includes(tab) ? (
-          <span className="text-sm font-bold text-slate-500 lg:hidden">{t('admin.title_' + tab)}</span>
+          <span className="text-sm font-bold text-slate-500 dark:text-slate-400 lg:hidden">{t('admin.title_' + tab)}</span>
         ) : (
           <h1 className="min-w-0 text-2xl font-black sm:text-3xl">{t(`admin.title_${tab}`)}</h1>
         )}
@@ -223,10 +223,10 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
           <button
             key={tb.key}
             onClick={() => setTab(tb.key)}
-            className={`whitespace-nowrap rounded-t-xl px-3 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${
+            className={`min-h-11 whitespace-nowrap rounded-t-xl px-3 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${
               tab === tb.key
                 ? 'border-b-2 border-amber-500 text-orange-700 dark:text-amber-400'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             {tb.label}

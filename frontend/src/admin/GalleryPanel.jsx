@@ -152,7 +152,7 @@ export default function GalleryPanel() {
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
+          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
         >
           {t('gallery.add')}
         </button>
@@ -235,12 +235,12 @@ export default function GalleryPanel() {
               {t('gallery.showOnSite')}
             </label>
           </div>
-          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
+          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
           <div className="flex gap-2 sm:col-span-2">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
             >
               {saving ? t('gallery.saving') : t('gallery.save')}
             </button>
@@ -255,10 +255,10 @@ export default function GalleryPanel() {
         </form>
       )}
 
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
+      {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
       {listState === 'ready' && items.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('gallery.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('gallery.empty')}</p>
       )}
 
       {listState === 'ready' && items.length > 0 && (

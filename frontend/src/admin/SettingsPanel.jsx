@@ -36,7 +36,7 @@ function PublishCard() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h3 className="font-black">الموقع جاهز للنشر</h3>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {on
               ? 'شغّال: البانر التجريبي مخفي والموقع مسموح له يظهر في جوجل.'
               : 'مقفول: البانر التجريبي ظاهر والموقع ممنوع من الفهرسة. شغّله لما تدخل الخدمات والأسعار والعنوان الحقيقية.'}
@@ -161,7 +161,7 @@ export default function SettingsPanel() {
     }
   }
 
-  if (state === 'loading') return <p className="mt-6 text-sm text-slate-500">...</p>
+  if (state === 'loading') return <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">...</p>
   if (state === 'error')
     return (
       <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
@@ -177,7 +177,7 @@ export default function SettingsPanel() {
   return (
     <div className="max-w-3xl lg:max-w-none">
       <PublishCard />
-      <p className="mt-6 text-sm text-slate-500">{L.subtitle}</p>
+      <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
 
       <form onSubmit={save} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
         <div>
@@ -197,12 +197,12 @@ export default function SettingsPanel() {
                   {!h.closed && (
                     <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:mt-0 lg:flex lg:gap-8">
                       <div className="flex items-center gap-2">
-                        <span className="w-8 text-xs font-bold text-slate-500">{L.open}</span>
+                        <span className="w-8 text-xs font-bold text-slate-500 dark:text-slate-400">{L.open}</span>
                         <TimeSelect value={h.open} isAr={isAr} label={`${d[isAr ? 'ar' : 'en']} ${L.open}`}
                           onChange={(v) => setHour(d.value, { open: v })} />
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="w-8 text-xs font-bold text-slate-500">{L.close}</span>
+                        <span className="w-8 text-xs font-bold text-slate-500 dark:text-slate-400">{L.close}</span>
                         <TimeSelect value={h.close} isAr={isAr} label={`${d[isAr ? 'ar' : 'en']} ${L.close}`}
                           onChange={(v) => setHour(d.value, { close: v })} />
                       </div>
@@ -212,13 +212,13 @@ export default function SettingsPanel() {
               )
             })}
           </div>
-          {fieldError('hours') && <p className="mt-1 text-sm text-red-500">{fieldError('hours')}</p>}
-          <p className="mt-2 text-xs text-slate-500">{L.note}</p>
+          {fieldError('hours') && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{fieldError('hours')}</p>}
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{L.note}</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="text-xs font-bold text-slate-500">{L.slot}</label>
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.slot}</label>
             <select
               className={inputClass}
               value={form.slot_minutes}
@@ -230,10 +230,10 @@ export default function SettingsPanel() {
                 </option>
               ))}
             </select>
-            {fieldError('slot_minutes') && <p className="mt-1 text-sm text-red-500">{fieldError('slot_minutes')}</p>}
+            {fieldError('slot_minutes') && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{fieldError('slot_minutes')}</p>}
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-500">{L.perSlot}</label>
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.perSlot}</label>
             <input
               type="number"
               min="1"
@@ -242,10 +242,10 @@ export default function SettingsPanel() {
               value={form.max_per_slot}
               onChange={(e) => setForm({ ...form, max_per_slot: e.target.value })}
             />
-            {fieldError('max_per_slot') && <p className="mt-1 text-sm text-red-500">{fieldError('max_per_slot')}</p>}
+            {fieldError('max_per_slot') && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{fieldError('max_per_slot')}</p>}
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-500">{L.perDay}</label>
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.perDay}</label>
             <input
               type="number"
               min="1"
@@ -254,10 +254,10 @@ export default function SettingsPanel() {
               value={form.daily_capacity}
               onChange={(e) => setForm({ ...form, daily_capacity: e.target.value })}
             />
-            {fieldError('daily_capacity') && <p className="mt-1 text-sm text-red-500">{fieldError('daily_capacity')}</p>}
+            {fieldError('daily_capacity') && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{fieldError('daily_capacity')}</p>}
           </div>
         </div>
-        <p className="text-xs text-slate-500">{L.slotNote}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{L.slotNote}</p>
 
         {msg && (
           <p className={`text-sm font-semibold ${errors && Object.keys(errors).length ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
@@ -269,7 +269,7 @@ export default function SettingsPanel() {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+            className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
           >
             {saving ? L.saving : L.save}
           </button>

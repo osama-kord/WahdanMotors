@@ -281,7 +281,7 @@ export default function Home() {
                 )}
                 <div className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-4 border-amber-200 bg-white shadow-lg dark:border-amber-800 dark:bg-slate-900">
                   <FontAwesomeIcon icon={s.icon} className="text-amber-500 text-xl" />
-                  <span className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-white">
+                  <span className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-slate-950">
                     {s.n}
                   </span>
                 </div>
@@ -348,7 +348,7 @@ export default function Home() {
                   style={{ animationDelay: `${idx * 70}ms` }}
                   className="reveal card-shine group flex flex-col rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-all duration-300 hover:-translate-y-2 hover:border-amber-200 hover:shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:hover:border-amber-700"
                 >
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white text-xl shadow-md transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 text-xl shadow-md transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
                     <FontAwesomeIcon icon={serviceIcons[idx % serviceIcons.length]} />
                   </div>
                   <h3 className="text-lg font-black text-slate-800 dark:text-slate-100 mb-2">
@@ -402,7 +402,7 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Link
                 to="/booking"
-                className="rounded-2xl bg-white px-8 py-4 text-lg font-black text-orange-700 dark:text-amber-400 shadow-xl transition hover:scale-105 hover:shadow-2xl"
+                className="rounded-2xl bg-white px-8 py-4 text-lg font-black text-orange-700 dark:bg-slate-900 dark:text-amber-400 shadow-xl transition hover:scale-105 hover:shadow-2xl"
               >
                 {t('landing.ctaPrimary')}
               </Link>

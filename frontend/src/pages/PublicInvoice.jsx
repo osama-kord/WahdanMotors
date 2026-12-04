@@ -30,13 +30,13 @@ export default function PublicInvoice() {
   }, [token])
 
   if (state === 'loading')
-    return <p className="mx-auto max-w-2xl px-4 py-20 text-center text-slate-500">...</p>
+    return <p className="mx-auto max-w-2xl px-4 py-20 text-center text-slate-500 dark:text-slate-400">...</p>
 
   if (state === 'error')
     return (
       <div className="mx-auto max-w-2xl px-4 py-20 text-center">
         <h1 className="text-2xl font-black text-slate-800 dark:text-white">{error}</h1>
-        <p className="mt-2 text-sm text-slate-500">اتأكد من اللينك اللي وصلك، أو كلّم الورشة.</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">اتأكد من اللينك اللي وصلك، أو كلّم الورشة.</p>
       </div>
     )
 
@@ -60,7 +60,7 @@ export default function PublicInvoice() {
         <div className="flex gap-2">
           <button
             onClick={() => window.print()}
-            className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600"
+            className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
           >
             طباعة / حفظ PDF
           </button>
@@ -71,13 +71,13 @@ export default function PublicInvoice() {
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
           <div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white">وهدان موتورز</h1>
-            <p className="mt-1 text-sm text-slate-500">ورشة صيانة سيارات</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">ورشة صيانة سيارات</p>
           </div>
           <div className="text-start sm:text-end">
             <p className="text-sm font-bold text-slate-900 dark:text-white">فاتورة {inv.number}</p>
-            <p className="text-xs text-slate-500">تاريخ الإصدار: {inv.issued_at}</p>
-            {inv.due_at && <p className="text-xs text-slate-500">تاريخ الاستحقاق: {inv.due_at}</p>}
-            {inv.work_order_number && <p className="text-xs text-slate-500">أمر شغل: {inv.work_order_number}</p>}
+            <p className="text-xs text-slate-500 dark:text-slate-400">تاريخ الإصدار: {inv.issued_at}</p>
+            {inv.due_at && <p className="text-xs text-slate-500 dark:text-slate-400">تاريخ الاستحقاق: {inv.due_at}</p>}
+            {inv.work_order_number && <p className="text-xs text-slate-500 dark:text-slate-400">أمر شغل: {inv.work_order_number}</p>}
             <p className="mt-1 inline-block rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {inv.status_label}
             </p>
@@ -88,7 +88,7 @@ export default function PublicInvoice() {
           <div>
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400">العميل</p>
             <p className="text-base font-bold text-slate-900 dark:text-white">{inv.customer_name}</p>
-            <p className="text-sm text-slate-500" dir="ltr">
+            <p className="text-sm text-slate-500 dark:text-slate-400" dir="ltr">
               {inv.customer_phone}
             </p>
           </div>
@@ -101,7 +101,7 @@ export default function PublicInvoice() {
         <section className="mt-6">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-800">
+              <tr className="border-b border-slate-200 text-xs text-slate-500 dark:text-slate-400 dark:border-slate-800">
                 <th className="py-2 text-start font-bold">الوصف</th>
                 <th className="py-2 text-center font-bold">الكمية</th>
                 <th className="py-2 text-end font-bold">سعر الوحدة</th>
@@ -119,7 +119,7 @@ export default function PublicInvoice() {
               ))}
               {inv.lines.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-3 text-center text-sm text-slate-500">
+                  <td colSpan={4} className="py-3 text-center text-sm text-slate-500 dark:text-slate-400">
                     مفيش بنود على الفاتورة
                   </td>
                 </tr>

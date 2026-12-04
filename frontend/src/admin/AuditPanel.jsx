@@ -80,7 +80,7 @@ export default function AuditPanel() {
     <div dir={isAr ? 'rtl' : 'ltr'}>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <label className="text-xs font-bold text-slate-500">
+        <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
           {L.user}
           <select className={field} value={filters.user} onChange={set('user')}>
             <option value="">{L.allUsers}</option>
@@ -89,7 +89,7 @@ export default function AuditPanel() {
             ))}
           </select>
         </label>
-        <label className="text-xs font-bold text-slate-500">
+        <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
           {L.type}
           <select className={field} value={filters.action} onChange={set('action')}>
             <option value="">{L.allTypes}</option>
@@ -98,36 +98,36 @@ export default function AuditPanel() {
             ))}
           </select>
         </label>
-        <label className="text-xs font-bold text-slate-500">
+        <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
           {L.from}
           <input type="date" className={field} value={filters.from} onChange={set('from')} />
         </label>
-        <label className="text-xs font-bold text-slate-500">
+        <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
           {L.to}
           <input type="date" className={field} value={filters.to} onChange={set('to')} />
         </label>
       </div>
 
-      {state === 'loading' && <p className="mt-6 text-sm text-slate-500">{L.loading}</p>}
-      {state === 'error' && <p className="mt-6 text-sm text-red-500">{L.error}</p>}
+      {state === 'loading' && <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.loading}</p>}
+      {state === 'error' && <p className="mt-6 text-sm text-red-700 dark:text-red-400">{L.error}</p>}
       {state === 'ready' && (
         <div className="mt-4">
-          <p className="text-xs font-bold text-slate-500">{L.total(data.count)}</p>
-          {data.results.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.none}</p>}
+          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.total(data.count)}</p>
+          {data.results.length === 0 && <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{L.none}</p>}
           <div className="mt-2 space-y-2">
             {data.results.map((r) => (
               <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <b>{r.action_label}</b>
-                  <span className="text-xs text-slate-500" dir="ltr">
+                  <span className="text-xs text-slate-500 dark:text-slate-400" dir="ltr">
                     {new Date(r.created_at).toLocaleString(isAr ? 'ar-EG' : 'en-GB')}
                   </span>
                 </div>
                 <p className="mt-1 text-slate-600 dark:text-slate-300">
                   {r.username || '-'} · {r.object_label}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">{L.before}: {show(r.before)}</p>
-                <p className="text-xs text-slate-500">{L.after}: {show(r.after)}</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.before}: {show(r.before)}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{L.after}: {show(r.after)}</p>
               </div>
             ))}
           </div>

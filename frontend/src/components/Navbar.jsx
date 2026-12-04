@@ -73,7 +73,7 @@ export default function Navbar({ theme, onToggleTheme }) {
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
         {/* logo */}
-        <Link to="/" className="flex items-center gap-2.5 group">
+        <Link to="/" className="flex min-h-11 items-center gap-2.5 group">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-md shadow-amber-200 dark:shadow-amber-900/40 transition group-hover:scale-105">
             <FontAwesomeIcon icon={faScrewdriverWrench} className="text-white text-sm" />
           </div>

@@ -128,10 +128,10 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
         </div>
       )}
 
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
+      {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
       {listState === 'ready' && bookings.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('admin.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.empty')}</p>
       )}
 
       {listState === 'ready' && bookings.length > 0 && (
@@ -153,12 +153,12 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                 <tr key={b.id} className="border-t border-slate-100 align-middle dark:border-slate-800">
                   <td className="px-3 py-3">
                     <div className="font-black">{b.customer_name}</div>
-                    <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500">{b.phone}</div>
+                    <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500 dark:text-slate-400">{b.phone}</div>
                   </td>
                   <td className="px-3 py-3 text-slate-700 dark:text-slate-300">{b.vehicle_label || '—'}</td>
                   <td className="px-3 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
                   <td className="px-3 py-3">
-                    <bdi dir="ltr" className="whitespace-nowrap">{b.preferred_date} <span className="text-slate-500">{b.preferred_time?.slice(0, 5)}</span></bdi>
+                    <bdi dir="ltr" className="whitespace-nowrap">{b.preferred_date} <span className="text-slate-500 dark:text-slate-400">{b.preferred_time?.slice(0, 5)}</span></bdi>
                   </td>
                   <td className="px-3 py-3">
                     <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}>{statusLabel(b.status)}</span>
@@ -189,7 +189,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                           <button
                             disabled={converting === b.id}
                             onClick={() => convert(b)}
-                            className="min-h-9 whitespace-nowrap rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+                            className="min-h-9 whitespace-nowrap rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
                           >
                             {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
                           </button>
@@ -211,7 +211,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-base font-black leading-tight">{b.customer_name}</div>
-                  <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
+                  <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500 dark:text-slate-400">
                     {b.phone}
                   </div>
                 </div>
@@ -241,7 +241,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                   <dt className={labelClass}>{t('admin.appointment')}</dt>
                   <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
                     {b.preferred_date}
-                    <span className="ms-1 text-slate-500">{b.preferred_time?.slice(0, 5)}</span>
+                    <span className="ms-1 text-slate-500 dark:text-slate-400">{b.preferred_time?.slice(0, 5)}</span>
                   </dd>
                 </div>
                 <div>
@@ -271,7 +271,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                           <button
                             disabled={converting === b.id}
                             onClick={() => convert(b)}
-                            className="w-full rounded-lg bg-amber-500 px-2 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+                            className="w-full rounded-lg bg-amber-500 px-2 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
                           >
                             {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
                           </button>
