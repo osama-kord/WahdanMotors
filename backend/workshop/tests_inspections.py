@@ -86,6 +86,12 @@ class InspectionFlowTests(Base):
         self.assertTrue(all(i['condition'] == 'unchecked' for i in ins['items']))
         self.assertTrue(AuditLog.objects.filter(action='inspection_create').exists())
 
+    def test_vehicle_without_type_falls_back_to_passenger_checklist(self):
+        v = Vehicle.objects.create(customer=self.customer, make='x', model='y')
+        r = self.client.post('/api/admin/inspections/', {'vehicle': v.id}, format='json')
+        self.assertEqual(r.data['template_name'], 'فحص شامل - ملاكي')
+        self.assertGreater(len(r.data['items']), 20)
+
     def test_inactive_template_items_are_not_copied_and_template_edit_does_not_change_old_inspections(self):
         tpl = InspectionTemplate.objects.get(vehicle_type='passenger')
         first = tpl.items.first()

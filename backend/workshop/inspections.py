@@ -238,7 +238,8 @@ class InspectionListCreateView(generics.ListCreateAPIView):
         stage = serializer.validated_data.get('stage', Inspection.Stage.DIAGNOSIS)
         if tpl is None and stage == Inspection.Stage.DIAGNOSIS and not self.request.data.get('no_template'):
             tpl = (InspectionTemplate.objects.filter(is_active=True, vehicle_type=v.vehicle_type).first()
-                   or InspectionTemplate.objects.filter(is_active=True, vehicle_type='').first())
+                   or InspectionTemplate.objects.filter(is_active=True, vehicle_type='').first()
+                   or InspectionTemplate.objects.filter(is_active=True, vehicle_type='passenger').first())
         ins = serializer.save(customer=v.customer, template=tpl,
                               created_by=getattr(self.request.user, 'username', ''), **extra)
         if tpl:

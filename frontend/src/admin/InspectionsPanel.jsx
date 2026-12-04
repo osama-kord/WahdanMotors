@@ -398,7 +398,7 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
                             ) : (
                               <>
                                 {CONDITIONS.map((c) => (
-                                  <button key={c} onClick={() => setItem(it, { condition: c })} className={`min-h-9 rounded-lg px-3 text-xs font-bold ${it.condition === c ? condStyle[c] : 'border border-slate-300 dark:border-slate-700'}`}>{L.cond[c]}</button>
+                                  <button key={c} onClick={() => setItem(it, (c === 'follow_up' || c === 'repair') && !it.severity ? { condition: c, severity: 'medium' } : { condition: c })} className={`min-h-9 rounded-lg px-3 text-xs font-bold ${it.condition === c ? condStyle[c] : 'border border-slate-300 dark:border-slate-700'}`}>{L.cond[c]}</button>
                                 ))}
                                 {(it.condition === 'follow_up' || it.condition === 'repair') && (
                                   <select aria-label={L.sev['']} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900" value={it.severity} onChange={(e) => setItem(it, { severity: e.target.value })}>

@@ -138,7 +138,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
 
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
   const groups = [
-    { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'quotations', 'bookings', 'reminders'] },
+    { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'inspections', 'quotations', 'bookings', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
     { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'stats'] },
     { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'content', 'services', 'gallery'] },
