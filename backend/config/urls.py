@@ -1,4 +1,5 @@
 from django.conf import settings
+from workshop.addons import AddonsView
 from django.conf.urls.static import static
 from django.contrib import admin
 import mimetypes
@@ -157,6 +158,7 @@ urlpatterns = [
     path('api/admin/invoices/<int:pk>/payments/<int:payment_id>/reverse/', InvoicePaymentReverseView.as_view()),
     path('api/admin/workshop/stats/', WorkshopStatsView.as_view()),
     path('api/admin/workshop/settings/', WorkshopSettingsView.as_view()),
+    path('api/admin/addons/', AddonsView.as_view()),
     path('api/auth/csrf/', auth_views.csrf),
     path('api/auth/login/', auth_views.login_view),
     path('api/auth/logout/', auth_views.logout_view),

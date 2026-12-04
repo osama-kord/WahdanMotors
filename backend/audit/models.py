@@ -38,6 +38,7 @@ class AuditLog(models.Model):
         WARRANTY_LINK = 'warranty_link', 'ربط شكوى بأمر شغل سابق'
         WARRANTY_CLAIM = 'warranty_claim', 'مطالبة ضمان'
         WARRANTY_DECISION = 'warranty_decision', 'قرار مطالبة ضمان'
+        ADDON_TOGGLE = 'addon_toggle', 'تشغيل أو إيقاف إضافة'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')

@@ -13,6 +13,8 @@ U = get_user_model()
 
 class Base(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         self.staff = U.objects.create_user('wstaff', password='x', is_staff=True)
         self.boss = U.objects.create_user('wboss', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(self.boss)
@@ -177,6 +179,8 @@ class LinkTests(Base):
 
 class ClaimTests(Base):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         super().setUp()
         self.origin = self.delivered()
         self.wo = self.followup(self.origin, 3)

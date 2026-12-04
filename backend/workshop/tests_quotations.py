@@ -13,6 +13,8 @@ U = get_user_model()
 
 class QuoteBase(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         self.staff = U.objects.create_user('qstaff', password='x', is_staff=True)
         self.boss = U.objects.create_user('qboss', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(self.staff)

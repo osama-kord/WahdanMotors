@@ -171,6 +171,9 @@ class WorkOrder(models.Model):
 
     def create_warranties(self):
         """التسليم = بداية الضمان. بيتعمل سجل ضمان لكل بند أجرة أو قطعة ليها مدة ضمان (القطع اللي من العميل مالهاش ضمان)."""
+        from .addons import enabled
+        if not enabled('warranty'):
+            return
         start = timezone.localdate()
         for it in self.items.filter(warranty_days__gt=0):
             Warranty.objects.get_or_create(
@@ -586,6 +589,12 @@ class WorkshopSettings(models.Model):
     # مصدر الحقيقة الوحيد لمواعيد العمل: كل يوم (0=الاثنين ... 6=الأحد) إجازة أو من/إلى.
     # الأعمدة القديمة (working_days / open_time / close_time) بتتحدّث تلقائيًا منه وماحدش بيقرا منها.
     hours = models.JSONField('مواعيد العمل لكل يوم', default=list, blank=True)
+    # الوضع البسيط: الإضافات كلها مقفولة افتراضيًا، والمدير بيفتح كل واحدة من الإعدادات.
+    addon_quotations = models.BooleanField('المقايسات', default=False)
+    addon_inspections = models.BooleanField('الفحص والتشخيص', default=False)
+    addon_technicians = models.BooleanField('الفنيين والمهام ومراجعة الجودة', default=False)
+    addon_accounting = models.BooleanField('الحسابات والمشتريات والأرباح', default=False)
+    addon_warranty = models.BooleanField('الضمان وما بعد البيع', default=False)
 
     class Meta:
         verbose_name = 'إعدادات الورشة'

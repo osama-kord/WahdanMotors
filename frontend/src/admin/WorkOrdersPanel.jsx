@@ -6,6 +6,7 @@ import api from '../api/client'
 import WorkOrderTasks from './WorkOrderTasks'
 import WorkOrderProfit from './WorkOrderProfit'
 import WorkOrderWarranty from './WorkOrderWarranty'
+import { useAddons } from './addons'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -162,6 +163,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
   const isArQ = i18n.language === 'ar'
+  const { addons } = useAddons()
   const [orders, setOrders] = useState([])
   const [state, setState] = useState('loading')
   const [filter, setFilter] = useState('active')
@@ -377,7 +379,9 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
             <input className={`${inputClass} w-24`} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
             <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
-            <input className={`${inputClass} w-28`} type="number" min="0" aria-label="warranty-days" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={itemForm.warranty_days} onChange={(e) => setItemForm({ ...itemForm, warranty_days: e.target.value })} />
+            {addons.warranty && (
+<input className={`${inputClass} w-28`} type="number" min="0" aria-label="warranty-days" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={itemForm.warranty_days} onChange={(e) => setItemForm({ ...itemForm, warranty_days: e.target.value })} />
+            )}
             <button onClick={addItem} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addItem}</button>
           </div>
 
@@ -421,7 +425,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               <input type="checkbox" checked={partForm.supplied} onChange={(e) => setPartForm({ ...partForm, supplied: e.target.checked })} />
               {i18n.language === 'ar' ? 'القطعة من العميل (مش بتتخصم من المخزن)' : 'Customer-supplied (no stock deduction)'}
             </label>
-            {!partForm.supplied && (
+            {addons.warranty && !partForm.supplied && (
               <input className={`${inputClass} w-28`} type="number" min="0" aria-label="part-warranty" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={partForm.warranty ?? ''} onChange={(e) => setPartForm({ ...partForm, warranty: e.target.value })} />
             )}
             {partForm.supplied && (
@@ -430,21 +434,21 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             <button onClick={addPart} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
           </div>
 
-          {selected.quotation && (
+          {addons.quotations && selected.quotation && (
             <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200">
               {isArQ ? 'المقايسة' : 'Quotation'}: {selected.quotation.label} · {selected.quotation.status_label}
               {' · '}
               {isArQ ? 'أي شغل أو قطع زيادة لازم يعدّي من المقايسة بموافقة العميل.' : 'Extra labour or parts must go through the quotation with customer approval.'}
             </p>
           )}
-          {selected.inspections?.length > 0 && (
+          {addons.inspections && selected.inspections?.length > 0 && (
             <p className="mt-3 rounded-lg bg-violet-50 px-3 py-2 text-xs font-bold text-violet-900 dark:bg-violet-950 dark:text-violet-200">
               {isArQ ? 'الفحوصات' : 'Inspections'}: {selected.inspections.map((i) => `${i.number} (${i.stage_label} · ${i.status_label})`).join(' · ')}
             </p>
           )}
-          {isAdmin && <WorkOrderProfit order={selected} />}
-          <WorkOrderWarranty order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />
-          <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />
+          {isAdmin && addons.accounting && <WorkOrderProfit order={selected} />}
+          {addons.warranty && <WorkOrderWarranty order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />}
+          {addons.technicians && <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
               <span>{L.labor}: <b>{Number(selected.labor_total).toLocaleString()}</b></span>
