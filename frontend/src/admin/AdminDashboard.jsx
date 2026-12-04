@@ -15,6 +15,7 @@ import AuditPanel from './AuditPanel'
 import PartsPanel from './PartsPanel'
 import InvoicesPanel from './InvoicesPanel'
 import QuotationsPanel from './QuotationsPanel'
+import InspectionsPanel from './InspectionsPanel'
 import SettingsPanel from './SettingsPanel'
 
 const inputClass =
@@ -116,6 +117,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const tabs = [
     ...(isAdmin ? [{ key: 'stats', label: t('admin.tabStats') }] : []),
     { key: 'workOrders', label: t('admin.tabWorkOrders') },
+    { key: 'inspections', label: t('admin.tabInspections') },
     { key: 'quotations', label: t('admin.tabQuotations') },
     { key: 'bookings', label: t('admin.tabBookings') },
     { key: 'customers', label: t('admin.tabCustomers') },
@@ -241,6 +243,14 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}
+      {tab === 'inspections' && (
+        <InspectionsPanel
+          onOpenWorkOrder={(id) => {
+            setOpenOrderId(id)
+            setTab('workOrders')
+          }}
+        />
+      )}
       {tab === 'quotations' && (
         <QuotationsPanel
           onOpenWorkOrder={(id) => {

@@ -22,6 +22,14 @@ def next_number(model, prefix):
     return f'{prefix}-{(last.id if last else 0) + 1:04d}'
 
 
+class VehicleType(models.TextChoices):
+    PASSENGER = 'passenger', 'ملاكي'
+    SUV = 'suv', 'دفع رباعي / SUV'
+    PICKUP = 'pickup', 'نقل / ربع نقل'
+    VAN = 'van', 'ميكروباص / فان'
+    MOTORCYCLE = 'motorcycle', 'موتوسيكل'
+
+
 class Vehicle(models.Model):
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='vehicles')
     make = models.CharField('الماركة', max_length=60)
@@ -36,6 +44,7 @@ class Vehicle(models.Model):
     # فاصل الصيانة لكل عربية لوحدها (مفيش فاصل عام للورشة)
     service_interval_months = models.PositiveIntegerField('فاصل صيانة العربية (شهور)', default=6)
     service_interval_km = models.PositiveIntegerField('فاصل صيانة العربية (كم)', default=10000)
+    vehicle_type = models.CharField('نوع العربية', max_length=20, choices=VehicleType.choices, blank=True)
     notes = models.TextField('ملاحظات', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -579,3 +588,151 @@ class WorkshopSettings(models.Model):
     @property
     def day_list(self):
         return [str(r['day']) for r in self.get_hours() if not r['closed']]
+
+
+
+SYSTEMS = [
+    ('engine', 'المحرك'), ('gearbox', 'الفتيس'), ('suspension', 'العفشة'), ('brakes', 'الفرامل'),
+    ('electrical', 'الكهرباء'), ('ac', 'التكييف'), ('tyres', 'الكاوتش'), ('body', 'الهيكل والزجاج'),
+    ('other', 'أخرى'),
+]
+
+
+class InspectionTemplate(models.Model):
+    """قائمة فحص قابلة للتعديل لكل نوع عربية. vehicle_type فاضي = تنفع لأي نوع."""
+    name = models.CharField('اسم القائمة', max_length=80)
+    vehicle_type = models.CharField('نوع العربية', max_length=20, choices=VehicleType.choices, blank=True)
+    is_active = models.BooleanField('شغالة', default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['vehicle_type', 'name']
+        verbose_name = 'قائمة فحص'
+        verbose_name_plural = 'قوائم الفحص'
+
+    def __str__(self):
+        return self.name
+
+
+class InspectionTemplateItem(models.Model):
+    template = models.ForeignKey(InspectionTemplate, on_delete=models.CASCADE, related_name='items')
+    system = models.CharField('المنظومة', max_length=20, choices=SYSTEMS)
+    name = models.CharField('البند', max_length=120)
+    position = models.PositiveIntegerField('الترتيب', default=0)
+    is_active = models.BooleanField('شغال', default=True)
+
+    class Meta:
+        ordering = ['position', 'id']
+        verbose_name = 'بند قائمة فحص'
+        verbose_name_plural = 'بنود قوائم الفحص'
+
+    def __str__(self):
+        return f'{self.get_system_display()}: {self.name}'
+
+
+class Inspection(models.Model):
+    class Stage(models.TextChoices):
+        INTAKE = 'intake', 'استلام العربية'
+        DIAGNOSIS = 'diagnosis', 'فحص وتشخيص'
+        HANDOVER = 'handover', 'تسليم العربية'
+
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'جاري الفحص'
+        COMPLETED = 'completed', 'مكتمل'
+
+    class Fuel(models.TextChoices):
+        EMPTY = 'empty', 'فاضي'
+        QUARTER = 'quarter', 'ربع'
+        HALF = 'half', 'نص'
+        THREE_QUARTERS = 'three_quarters', 'ثلاث أرباع'
+        FULL = 'full', 'فل'
+
+    number = models.CharField(max_length=20, unique=True, blank=True)
+    public_token = models.CharField(max_length=40, unique=True, blank=True)
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='inspections')
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name='inspections')
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name='inspections')
+    template = models.ForeignKey(InspectionTemplate, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='inspections')
+    stage = models.CharField(max_length=12, choices=Stage.choices, default=Stage.DIAGNOSIS)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    mileage = models.PositiveIntegerField('العداد (كم)', null=True, blank=True)
+    fuel_level = models.CharField('البنزين', max_length=16, choices=Fuel.choices, blank=True)
+    warning_lights = models.CharField('لمبات التحذير', max_length=200, blank=True)
+    exterior_notes = models.TextField('حالة الهيكل الخارجي', blank=True)
+    belongings = models.CharField('متعلقات في العربية', max_length=200, blank=True)
+    summary = models.TextField('ملخص للعميل', blank=True)
+    inspector = models.CharField('الفاحص', max_length=80, blank=True)
+    shared_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'فحص'
+        verbose_name_plural = 'الفحوصات'
+
+    def __str__(self):
+        return self.number
+
+    def save(self, *args, **kwargs):
+        import secrets
+        if not self.public_token:
+            self.public_token = secrets.token_hex(16)
+        if not self.number:
+            self.number = next_number(Inspection, 'INS')
+        super().save(*args, **kwargs)
+
+    def fault_counts(self):
+        items = list(self.items.all())
+        return {
+            'ok': sum(1 for i in items if i.condition == 'ok'),
+            'follow_up': sum(1 for i in items if i.condition == 'follow_up'),
+            'repair': sum(1 for i in items if i.condition == 'repair'),
+            'unchecked': sum(1 for i in items if i.condition == 'unchecked'),
+        }
+
+
+class InspectionItem(models.Model):
+    class Condition(models.TextChoices):
+        UNCHECKED = 'unchecked', 'لسه ما اتفحصش'
+        OK = 'ok', 'سليم'
+        FOLLOW_UP = 'follow_up', 'يحتاج متابعة'
+        REPAIR = 'repair', 'يحتاج إصلاح'
+
+    class Severity(models.TextChoices):
+        NONE = '', ''
+        LOW = 'low', 'بسيطة'
+        MEDIUM = 'medium', 'متوسطة'
+        HIGH = 'high', 'عالية'
+        CRITICAL = 'critical', 'خطر'
+
+    inspection = models.ForeignKey(Inspection, on_delete=models.CASCADE, related_name='items')
+    template_item = models.ForeignKey(InspectionTemplateItem, on_delete=models.SET_NULL, null=True,
+                                      blank=True, related_name='+')
+    system = models.CharField(max_length=20, choices=SYSTEMS)
+    name = models.CharField(max_length=120)
+    position = models.PositiveIntegerField(default=0)
+    condition = models.CharField(max_length=12, choices=Condition.choices, default=Condition.UNCHECKED)
+    severity = models.CharField(max_length=10, choices=Severity.choices, blank=True, default='')
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['position', 'id']
+
+
+class InspectionPhoto(models.Model):
+    """صورة لعطل (item) أو صورة عامة للفحص (item فاضي، زي خدوش الاستلام). التخزين عند المزوّد."""
+    inspection = models.ForeignKey(Inspection, on_delete=models.CASCADE, related_name='photos')
+    item = models.ForeignKey(InspectionItem, on_delete=models.CASCADE, null=True, blank=True,
+                             related_name='photos')
+    public_id = models.CharField(max_length=200, blank=True)
+    url = models.URLField(max_length=500, blank=True)
+    thumb_url = models.URLField(max_length=500, blank=True)
+    caption = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']

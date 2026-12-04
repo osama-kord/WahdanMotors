@@ -202,6 +202,7 @@ export default function CustomersPanel() {
             next_maintenance_date: firstCar.next_maintenance_date || null,
             service_interval_months: interval.months,
             service_interval_km: interval.km,
+            vehicle_type: firstCar.vehicle_type || '',
           }
           try {
             await api.post('/admin/vehicles/', carPayload)
@@ -323,6 +324,7 @@ export default function CustomersPanel() {
         plate_number: carForm.plate_number.trim(),
         mileage: rawMileage,
         next_maintenance_date: carForm.next_maintenance_date || null,
+        vehicle_type: carForm.vehicle_type || '',
       }
       const saveCarReq = (extra = {}) => (carForm.id
         ? api.patch(`/admin/vehicles/${carForm.id}/`, { ...payload, ...extra })
@@ -432,6 +434,7 @@ export default function CustomersPanel() {
                                         year: v.year || '',
                                         plate_number: v.plate_number || '',
                                         mileage: v.mileage ?? '',
+                                        vehicle_type: v.vehicle_type || '',
                                         next_maintenance_date: v.next_maintenance_date || '',
                                         service_interval_months: v.service_interval_months ?? DEFAULT_INTERVAL.service_interval_months,
                                         service_interval_km: v.service_interval_km ?? DEFAULT_INTERVAL.service_interval_km,
