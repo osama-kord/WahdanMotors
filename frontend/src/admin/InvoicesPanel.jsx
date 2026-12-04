@@ -417,6 +417,7 @@ export default function InvoicesPanel() {
                 <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <span className="font-semibold">{inv.customer_name}</span>
                 {inv.work_order_number && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({inv.work_order_number})</span>}
+                {inv.quotation_label && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">· {inv.quotation_label}</span>}
                 {inv.vehicle_label && <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="ms-2 inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.vehicle_label}</bdi>}
                 <span aria-hidden="true" className="mx-2 text-xs text-slate-500 dark:text-slate-400">·</span><bdi dir="ltr" className="inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.issued_at}</bdi>
               </div>

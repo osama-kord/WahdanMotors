@@ -12,6 +12,11 @@ class AuditLog(models.Model):
         DELETE = 'delete', 'حذف'
         PAYMENT_REVERSE = 'payment_reverse', 'عكس دفعة'
         BOOKING_STATUS = 'booking_status', 'تغيير حالة حجز'
+        QUOTATION_CREATE = 'quotation_create', 'إنشاء مقايسة'
+        QUOTATION_SEND = 'quotation_send', 'إرسال مقايسة'
+        QUOTATION_DECISION = 'quotation_decision', 'قرار العميل على بند مقايسة'
+        QUOTATION_REVISE = 'quotation_revise', 'نسخة جديدة من مقايسة'
+        QUOTATION_APPLY = 'quotation_apply', 'تنفيذ بنود المقايسة على أمر شغل'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')

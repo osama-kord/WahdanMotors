@@ -206,6 +206,9 @@ class WorkOrderItem(models.Model):
     description = models.CharField('الوصف', max_length=200)
     quantity = models.DecimalField('الكمية / الساعات', max_digits=8, decimal_places=2, default=1)
     unit_price = models.DecimalField('سعر الوحدة', max_digits=10, decimal_places=2, default=0)
+    # لو البند ده اتنفّذ من بند معتمد في مقايسة (مرة واحدة بس)
+    quotation_line = models.OneToOneField('workshop.QuotationLine', null=True, blank=True,
+                                          on_delete=models.SET_NULL, related_name='work_order_item')
 
     class Meta:
         ordering = ['id']
@@ -246,6 +249,8 @@ class PartUsage(models.Model):
     quantity = models.PositiveIntegerField('الكمية', default=1)
     unit_price = models.DecimalField('سعر البيع', max_digits=10, decimal_places=2, default=0)
     returned_at = models.DateTimeField('تاريخ الإرجاع', null=True, blank=True)
+    quotation_line = models.OneToOneField('workshop.QuotationLine', null=True, blank=True,
+                                          on_delete=models.SET_NULL, related_name='part_usage')
 
     class Meta:
         ordering = ['id']
@@ -283,6 +288,8 @@ class Invoice(models.Model):
     number = models.CharField('رقم الفاتورة', max_length=20, unique=True, blank=True)
     public_token = models.CharField('لينك عام للعميل', max_length=32, unique=True, blank=True)
     work_order = models.ForeignKey(WorkOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='invoices')
+    quotation = models.ForeignKey('workshop.Quotation', on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='invoices')
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name='invoices')
     vehicle = models.ForeignKey(Vehicle, on_delete=models.SET_NULL, null=True, blank=True, related_name='invoices')
     issued_at = models.DateField('تاريخ الإصدار', default=timezone.localdate)
@@ -380,6 +387,133 @@ class InvoiceLine(models.Model):
     @property
     def total(self):
         return (Decimal(self.quantity) * Decimal(self.unit_price)).quantize(Decimal('0.01'))
+
+
+class Quotation(models.Model):
+    """مقايسة (عرض سعر) للعميل قبل بدء الشغل. كل تعديل بعد الإرسال بيطلع نسخة جديدة."""
+
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'مسودة'
+        SENT = 'sent', 'مرسلة للعميل'
+        APPROVED = 'approved', 'معتمدة'
+        PARTIAL = 'partial', 'معتمدة جزئيًا'
+        REJECTED = 'rejected', 'مرفوضة'
+        SUPERSEDED = 'superseded', 'نسخة قديمة'
+
+    number = models.CharField('رقم المقايسة', max_length=20, blank=True)
+    version = models.PositiveIntegerField('النسخة', default=1)
+    public_token = models.CharField('لينك العميل', max_length=32, unique=True, blank=True)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name='quotations')
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.SET_NULL, null=True, blank=True, related_name='quotations')
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='quotations')
+    status = models.CharField('الحالة', max_length=12, choices=Status.choices, default=Status.DRAFT)
+    notes = models.TextField('ملاحظات للعميل', blank=True)
+    sent_at = models.DateTimeField('تاريخ الإرسال', null=True, blank=True)
+    decided_at = models.DateTimeField('تاريخ آخر قرار', null=True, blank=True)
+    created_by = models.CharField('أنشأها', max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        unique_together = [('number', 'version')]
+        verbose_name = 'مقايسة'
+        verbose_name_plural = 'المقايسات'
+
+    def __str__(self):
+        return f'{self.number} v{self.version}'
+
+    def save(self, *args, **kwargs):
+        if not self.number:
+            self.number = next_number(Quotation, 'QT')
+        if not self.public_token:
+            import uuid
+            self.public_token = uuid.uuid4().hex
+        super().save(*args, **kwargs)
+
+    EDITABLE = ('draft',)
+    DECIDABLE = ('sent', 'approved', 'partial', 'rejected')
+
+    @property
+    def labor_total(self):
+        return sum((l.total for l in self.lines.all() if l.kind == 'labor'), Decimal('0'))
+
+    @property
+    def parts_total(self):
+        return sum((l.total for l in self.lines.all() if l.kind == 'part'), Decimal('0'))
+
+    @property
+    def total(self):
+        return self.labor_total + self.parts_total
+
+    @property
+    def approved_total(self):
+        return sum((l.total for l in self.lines.all() if l.decision == 'approved'), Decimal('0'))
+
+    @property
+    def pending_count(self):
+        return sum(1 for l in self.lines.all() if l.decision == 'pending')
+
+    def refresh_status(self):
+        """بعد كل قرار: لو مفيش بند معلّق الحالة بتتحدد من القرارات."""
+        if self.status in (self.Status.DRAFT, self.Status.SUPERSEDED):
+            return
+        lines = list(self.lines.all())
+        if not lines or any(l.decision == 'pending' for l in lines):
+            self.status = self.Status.SENT
+        else:
+            approved = sum(1 for l in lines if l.decision == 'approved')
+            self.status = (self.Status.APPROVED if approved == len(lines)
+                           else self.Status.REJECTED if approved == 0 else self.Status.PARTIAL)
+        self.save(update_fields=['status'])
+
+
+class QuotationLine(models.Model):
+    """بند في مقايسة: أجرة أو قطعة غيار. العميل بيوافق أو يرفض كل بند لوحده."""
+
+    class Kind(models.TextChoices):
+        LABOR = 'labor', 'أجرة'
+        PART = 'part', 'قطعة غيار'
+
+    class Decision(models.TextChoices):
+        PENDING = 'pending', 'في الانتظار'
+        APPROVED = 'approved', 'موافق'
+        REJECTED = 'rejected', 'مرفوض'
+
+    class Channel(models.TextChoices):
+        LINK = 'link', 'من لينك المقايسة'
+        IN_PERSON = 'in_person', 'شخصيًا في الورشة'
+        PHONE = 'phone', 'تليفون'
+        WHATSAPP = 'whatsapp', 'واتساب'
+
+    quotation = models.ForeignKey(Quotation, on_delete=models.CASCADE, related_name='lines')
+    kind = models.CharField('النوع', max_length=10, choices=Kind.choices, default=Kind.LABOR)
+    part = models.ForeignKey(Part, on_delete=models.PROTECT, null=True, blank=True, related_name='quotation_lines')
+    description = models.CharField('الوصف', max_length=200)
+    details = models.CharField('تفاصيل', max_length=300, blank=True)
+    quantity = models.DecimalField('الكمية', max_digits=8, decimal_places=2, default=1)
+    unit_price = models.DecimalField('سعر الوحدة', max_digits=10, decimal_places=2, default=0)
+    decision = models.CharField('قرار العميل', max_length=10, choices=Decision.choices, default=Decision.PENDING)
+    decided_at = models.DateTimeField('تاريخ القرار', null=True, blank=True)
+    decided_via = models.CharField('طريقة الموافقة', max_length=12, choices=Channel.choices, blank=True)
+    decided_by = models.CharField('سجّلها', max_length=150, blank=True)
+    decision_note = models.CharField('ملاحظة القرار', max_length=300, blank=True)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'بند مقايسة'
+        verbose_name_plural = 'بنود المقايسة'
+
+    def __str__(self):
+        return self.description
+
+    @property
+    def total(self):
+        return (Decimal(self.quantity) * Decimal(self.unit_price)).quantize(Decimal('0.01'))
+
+    @property
+    def consumed(self):
+        return (hasattr(self, 'work_order_item') and self.work_order_item is not None) or \
+               (hasattr(self, 'part_usage') and self.part_usage is not None)
 
 
 class WorkshopSettings(models.Model):
