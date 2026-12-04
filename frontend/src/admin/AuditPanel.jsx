@@ -14,7 +14,7 @@ const T = {
     loading: 'بنحمّل السجل...',
     error: 'حصلت مشكلة، جرّب تاني',
     none: 'مفيش حركات مسجلة بالفلاتر دي',
-    total: (n) => `${n} حركة`,
+    totalCount: (n) => `${n} حركة`,
     before: 'قبل',
     after: 'بعد',
     stock_qty: 'الرصيد',
@@ -47,7 +47,7 @@ const T = {
     loading: 'Loading log...',
     error: 'Something went wrong, try again',
     none: 'No entries match these filters',
-    total: (n) => `${n} entries`,
+    totalCount: (n) => `${n} entries`,
     before: 'Before',
     after: 'After',
     stock_qty: 'Stock',
@@ -145,7 +145,7 @@ export default function AuditPanel() {
       {state === 'error' && <p className="mt-6 text-sm text-red-700 dark:text-red-400">{L.error}</p>}
       {state === 'ready' && (
         <div className="mt-4">
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.total(data.count)}</p>
+          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.totalCount(data.count)}</p>
           {data.results.length === 0 && <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{L.none}</p>}
           <div className="mt-2 space-y-2">
             {data.results.map((r) => (
