@@ -350,6 +350,8 @@ class InvoicePayment(models.Model):
     amount = models.DecimalField('المبلغ', max_digits=10, decimal_places=2)
     paid_at = models.DateTimeField('تاريخ الدفع', default=timezone.now)
     note = models.CharField('ملاحظة', max_length=200, blank=True)
+    reversal_of = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+                                       related_name='reversed_by', verbose_name='بتعكس دفعة')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

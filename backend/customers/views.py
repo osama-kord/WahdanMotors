@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from common.permissions import IsStaffUser
 from common.phones import phone_kind
 from common.whatsapp import notify_owner
+from audit.mixins import AuditDeleteMixin
 from .models import Customer
 from .serializers import CustomerSerializer
 
@@ -44,7 +45,7 @@ class CustomerListCreateView(generics.ListCreateAPIView):
         notify_owner(msg)
 
 
-class CustomerDetailView(generics.RetrieveUpdateDestroyAPIView):
+class CustomerDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = CustomerSerializer
     queryset = Customer.objects.all()

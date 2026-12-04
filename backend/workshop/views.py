@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from bookings.models import Booking
 from audit import logger as audit
+from audit.mixins import AuditDeleteMixin
 from audit.models import AuditLog
 from common.permissions import IsAdminUser, IsStaffUser
 
@@ -59,7 +60,7 @@ class VehicleListCreateView(generics.ListCreateAPIView):
         return qs
 
 
-class VehicleDetailView(generics.RetrieveUpdateDestroyAPIView):
+class VehicleDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = VehicleSerializer
     queryset = Vehicle.objects.select_related('customer')
@@ -84,7 +85,7 @@ class VehicleHistoryView(views.APIView):
             'vehicle': VehicleSerializer(vehicle).data,
             'work_orders': WorkOrderSerializer(orders, many=True).data,
             'invoices': InvoiceSerializer(invoices, many=True).data,
-            'total_spent': sum((i.total for i in invoices if i.status != Invoice.Status.VOID), Decimal('0')),
+            'total_spent': sum((i.total for i in invoices if i.status not in (Invoice.Status.VOID, Invoice.Status.DRAFT)), Decimal('0')),
         })
 
 
@@ -106,12 +107,12 @@ class CustomerHistoryView(views.APIView):
         for v in vehicles:
             orders = list(v.work_orders.all())
             invoices = list(v.invoices.all())
-            spent = sum((i.total for i in invoices if i.status != Invoice.Status.VOID), Decimal('0'))
+            spent = sum((i.total for i in invoices if i.status not in (Invoice.Status.VOID, Invoice.Status.DRAFT)), Decimal('0'))
             total_spent += spent
             open_orders += sum(1 for o in orders
                                if o.status not in (WorkOrder.Status.DELIVERED, WorkOrder.Status.CANCELLED))
             unpaid += sum((i.balance for i in invoices
-                           if i.status not in (Invoice.Status.PAID, Invoice.Status.VOID)), Decimal('0'))
+                           if i.status not in (Invoice.Status.PAID, Invoice.Status.VOID, Invoice.Status.DRAFT)), Decimal('0'))
             blocks.append({
                 'vehicle': VehicleSerializer(v).data,
                 'work_orders': WorkOrderSerializer(orders, many=True).data,
@@ -161,7 +162,10 @@ class PartListCreateView(generics.ListCreateAPIView):
         return qs
 
 
-class PartDetailView(generics.RetrieveUpdateDestroyAPIView):
+class PartDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
+    def audit_label(self, obj):
+        return obj.name_ar
+
     permission_classes = [IsStaffUser]
     serializer_class = PartSerializer
     queryset = Part.objects.all()
@@ -278,7 +282,13 @@ class WorkOrderItemListCreateView(generics.ListCreateAPIView):
         return WorkOrderItem.objects.filter(work_order_id=self.kwargs['pk'])
 
 
-class WorkOrderItemDetailView(generics.DestroyAPIView):
+class WorkOrderItemDetailView(AuditDeleteMixin, generics.DestroyAPIView):
+    def audit_label(self, obj):
+        return f'{obj.work_order.number}: {obj.description}'
+
+    def audit_before(self, obj):
+        return {'quantity': str(obj.quantity), 'unit_price': str(obj.unit_price)}
+
     permission_classes = [IsStaffUser]
     serializer_class = WorkOrderItemSerializer
     queryset = WorkOrderItem.objects.all()
@@ -358,6 +368,10 @@ class WorkOrderInvoiceView(views.APIView):
         return Response(InvoiceSerializer(invoice).data, status=status.HTTP_201_CREATED)
 
 
+INVOICE_LOCKED_MSG = ('بنود الفاتورة اتقفلت بعد ما اتعلّمت مرسلة أو مدفوعة أو ملغية. '
+                      'لو لازم تعدّل، رجّعها مسودة الأول (لو مفيش دفعات عليها).')
+
+
 class InvoiceListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = InvoiceSerializer
@@ -384,6 +398,19 @@ class InvoiceDetailView(generics.RetrieveUpdateAPIView):
             return Response({'detail': 'المدفوع بيتحسب من الدفعات المسجلة على الفاتورة، '
                                        'فمينفعش يتكتب هنا. سجّل دفعة من زرار "تسجيل دفع".'},
                             status=status.HTTP_400_BAD_REQUEST)
+        invoice = self.get_object()
+        if invoice.status != Invoice.Status.DRAFT and any(
+                k in request.data for k in ('tax_rate', 'discount', 'customer', 'vehicle', 'work_order')):
+            return Response({'detail': INVOICE_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        new_status = request.data.get('status')
+        if new_status in (Invoice.Status.VOID, Invoice.Status.DRAFT) and invoice.recorded_payments() > 0:
+            msg = ('الفاتورة دي عليها دفعات مسجلة، فمينفعش تتلغي.'
+                   if new_status == Invoice.Status.VOID else
+                   'الفاتورة دي عليها دفعات مسجلة، فمينفعش ترجع مسودة.')
+            return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
+        if new_status == Invoice.Status.DRAFT and invoice.status in (Invoice.Status.PAID, Invoice.Status.VOID):
+            return Response({'detail': 'الفاتورة المدفوعة أو الملغية مينفعش ترجع مسودة.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         return super().update(request, *args, **kwargs)
 
 
@@ -395,12 +422,30 @@ class InvoiceLineListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         return InvoiceLine.objects.filter(invoice_id=self.kwargs['pk'])
 
+    def create(self, request, *args, **kwargs):
+        invoice = get_object_or_404(Invoice, pk=self.kwargs['pk'])
+        if invoice.status != Invoice.Status.DRAFT:
+            return Response({'detail': INVOICE_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        return super().create(request, *args, **kwargs)
 
-class InvoiceLineDetailView(generics.DestroyAPIView):
+
+class InvoiceLineDetailView(AuditDeleteMixin, generics.DestroyAPIView):
+    def audit_label(self, obj):
+        return f'{obj.invoice.number}: {obj.description}'
+
+    def audit_before(self, obj):
+        return {'quantity': str(obj.quantity), 'unit_price': str(obj.unit_price)}
+
     permission_classes = [IsStaffUser]
     serializer_class = InvoiceLineSerializer
     queryset = InvoiceLine.objects.all()
     lookup_url_kwarg = 'line_id'
+
+    def destroy(self, request, *args, **kwargs):
+        line = self.get_object()
+        if line.invoice.status != Invoice.Status.DRAFT:
+            return Response({'detail': INVOICE_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        return super().destroy(request, *args, **kwargs)
 
 
 class InvoicePayView(views.APIView):
@@ -436,6 +481,32 @@ class InvoicePayView(views.APIView):
                   before={'amount_paid': str(paid_before), 'status': status_before},
                   after={'amount_paid': str(invoice.amount_paid), 'status': invoice.status,
                          'payment': str(amount.quantize(Decimal('0.01')))})
+        return Response(InvoiceSerializer(invoice).data)
+
+
+class InvoicePaymentReverseView(views.APIView):
+    """عكس دفعة غلط: بيتسجل قيد عكسي بالسالب ومحدش بيمسح الدفعة الأصلية."""
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk, payment_id):
+        invoice = get_object_or_404(Invoice.objects.prefetch_related('lines', 'payments'), pk=pk)
+        payment = get_object_or_404(InvoicePayment, pk=payment_id, invoice=invoice)
+        if payment.amount <= 0 or payment.reversal_of_id:
+            return Response({'detail': 'ده قيد عكسي بالفعل، مينفعش يتعكس.'}, status=status.HTTP_400_BAD_REQUEST)
+        if hasattr(payment, 'reversed_by'):
+            return Response({'detail': 'الدفعة دي اتعكست قبل كده.'}, status=status.HTTP_400_BAD_REQUEST)
+        reason = str(request.data.get('note') or '').strip()[:120]
+        note = f'عكس دفعة #{payment.id}' + (f': {reason}' if reason else '')
+        paid_before, status_before = invoice.amount_paid, invoice.status
+        reversal = InvoicePayment.objects.create(invoice=invoice, amount=-payment.amount, note=note,
+                                                 reversal_of=payment)
+        invoice.recalc_amount_paid()
+        audit.log(request, AuditLog.Action.PAYMENT_REVERSE, invoice, getattr(invoice, 'number', invoice.pk),
+                  before={'amount_paid': str(paid_before), 'status': status_before,
+                          'payment_id': payment.id, 'payment_amount': str(payment.amount)},
+                  after={'amount_paid': str(invoice.amount_paid), 'status': invoice.status,
+                         'reversal_id': reversal.id, 'note': note})
+        invoice = Invoice.objects.prefetch_related('lines', 'payments').get(pk=invoice.pk)
         return Response(InvoiceSerializer(invoice).data)
 
 
@@ -494,7 +565,7 @@ class WorkshopStatsView(views.APIView):
         open_orders = WorkOrder.objects.exclude(status__in=[WorkOrder.Status.DELIVERED, WorkOrder.Status.CANCELLED])
         low = Part.objects.filter(stock_qty__lte=F('reorder_level'), is_active=True)
         unpaid = list(Invoice.objects.prefetch_related('lines').exclude(
-            status__in=[Invoice.Status.PAID, Invoice.Status.VOID]))
+            status__in=[Invoice.Status.PAID, Invoice.Status.VOID, Invoice.Status.DRAFT]))
         return Response({
             'open_work_orders': open_orders.count(),
             'in_progress': open_orders.filter(status=WorkOrder.Status.IN_PROGRESS).count(),
@@ -715,6 +786,8 @@ class PublicInvoiceView(views.APIView):
         )
         if invoice.status == Invoice.Status.VOID:
             return Response({'detail': 'الفاتورة دي ملغية'}, status=status.HTTP_404_NOT_FOUND)
+        if invoice.status == Invoice.Status.DRAFT:
+            return Response({'detail': 'الفاتورة دي لسه مسودة ومتبعتتش للعميل'}, status=status.HTTP_404_NOT_FOUND)
         return Response({
             'number': invoice.number,
             'issued_at': invoice.issued_at,

@@ -105,9 +105,9 @@ export default function ServicesPanel() {
     showToast(isAr ? 'تم حذف الخدمة' : 'Service deleted')
     try {
       await api.delete(`/admin/services/${s.id}/`)
-    } catch {
+    } catch (err) {
       setServices(snapshot)
-      showToast(isAr ? 'مش قادرين نحذف الخدمة' : 'Could not delete the service', 'error')
+      showToast(err?.response?.data?.detail || (isAr ? 'مش قادرين نحذف الخدمة' : 'Could not delete the service'), 'error')
     }
   }
 
