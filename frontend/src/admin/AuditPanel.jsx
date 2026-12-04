@@ -93,6 +93,42 @@ const T = {
   },
 }
 
+const ACTIONS_EN = {
+  payment_create: 'Payment recorded',
+  work_order_status: 'Work order status changed',
+  stock_change: 'Stock changed',
+  delete: 'Deleted',
+  payment_reverse: 'Payment reversed',
+  booking_status: 'Booking status changed',
+  quotation_create: 'Quotation created',
+  quotation_send: 'Quotation sent',
+  quotation_decision: 'Customer decision on a quotation line',
+  quotation_revise: 'New quotation version',
+  quotation_apply: 'Quotation lines applied to a work order',
+  inspection_create: 'Inspection started',
+  inspection_complete: 'Inspection completed',
+  inspection_reopen: 'Inspection reopened',
+  inspection_share: 'Inspection report shared',
+  inspection_photo: 'Inspection photo',
+  technician_save: 'Technician added or edited',
+  task_create: 'Task created',
+  task_assign: 'Task assigned',
+  task_status: 'Task status changed',
+  quality_review: 'Quality review',
+  expense_save: 'Expense recorded or edited',
+  supplier_save: 'Supplier added or edited',
+  purchase_save: 'Purchase invoice',
+  purchase_receive: 'Purchase invoice received',
+  supplier_payment: 'Supplier payment',
+  supplier_return: 'Supplier return',
+  warranty_create: 'Warranty started',
+  warranty_update: 'Warranty edited',
+  warranty_link: 'Complaint linked to an earlier work order',
+  warranty_claim: 'Warranty claim',
+  warranty_decision: 'Warranty claim decision',
+  addon_toggle: 'Add-on switched on or off',
+}
+
 export default function AuditPanel() {
   const { i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
@@ -120,7 +156,7 @@ export default function AuditPanel() {
       done: 'خلصت', delivered: 'اتسلّمت', cancelled: 'ملغي', pending: 'جديد', confirmed: 'مؤكد', completed: 'اتنفّذ',
       true: 'أيوه', false: 'لأ', approved: 'موافق', rejected: 'مرفوض', partial: 'معتمدة جزئيًا',
       link: 'من لينك العميل', intake: 'استلام العربية', diagnosis: 'فحص وتشخيص', handover: 'تسليم العربية', phone: 'تليفون', in_person: 'شخصيًا', whatsapp: 'واتساب' },
-    en: { true: 'Yes', false: 'No', in_person: 'In person', link: 'Customer link' },
+    en: { true: 'Yes', false: 'No', in_person: 'In person', link: 'Customer link', pass: 'Passed', fail: 'Failed' },
   }
   const val = (v) => {
     if (v === null || v === undefined || v === '') return '—'
@@ -149,7 +185,7 @@ export default function AuditPanel() {
           <select className={field} value={filters.action} onChange={set('action')}>
             <option value="">{L.allTypes}</option>
             {(data?.actions || []).map((a) => (
-              <option key={a.value} value={a.value}>{a.label}</option>
+              <option key={a.value} value={a.value}>{isAr ? a.label : ACTIONS_EN[a.value] || a.label}</option>
             ))}
           </select>
         </label>
@@ -173,7 +209,7 @@ export default function AuditPanel() {
             {data.results.map((r) => (
               <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <b>{r.action_label}</b>
+                  <b>{isAr ? r.action_label : ACTIONS_EN[r.action] || r.action_label}</b>
                   <span className="text-xs text-slate-500 dark:text-slate-400" dir="ltr">
                     {new Date(r.created_at).toLocaleString(isAr ? 'ar-EG' : 'en-GB')}
                   </span>
