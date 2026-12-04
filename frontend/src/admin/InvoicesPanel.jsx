@@ -321,7 +321,7 @@ export default function InvoicesPanel() {
               <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{selected.status === 'draft' ? '—' : Number(selected.balance).toLocaleString()}</b></span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {selected.status !== 'draft' && selected.status !== 'void' && (
+              {selected.status !== 'draft' && selected.status !== 'void' && Number(selected.balance) > 0 && (
                 <>
                   <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
                   <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
