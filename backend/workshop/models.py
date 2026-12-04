@@ -118,6 +118,22 @@ class WorkOrder(models.Model):
 
     CLOSED_STATUSES = ('done', 'delivered')
 
+    # مسار الحالات المسموح. مفيش قفز: مفتوح ← جاري ← تم ← تسليم. الملغي والمسلّم نهائيين.
+    TRANSITIONS = {
+        'draft': ('open', 'cancelled'),
+        'open': ('in_progress', 'cancelled'),
+        'in_progress': ('waiting_parts', 'done', 'cancelled'),
+        'waiting_parts': ('in_progress', 'cancelled'),
+        'done': ('delivered', 'in_progress'),
+        'delivered': (),
+        'cancelled': (),
+    }
+    INITIAL_STATUSES = ('draft', 'open')
+
+    @property
+    def allowed_next(self):
+        return list(self.TRANSITIONS.get(self.status, ()))
+
     def save(self, *args, **kwargs):
         previous_status = None
         if self.pk:

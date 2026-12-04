@@ -237,8 +237,10 @@ export default function WorkOrdersPanel() {
       const res = await api.patch(`/admin/work-orders/${selected.id}/`, data)
       setSelected(res.data)
       load()
-    } catch {
-      setNotice(L.error)
+    } catch (err) {
+      const d = err?.response?.data
+      const msg = Array.isArray(d?.status) ? d.status[0] : null
+      setNotice(msg || L.error)
     }
   }
 
@@ -393,7 +395,7 @@ export default function WorkOrdersPanel() {
                   <div>
                     <label className="text-xs font-bold text-slate-500">{L.status}</label>
                     <select className={inputClass} value={selected.status} onChange={(e) => patch({ status: e.target.value })}>
-                      {['draft', 'open', 'in_progress', 'waiting_parts', 'done', 'delivered', 'cancelled'].map((s) => (
+                      {[selected.status, ...(selected.allowed_next || [])].map((s) => (
                         <option key={s} value={s}>{L.statusLabels?.[s] || L.filters?.[s] || s}</option>
                       ))}
                     </select>
