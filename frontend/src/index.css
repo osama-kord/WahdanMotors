@@ -197,3 +197,10 @@ button:disabled {
 @media (max-width: 639px) {
   .text-xs { font-size: 0.8125rem; line-height: 1.2rem; }
 }
+
+/* ── Map embed in dark mode ──
+   Google's embed only serves light tiles, so invert and rotate the hue to match
+   the dark cards instead of a white rectangle in the middle of the page. */
+.dark .map-embed {
+  filter: invert(0.92) hue-rotate(180deg) saturate(0.85);
+}
