@@ -151,7 +151,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       : []),
   ]
 
-  const addonTab = { inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting' }
+  const addonTab = { inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting', stats: 'stats', audit: 'audit' }
   const tabs = allTabs.filter((tb) => !addonTab[tb.key] || addons[addonTab[tb.key]])
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
   const tab = byKey[tabRaw] ? tabRaw : 'workOrders'

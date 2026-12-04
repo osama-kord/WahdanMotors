@@ -85,6 +85,12 @@ const ADDON_INFO = [
   { key: 'warranty', ar: 'الضمان وما بعد البيع', en: 'Warranty',
     dar: 'مدة ضمان على الشغل والقطع، وربط الشكاوى بأمر سابق، وقرار قبول أو رفض المطالبة.',
     den: 'Warranty periods on labour and parts, linking complaints to earlier jobs, and accept or reject decisions.' },
+  { key: 'stats', ar: 'الإحصائيات', en: 'Statistics',
+    dar: 'شاشة أرقام الورشة: الإيراد، أكتر خدمة وقطعة، والعملاء اللي بيرجعوا.',
+    den: 'The workshop numbers screen: revenue, top services and parts, returning customers.' },
+  { key: 'audit', ar: 'سجل المراجعة', en: 'Audit log',
+    dar: 'شاشة بتعرض مين عمل إيه ومتى. التسجيل شغال دايمًا حتى لو الشاشة مقفولة.',
+    den: 'A screen showing who did what and when. Recording always continues even while the screen is hidden.' },
 ]
 
 function AddonsCard() {
