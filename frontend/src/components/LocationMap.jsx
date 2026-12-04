@@ -73,12 +73,12 @@ export default function LocationMap() {
           </div>
         </div>
       </div>
-      <div className="mb-4 rounded-xl border border-slate-200 overflow-hidden aspect-video dark:border-slate-800">
+      <div className="mb-4 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden aspect-video dark:border-slate-800 dark:bg-slate-800">
         {embedSrc ? (
           <iframe
             src={embedSrc}
             title={name}
-            className="w-full h-full"
+            className="w-full h-full map-embed"
             allowFullScreen
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
