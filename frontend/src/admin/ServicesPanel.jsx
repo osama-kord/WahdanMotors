@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
 import { money } from '../utils/money'
@@ -91,8 +92,8 @@ export default function ServicesPanel() {
       }
       setShowForm(false)
       load()
-    } catch {
-      setFormError(t('service.saveError'))
+    } catch (err) {
+      setFormError(apiErrorMessage(err, t('service.saveError')))
     } finally {
       setSaving(false)
     }

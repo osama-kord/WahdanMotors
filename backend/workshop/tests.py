@@ -1011,3 +1011,125 @@ class DeleteAuditAndReversalTests(APITestCase):
         self.assertEqual(again.status_code, 400)
         rev = InvoicePayment.objects.get(amount=-500)
         self.assertEqual(self.client.post(f'/api/admin/invoices/{self.invoice.id}/payments/{rev.id}/reverse/', {}, format='json').status_code, 400)
+
+
+class E2EFindingsTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_superuser('e2e', password='x')
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل', phone='+201012345611')
+        self.car = Vehicle.objects.create(customer=self.customer, make='تويوتا', model='كورولا', plate_number='أ ب ج 123')
+
+    def _done_order(self, status='done'):
+        return WorkOrder.objects.create(customer=self.customer, vehicle=self.car, status=status)
+
+    def test_delivered_order_is_locked(self):
+        wo = self._done_order('delivered')
+        res = self.client.post(f'/api/admin/work-orders/{wo.id}/items/',
+                               {'work_order': wo.id, 'description': 'x', 'quantity': 1, 'unit_price': 10}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('اتسلّم', res.data['detail'])
+        item = WorkOrderItem.objects.create(work_order=wo, description='y', quantity=1, unit_price=5)
+        self.assertEqual(self.client.delete(f'/api/admin/work-orders/{wo.id}/items/{item.id}/').status_code, 400)
+        self.assertTrue(WorkOrderItem.objects.filter(pk=item.pk).exists())
+        self.assertEqual(self.client.patch(f'/api/admin/work-orders/{wo.id}/', {'discount': 50}, format='json').status_code, 400)
+        part = Part.objects.create(code='P1', name_ar='قطعة', sale_price=10, cost_price=5, stock_qty=5)
+        res = self.client.post(f'/api/admin/work-orders/{wo.id}/parts/',
+                               {'work_order': wo.id, 'part': part.id, 'quantity': 1, 'unit_price': 10}, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_cannot_deliver_while_invoice_is_void(self):
+        wo = self._done_order('done')
+        Invoice.objects.create(customer=self.customer, work_order=wo, status='void')
+        res = self.client.patch(f'/api/admin/work-orders/{wo.id}/', {'status': 'delivered'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('ملغية', str(res.data))
+        wo.refresh_from_db()
+        self.assertEqual(wo.status, 'done')
+        Invoice.objects.create(customer=self.customer, work_order=wo, status='sent')
+        res = self.client.patch(f'/api/admin/work-orders/{wo.id}/', {'status': 'delivered'}, format='json')
+        self.assertEqual(res.status_code, 200)
+
+    def test_empty_invoice_cannot_be_sent(self):
+        inv = Invoice.objects.create(customer=self.customer, status='draft')
+        res = self.client.patch(f'/api/admin/invoices/{inv.id}/', {'status': 'sent'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('فاضية', res.data['detail'])
+        InvoiceLine.objects.create(invoice=inv, description='شغل', quantity=1, unit_price=100)
+        self.assertEqual(self.client.patch(f'/api/admin/invoices/{inv.id}/', {'status': 'sent'}, format='json').status_code, 200)
+
+    def test_parts_reject_negative_values(self):
+        base = {'code': 'N1', 'name_ar': 'قطعة', 'name_en': 'p', 'unit': 'قطعة', 'cost_price': 10, 'sale_price': 20,
+                'reorder_level': 2, 'location': ''}
+        for field, text in (('cost_price', 'التكلفة'), ('sale_price', 'البيع'), ('reorder_level', 'إعادة الطلب'),
+                            ('stock_qty', 'الافتتاحي')):
+            body = dict(base, **{field: -1})
+            res = self.client.post('/api/admin/parts/', body, format='json')
+            self.assertEqual(res.status_code, 400, field)
+            self.assertIn(text, str(res.data), field)
+        self.assertEqual(Part.objects.count(), 0)
+        ok = self.client.post('/api/admin/parts/', dict(base, stock_qty=3), format='json')
+        self.assertEqual(ok.status_code, 201)
+        res = self.client.patch(f"/api/admin/parts/{ok.data['id']}/", {'sale_price': -5}, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_duplicate_plate_warns_until_confirmed(self):
+        other = Customer.objects.create(name='تاني', phone='+201012345622')
+        body = {'customer': other.id, 'make': 'نيسان', 'model': 'صني', 'plate_number': 'ا ب ج 123'.replace('ا', 'أ')}
+        res = self.client.post('/api/admin/vehicles/', body, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('اللوحة دي متسجلة', res.data['plate_number'][0])
+        self.assertIn('duplicate_vehicle', res.data)
+        res = self.client.post('/api/admin/vehicles/', dict(body, confirm_duplicate=True), format='json')
+        self.assertEqual(res.status_code, 201)
+        res = self.client.patch(f'/api/admin/vehicles/{self.car.id}/', {'color': 'أبيض'}, format='json')
+        self.assertEqual(res.status_code, 200)
+
+    def test_duplicate_phone_warns_until_confirmed(self):
+        res = self.client.post('/api/admin/customers/', {'name': 'نسخة', 'phone': '01012345611'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('duplicate_customer', res.data)
+
+    def test_public_booking_double_submit_creates_one(self):
+        from services.models import Service
+        from bookings.models import Booking
+        svc = Service.objects.create(name_ar='خدمة', name_en='s', duration_minutes=30, price=100)
+        day = timezone.localdate() + timedelta(days=3)
+        while WorkshopSettings.get_solo().hours_for(day.weekday()) is None:
+            day += timedelta(days=1)
+        body = {'service': svc.id, 'customer_name': 'أحمد', 'phone': '01055550001',
+                'preferred_date': str(day), 'preferred_time': '10:00'}
+        self.client.force_authenticate(None)
+        first = self.client.post('/api/bookings/', body, format='json')
+        self.assertEqual(first.status_code, 201, first.data)
+        second = self.client.post('/api/bookings/', body, format='json')
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.data['id'], first.data['id'])
+        self.assertEqual(Booking.objects.count(), 1)
+
+    def test_booking_status_change_is_audited(self):
+        from services.models import Service
+        from bookings.models import Booking
+        from audit.models import AuditLog
+        svc = Service.objects.create(name_ar='خدمة', name_en='s', duration_minutes=30, price=100)
+        b = Booking.objects.create(service=svc, customer_name='ع', phone='+201055550002',
+                                   preferred_date=timezone.localdate(), preferred_time='10:00')
+        res = self.client.patch(f'/api/admin/bookings/{b.id}/', {'status': 'confirmed'}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(AuditLog.objects.filter(action='booking_status').count(), 1)
+
+    def test_service_errors_name_the_field_and_english_is_optional(self):
+        res = self.client.post('/api/admin/services/', {'name_ar': 'خدمة', 'price': -5, 'duration_minutes': 30}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('السعر', res.data['price'][0])
+        res = self.client.post('/api/admin/services/', {'name_ar': 'خدمة', 'duration_minutes': -1}, format='json')
+        self.assertIn('المدة', res.data['duration_minutes'][0])
+        res = self.client.post('/api/admin/services/', {'name_ar': 'خدمة', 'name_en': '', 'price': 10, 'duration_minutes': 30}, format='json')
+        self.assertEqual(res.status_code, 201)
+
+    def test_gallery_video_without_english_title_saves(self):
+        res = self.client.post('/api/admin/gallery/', {'kind': 'video', 'title_ar': 'فيديو', 'title_en': '',
+                                                         'video_url': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                                                         'is_active': True, 'sort_order': 0}, format='multipart')
+        self.assertEqual(res.status_code, 201, res.data)

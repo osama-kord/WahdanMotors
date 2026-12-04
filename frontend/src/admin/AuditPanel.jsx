@@ -71,9 +71,19 @@ export default function AuditPanel() {
 
   const set = (k) => (e) => setFilters((f) => ({ ...f, [k]: e.target.value }))
   const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900'
+  const VALUES = {
+    ar: { draft: 'مسودة', sent: 'مرسلة', paid: 'مدفوعة', void: 'ملغية', open: 'مفتوح', in_progress: 'جاري الشغل',
+      done: 'خلصت', delivered: 'اتسلّمت', cancelled: 'ملغي', pending: 'جديد', confirmed: 'مؤكد', completed: 'اتنفّذ',
+      true: 'أيوه', false: 'لأ' },
+    en: { true: 'Yes', false: 'No' },
+  }
+  const val = (v) => {
+    if (v === null || v === undefined || v === '') return '—'
+    return VALUES[isAr ? 'ar' : 'en'][String(v)] || String(v)
+  }
   const show = (obj) =>
     Object.entries(obj || {})
-      .map(([k, v]) => `${L[k] || k}: ${v}`)
+      .map(([k, v]) => `${L[k] || k}: ${val(v)}`)
       .join(' · ')
 
   return (

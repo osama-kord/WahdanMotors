@@ -8,6 +8,8 @@ const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 function PublishCard() {
+  const { i18n } = useTranslation()
+  const ar = i18n.language === 'ar'
   const [on, setOn] = useState(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -17,7 +19,11 @@ function PublishCard() {
   const flip = async () => {
     const next = !on
     const ok = window.confirm(
-      next
+      !ar
+        ? (next
+          ? 'This removes the demo banner and lets Google index the site. Make sure services, prices, address and hours are real. Continue?'
+          : 'This brings back the demo banner and blocks indexing. Continue?')
+        : next
         ? 'هتشيل البانر التجريبي وتسمح لجوجل يفهرس الموقع. اتأكد إن الخدمات والأسعار والعنوان والمواعيد حقيقية. تكمّل؟'
         : 'هيرجع البانر التجريبي ويتمنع الفهرسة. تكمّل؟',
     )
@@ -35,9 +41,13 @@ function PublishCard() {
     <div className="mt-6 max-w-3xl rounded-2xl lg:max-w-none border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 className="font-black">الموقع جاهز للنشر</h3>
+          <h3 className="font-black">{ar ? 'الموقع جاهز للنشر' : 'Site ready to publish'}</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {on
+            {!ar
+              ? (on
+                ? 'On: the demo banner is hidden and the site may appear in Google.'
+                : 'Off: the demo banner is shown and the site is blocked from indexing. Turn it on once the real services, prices and address are in.')
+              : on
               ? 'شغّال: البانر التجريبي مخفي والموقع مسموح له يظهر في جوجل.'
               : 'مقفول: البانر التجريبي ظاهر والموقع ممنوع من الفهرسة. شغّله لما تدخل الخدمات والأسعار والعنوان الحقيقية.'}
           </p>
@@ -48,9 +58,10 @@ function PublishCard() {
           aria-checked={on}
           disabled={busy}
           onClick={flip}
+          dir="ltr"
           className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? 'bg-green-600' : 'bg-slate-300 dark:bg-slate-700'}`}
         >
-          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'start-1' : 'end-1'}`} />
+          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'right-1' : 'left-1'}`} />
         </button>
       </div>
     </div>

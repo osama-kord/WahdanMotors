@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import api from '../api/client'
@@ -108,9 +108,12 @@ export default function Booking() {
     return Object.keys(errs).length === 0
   }
 
+  const submitLock = useRef(false)
   const submit = async (e) => {
     e.preventDefault()
+    if (submitLock.current) return
     if (!validate()) return
+    submitLock.current = true
     setState('submitting')
     setSubmitError('')
     try {
@@ -150,6 +153,7 @@ export default function Booking() {
             : 'Could not reach the server — check your connection and try again. Your details are still here.',
         )
       }
+      submitLock.current = false
       setState('error')
     }
   }

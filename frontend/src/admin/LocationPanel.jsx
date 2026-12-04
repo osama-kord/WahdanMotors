@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
 
@@ -95,8 +96,8 @@ export default function LocationPanel() {
       }
       setShowForm(false)
       load()
-    } catch {
-      setFormError(t('location.saveError'))
+    } catch (err) {
+      setFormError(apiErrorMessage(err, t('location.saveError')))
     } finally {
       setSaving(false)
     }

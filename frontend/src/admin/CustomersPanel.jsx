@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faStar } from '@fortawesome/free-solid-svg-icons'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import IntervalFields, { DEFAULT_INTERVAL, parseInterval } from './IntervalFields'
 import { isMobilePhone, normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
@@ -190,7 +191,7 @@ export default function CustomersPanel() {
         const hasCar = firstCar.make.trim() && firstCar.model.trim()
         const interval = parseInterval(firstCar, isAr)
         if (newId && hasCar) {
-          await api.post('/admin/vehicles/', {
+          const carPayload = {
             customer: newId,
             make: firstCar.make.trim(),
             model: firstCar.model.trim(),
@@ -200,7 +201,21 @@ export default function CustomersPanel() {
             next_maintenance_date: firstCar.next_maintenance_date || null,
             service_interval_months: interval.months,
             service_interval_km: interval.km,
-          })
+          }
+          try {
+            await api.post('/admin/vehicles/', carPayload)
+          } catch (carErr) {
+            const dupCar = carErr?.response?.data?.duplicate_vehicle
+            if (dupCar && window.confirm(`${carErr.response.data.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
+              await api.post('/admin/vehicles/', { ...carPayload, confirm_duplicate: true })
+            } else if (dupCar) {
+              setFormError(isAr ? 'العميل اتسجّل من غير العربية، لأن اللوحة متسجلة قبل كده. ضيفها من صفحة العميل لو عايز.' : 'The customer was saved without the car because the plate already exists. Add it from the customer page if needed.')
+              setShowForm(false); setForm(emptyForm); setFirstCar(emptyCar); load()
+              return
+            } else {
+              throw carErr
+            }
+          }
         }
       }
       setShowForm(false)
@@ -224,7 +239,7 @@ export default function CustomersPanel() {
       if (serverPhoneError) {
         setPhoneError(Array.isArray(serverPhoneError) ? serverPhoneError[0] : String(serverPhoneError))
       } else {
-        setFormError(data?.detail || t('customers.saveError'))
+        setFormError(apiErrorMessage(err, t('customers.saveError')))
       }
     } finally {
       setSaving(false)
@@ -308,10 +323,19 @@ export default function CustomersPanel() {
         mileage: rawMileage,
         next_maintenance_date: carForm.next_maintenance_date || null,
       }
-      if (carForm.id) {
-        await api.patch(`/admin/vehicles/${carForm.id}/`, payload)
-      } else {
-        await api.post('/admin/vehicles/', { customer: customerId, ...payload })
+      const saveCarReq = (extra = {}) => (carForm.id
+        ? api.patch(`/admin/vehicles/${carForm.id}/`, { ...payload, ...extra })
+        : api.post('/admin/vehicles/', { customer: customerId, ...payload, ...extra }))
+      try {
+        await saveCarReq()
+      } catch (firstErr) {
+        const d = firstErr?.response?.data
+        if (!d?.duplicate_vehicle) throw firstErr
+        if (!window.confirm(`${d.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
+          setCarError(d.plate_number?.[0] || '')
+          return
+        }
+        await saveCarReq({ confirm_duplicate: true })
       }
       setCarForm(null)
       load()
@@ -319,7 +343,7 @@ export default function CustomersPanel() {
     } catch (err) {
       const data = err?.response?.data
       const apiMsg = data && (data.service_interval_months?.[0] || data.service_interval_km?.[0])
-      setCarError(apiMsg || t('customers.saveError'))
+      setCarError(apiMsg || apiErrorMessage(err, t('customers.saveError')))
     } finally {
       setCarSaving(false)
     }
