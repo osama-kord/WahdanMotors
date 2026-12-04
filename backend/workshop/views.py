@@ -80,7 +80,7 @@ class VehicleHistoryView(views.APIView):
 
     def get(self, request, pk):
         vehicle = get_object_or_404(Vehicle.objects.select_related('customer'), pk=pk)
-        orders = vehicle.work_orders.all().prefetch_related('items', 'part_usages')
+        orders = vehicle.work_orders.all().prefetch_related('items', 'part_usages', 'quotations__lines')
         invoices = vehicle.invoices.all()
         return Response({
             'vehicle': VehicleSerializer(vehicle).data,
@@ -247,7 +247,7 @@ class WorkOrderListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        qs = WorkOrder.objects.select_related('customer', 'vehicle', 'booking').prefetch_related('items', 'part_usages')
+        qs = WorkOrder.objects.select_related('customer', 'vehicle', 'booking').prefetch_related('items', 'part_usages', 'quotations__lines')
         st = self.request.query_params.get('status')
         if st in WorkOrder.Status.values:
             qs = qs.filter(status=st)
@@ -267,6 +267,17 @@ WORK_ORDER_LOCKED_MSG = ('أمر الشغل ده اتسلّم للعميل، ف�
                          'لو فيه تعديل لازم اعمل أمر شغل جديد.')
 
 
+NEEDS_APPROVAL_MSG = ('أمر الشغل ده عليه مقايسة، ومينفعش يتضاف عليه شغل أو قطع من برّه المقايسة. '
+                      'اعمل نسخة جديدة من المقايسة، ضيف فيها البند، وخلّي العميل يوافق عليه '
+                      'وبعدها نفّذ البنود المعتمدة.')
+
+
+def work_order_needs_approval(pk):
+    """أمر الشغل اللي عليه مقايسة حالية: أي شغل زيادة لازم يعدّي من المقايسة (بموافقة موثقة)."""
+    from .models import Quotation
+    return Quotation.objects.filter(work_order_id=pk).exclude(status=Quotation.Status.SUPERSEDED).exists()
+
+
 def work_order_is_delivered(pk):
     return WorkOrder.objects.filter(pk=pk, status=WorkOrder.Status.DELIVERED).exists()
 
@@ -274,7 +285,7 @@ def work_order_is_delivered(pk):
 class WorkOrderDetailView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = WorkOrderSerializer
-    queryset = WorkOrder.objects.select_related('customer', 'vehicle').prefetch_related('items', 'part_usages')
+    queryset = WorkOrder.objects.select_related('customer', 'vehicle').prefetch_related('items', 'part_usages', 'quotations__lines')
 
     def update(self, request, *args, **kwargs):
         order = self.get_object()
@@ -301,6 +312,8 @@ class WorkOrderItemListCreateView(generics.ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         if work_order_is_delivered(self.kwargs['pk']):
             return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        if work_order_needs_approval(self.kwargs['pk']):
+            return Response({'detail': NEEDS_APPROVAL_MSG}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
 
@@ -333,6 +346,8 @@ class WorkOrderPartListCreateView(generics.ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         if work_order_is_delivered(self.kwargs['pk']):
             return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        if work_order_needs_approval(self.kwargs['pk']):
+            return Response({'detail': NEEDS_APPROVAL_MSG}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
@@ -389,9 +404,10 @@ class WorkOrderInvoiceView(views.APIView):
                                        'رسم تشخيص مثلًا، وبعدها اعمل الفاتورة.'},
                             status=status.HTTP_400_BAD_REQUEST)
 
+        from .quotations import active_quotation
         invoice = Invoice.objects.create(
             work_order=wo, customer=wo.customer, vehicle=wo.vehicle,
-            tax_rate=wo.tax_rate, discount=wo.discount,
+            tax_rate=wo.tax_rate, discount=wo.discount, quotation=active_quotation(wo),
         )
         for item in items:
             InvoiceLine.objects.create(invoice=invoice, description=item.description,
@@ -684,7 +700,7 @@ class WorkshopStatsView(views.APIView):
             spent[row['customer_id']] = sum(
                 (w.subtotal for w in WorkOrder.objects.filter(
                     customer_id=row['customer_id'], status__in=WorkOrder.CLOSED_STATUSES)
-                 .prefetch_related('items', 'part_usages')), Decimal('0'))
+                 .prefetch_related('items', 'part_usages', 'quotations__lines')), Decimal('0'))
         closed_count = len(closed)
         return {
             'period_days': days,

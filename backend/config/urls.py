@@ -13,6 +13,10 @@ from customers.views import CustomerDetailView, CustomerListCreateView, Upcoming
 from locations.views import LocationDetailView, LocationListView, LocationListCreateView
 from reminders.views import SendWhatsAppView
 from audit.views import AuditLogListView
+from workshop.quotations import (PublicQuotationDecideView, PublicQuotationView, QuotationApplyView,
+                                 QuotationDetailView, QuotationLineDecisionView,
+                                 QuotationLineDetailView, QuotationLineListCreateView,
+                                 QuotationListCreateView, QuotationReviseView, QuotationSendView)
 from workshop.views import (AvailabilityView, CustomerHistoryView, InvoiceDetailView, InvoiceLineDetailView,
                            InvoiceLineListCreateView, InvoiceListCreateView, InvoicePayView, InvoicePaymentReverseView,
                            PartAdjustView, PartDetailView, PartListCreateView, PartMovementsView,
@@ -73,6 +77,16 @@ urlpatterns = [
     path('api/admin/work-orders/<int:pk>/parts/', WorkOrderPartListCreateView.as_view()),
     path('api/admin/work-orders/<int:pk>/parts/<int:usage_id>/', WorkOrderPartDetailView.as_view()),
     path('api/admin/work-orders/<int:pk>/invoice/', WorkOrderInvoiceView.as_view()),
+    path('api/admin/quotations/', QuotationListCreateView.as_view()),
+    path('api/admin/quotations/<int:pk>/', QuotationDetailView.as_view()),
+    path('api/admin/quotations/<int:pk>/lines/', QuotationLineListCreateView.as_view()),
+    path('api/admin/quotations/<int:pk>/lines/<int:line_id>/', QuotationLineDetailView.as_view()),
+    path('api/admin/quotations/<int:pk>/lines/<int:line_id>/decision/', QuotationLineDecisionView.as_view()),
+    path('api/admin/quotations/<int:pk>/send/', QuotationSendView.as_view()),
+    path('api/admin/quotations/<int:pk>/revise/', QuotationReviseView.as_view()),
+    path('api/admin/quotations/<int:pk>/apply/', QuotationApplyView.as_view()),
+    path('api/quotations/<str:token>/', PublicQuotationView.as_view()),
+    path('api/quotations/<str:token>/decide/', PublicQuotationDecideView.as_view()),
     path('api/admin/invoices/', InvoiceListCreateView.as_view()),
     path('api/admin/invoices/<int:pk>/', InvoiceDetailView.as_view()),
     path('api/admin/invoices/<int:pk>/lines/', InvoiceLineListCreateView.as_view()),

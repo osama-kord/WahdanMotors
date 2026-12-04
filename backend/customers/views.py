@@ -55,7 +55,7 @@ class CustomerDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
             return Response(
-                {'detail': 'مش ممكن نحذف العميل ده لأن عليه أوامر شغل أو فواتير مسجلة. '
+                {'detail': 'مش ممكن نحذف العميل ده لأن عليه أوامر شغل أو فواتير أو مقايسات مسجلة. '
                            'اقفلهم أو احذفهم الأول، أو سيبه في القاعدة.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )

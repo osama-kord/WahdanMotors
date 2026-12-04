@@ -241,6 +241,11 @@ class SeoTests(APITestCase):
         self.assertIn('الصفحة مش موجودة', r.content.decode())
         self.assertEqual(self.client.get('/contact').status_code, 200)
         self.assertEqual(self.client.get('/invoice/abc').status_code, 200)
+        self.assertEqual(self.client.get('/quote/abc').status_code, 200)
+
+    def test_quote_link_page_is_noindex(self):
+        body = self.client.get('/quote/abc').content.decode()
+        self.assertIn('name="robots" content="noindex, nofollow"', body)
 
     def test_admin_page_is_noindex_with_no_jsonld(self):
         body = self.client.get('/admin').content.decode()

@@ -158,6 +158,7 @@ const T = {
 export default function WorkOrdersPanel({ openId = null }) {
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const isArQ = i18n.language === 'ar'
   const [orders, setOrders] = useState([])
   const [state, setState] = useState('loading')
   const [filter, setFilter] = useState('active')
@@ -412,6 +413,13 @@ export default function WorkOrdersPanel({ openId = null }) {
             <button onClick={addPart} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
           </div>
 
+          {selected.quotation && (
+            <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200">
+              {isArQ ? 'المقايسة' : 'Quotation'}: {selected.quotation.label} · {selected.quotation.status_label}
+              {' · '}
+              {isArQ ? 'أي شغل أو قطع زيادة لازم يعدّي من المقايسة بموافقة العميل.' : 'Extra labour or parts must go through the quotation with customer approval.'}
+            </p>
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
               <span>{L.labor}: <b>{Number(selected.labor_total).toLocaleString()}</b></span>

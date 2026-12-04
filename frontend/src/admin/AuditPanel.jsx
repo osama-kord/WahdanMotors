@@ -24,6 +24,17 @@ const T = {
     quantity: 'الكمية',
     reason: 'السبب',
     kind: 'النوع',
+    decision: 'القرار',
+    via: 'الطريقة',
+    note: 'ملاحظة',
+    decided_at: 'تاريخ القرار',
+    work_order: 'أمر الشغل',
+    work_order_created: 'اتعمل أمر شغل جديد',
+    lines: 'عدد البنود',
+    version: 'النسخة',
+    from: 'من',
+    total: 'الإجمالي',
+    customer: 'العميل',
   },
   en: {
     subtitle: 'Read-only log: who recorded a payment, changed a work order status or changed stock, and when.',
@@ -46,6 +57,17 @@ const T = {
     quantity: 'Qty',
     reason: 'Reason',
     kind: 'Kind',
+    decision: 'Decision',
+    via: 'Via',
+    note: 'Note',
+    decided_at: 'Decided on',
+    work_order: 'Work order',
+    work_order_created: 'New work order created',
+    lines: 'Lines',
+    version: 'Version',
+    from: 'From',
+    total: 'Total',
+    customer: 'Customer',
   },
 }
 
@@ -74,8 +96,9 @@ export default function AuditPanel() {
   const VALUES = {
     ar: { draft: 'مسودة', sent: 'مرسلة', paid: 'مدفوعة', void: 'ملغية', open: 'مفتوح', in_progress: 'جاري الشغل',
       done: 'خلصت', delivered: 'اتسلّمت', cancelled: 'ملغي', pending: 'جديد', confirmed: 'مؤكد', completed: 'اتنفّذ',
-      true: 'أيوه', false: 'لأ' },
-    en: { true: 'Yes', false: 'No' },
+      true: 'أيوه', false: 'لأ', approved: 'موافق', rejected: 'مرفوض', partial: 'معتمدة جزئيًا',
+      link: 'من لينك العميل', phone: 'تليفون', in_person: 'شخصيًا', whatsapp: 'واتساب' },
+    en: { true: 'Yes', false: 'No', in_person: 'In person', link: 'Customer link' },
   }
   const val = (v) => {
     if (v === null || v === undefined || v === '') return '—'
@@ -83,7 +106,7 @@ export default function AuditPanel() {
   }
   const show = (obj) =>
     Object.entries(obj || {})
-      .map(([k, v]) => `${L[k] || k}: ${val(v)}`)
+      .map(([k, v]) => `${L[k] || k}: ${k === 'decision' && v === 'pending' ? (isAr ? 'في الانتظار' : 'Waiting') : k === 'decided_at' && v ? new Date(v).toLocaleDateString('en-GB') : val(v)}`)
       .join(' · ')
 
   return (

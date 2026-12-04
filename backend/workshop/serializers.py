@@ -173,8 +173,9 @@ class WorkOrderItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WorkOrderItem
-        fields = ['id', 'work_order', 'service', 'description', 'quantity', 'unit_price', 'total']
-        read_only_fields = ['id']
+        fields = ['id', 'work_order', 'service', 'description', 'quantity', 'unit_price', 'total',
+                  'quotation_line']
+        read_only_fields = ['id', 'quotation_line']
 
 
 class PartUsageSerializer(serializers.ModelSerializer):
@@ -184,8 +185,8 @@ class PartUsageSerializer(serializers.ModelSerializer):
     class Meta:
         model = PartUsage
         fields = ['id', 'work_order', 'part', 'part_name', 'quantity', 'unit_price', 'total',
-                  'returned_at']
-        read_only_fields = ['id', 'returned_at']
+                  'returned_at', 'quotation_line']
+        read_only_fields = ['id', 'returned_at', 'quotation_line']
 
     def validate(self, attrs):
         work_order = attrs.get('work_order') or getattr(self.instance, 'work_order', None)
@@ -218,6 +219,17 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     invoice_count = serializers.IntegerField(source='invoices.count', read_only=True)
 
     allowed_next = serializers.ListField(child=serializers.CharField(), read_only=True)
+    quotation = serializers.SerializerMethodField()
+
+    def get_quotation(self, obj):
+        """المقايسة الحالية المربوطة بأمر الشغل (لو فيه)."""
+        current = [q for q in obj.quotations.all() if q.status != 'superseded']
+        if not current:
+            return None
+        q = max(current, key=lambda x: (x.version, x.id))
+        return {'id': q.id, 'label': f'{q.number} v{q.version}', 'status': q.status,
+                'status_label': q.get_status_display(), 'approved_total': str(q.approved_total),
+                'pending_count': q.pending_count}
 
     def validate_status(self, value):
         """مسار الحالات: مفتوح ← جاري ← تم ← تسليم. الملغي والمسلّم نهائيين ومفيش قفز."""
@@ -255,7 +267,7 @@ class WorkOrderSerializer(serializers.ModelSerializer):
                   'vehicle_label', 'booking', 'status', 'status_label', 'technician', 'mileage_in',
                   'complaint', 'diagnosis', 'notes', 'discount', 'tax_rate', 'opened_at',
                   'closed_at', 'items', 'part_usages', 'labor_total', 'parts_total', 'subtotal',
-                  'tax_amount', 'total', 'invoice_count', 'allowed_next']
+                  'tax_amount', 'total', 'invoice_count', 'allowed_next', 'quotation']
         read_only_fields = ['id', 'number', 'opened_at', 'closed_at']
 
 
@@ -285,6 +297,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
     work_order_number = serializers.CharField(source='work_order.number', read_only=True, default='')
+    quotation_label = serializers.SerializerMethodField()
     lines = InvoiceLineSerializer(many=True, read_only=True)
     payments = InvoicePaymentSerializer(many=True, read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
@@ -297,10 +310,15 @@ class InvoiceSerializer(serializers.ModelSerializer):
         model = Invoice
         fields = ['id', 'number', 'public_token', 'work_order', 'work_order_number', 'customer', 'customer_name',
                   'customer_phone', 'vehicle', 'vehicle_label', 'issued_at', 'due_at', 'status',
-                  'status_label', 'tax_rate', 'discount', 'amount_paid', 'notes', 'lines',
+                  'status_label', 'tax_rate', 'discount', 'amount_paid', 'notes', 'quotation',
+                  'quotation_label', 'lines',
                   'payments', 'subtotal', 'tax_amount', 'total', 'balance', 'created_at']
         # المدفوع بيتحسب من الدفعات، فمش بيتكتب من الـ API
-        read_only_fields = ['id', 'number', 'created_at', 'amount_paid']
+        read_only_fields = ['id', 'number', 'created_at', 'amount_paid', 'quotation']
+
+    def get_quotation_label(self, obj):
+        q = obj.quotation
+        return f'{q.number} v{q.version}' if q else ''
 
     def validate(self, attrs):
         """الفاتورة مابتبقاش مدفوعة غير لما الدفعات المسجلة تغطي الإجمالي."""
