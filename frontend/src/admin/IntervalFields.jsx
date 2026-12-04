@@ -4,7 +4,7 @@ export const DEFAULT_INTERVAL = { service_interval_months: '6', service_interval
 const T = {
   ar: {
     title: 'فاصل الصيانة',
-    hint: 'كل عربية ليها فاصلها: موعد الصيانة القادم بيتحسب بالشهور من تاريخ إغلاق أمر الشغل، والعربية بتظهر مستحقة لو عدّت الكيلومترات من آخر صيانة.',
+    hint: 'كل عربية ليها فاصلها الخاص. موعد الصيانة القادم بيتحسب بالشهور من تاريخ إغلاق أمر الشغل، والعربية بتظهر مستحقة أول ما تعدّي المدة بالشهور أو الكيلومترات.',
     months: 'كل كام شهر (1 - 36)',
     km: 'كل كام كيلومتر (1000 - 100000)',
     monthsError: 'فاصل الصيانة بالشهور لازم يكون رقم صحيح بين 1 و 36',
@@ -12,7 +12,7 @@ const T = {
   },
   en: {
     title: 'Service interval',
-    hint: "Every car has its own interval: the next service date is set in months from the work order close date, and the car is due when it passes the kilometres since the last service.",
+    hint: 'Every car has its own interval. The next service date is counted in months from the work order close date, and the car shows as due as soon as either the months or the kilometres pass.',
     months: 'Every how many months (1 - 36)',
     km: 'Every how many km (1000 - 100000)',
     monthsError: 'Months interval must be a whole number from 1 to 36',
