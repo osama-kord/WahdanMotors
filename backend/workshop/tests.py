@@ -15,6 +15,8 @@ from workshop.models import (QualityReview, Invoice, InvoiceLine, InvoicePayment
 
 class MovementApiTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         User = get_user_model()
         self.user = User.objects.create_user('staff', password='x', is_staff=True)
         self.client.force_authenticate(self.user)
@@ -102,6 +104,8 @@ class MovementApiTests(APITestCase):
 
 class VehicleFleetTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         User = get_user_model()
         self.user = User.objects.create_user('staff2', password='x', is_staff=True)
         self.client.force_authenticate(self.user)
@@ -132,6 +136,8 @@ class ServiceIntervalTests(APITestCase):
     """فاصل الصيانة: الإعدادات، الإغلاق بيحرّك الموعد والعداد، والاستحقاق بالكيلومترات."""
 
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         User = get_user_model()
         self.user = User.objects.create_user('staff3', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(self.user)
@@ -386,6 +392,8 @@ class InvoicePaymentTests(APITestCase):
     """الدفعات: مفيش مبلغ سالب ولا أكبر من المتبقي، والمدفوع بيتحسب من الدفعات."""
 
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         User = get_user_model()
         self.user = User.objects.create_user('staff4', password='x', is_staff=True)
         self.client.force_authenticate(self.user)
@@ -480,6 +488,8 @@ class StockIntegrityTests(APITestCase):
     """المخزن: الرصيد من الحركات بس، وإلغاء أمر الشغل بيرجع القطع."""
 
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         User = get_user_model()
         self.user = User.objects.create_user('staff5', password='x', is_staff=True)
         self.client.force_authenticate(self.user)
@@ -553,6 +563,8 @@ class CancelledWorkOrderInvoiceTests(APITestCase):
     """أمر شغل ملغي: الفاتورة بتتعمل بس لو فيه بند يستحق."""
 
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         User = get_user_model()
         self.user = User.objects.create_user('staff6', password='x', is_staff=True)
         self.client.force_authenticate(self.user)
@@ -622,6 +634,8 @@ class WorkOrderStateMachineTests(APITestCase):
                ('waiting_parts', 'cancelled'), ('done', 'delivered'), ('done', 'in_progress')]
 
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         self.user = get_user_model().objects.create_user('sm', password='x', is_staff=True)
         self.client.force_authenticate(self.user)
         self.customer = Customer.objects.create(name='عميل', phone='+201012345670')
@@ -688,6 +702,8 @@ class WorkOrderStateMachineTests(APITestCase):
 
 class ServiceDueWorklistTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         self.user = get_user_model().objects.create_user('rem', password='x', is_staff=True)
         self.client.force_authenticate(self.user)
         self.customer = Customer.objects.create(name='عميل', phone='+201012345671')
@@ -731,6 +747,8 @@ class ServiceDueWorklistTests(APITestCase):
 
 class BookingConvertTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         from bookings.models import Booking
         from services.models import Service
         self.Booking = Booking
@@ -800,6 +818,8 @@ class BookingConvertTests(APITestCase):
 
 class StatsAnalyticsTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         self.user = get_user_model().objects.create_user('st', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(self.user)
         self.c1 = Customer.objects.create(name='أول', phone='+201012345673')
@@ -909,6 +929,8 @@ class StatsAnalyticsTests(APITestCase):
 
 class InvoiceDraftRulesTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         from customers.models import Customer
         from django.contrib.auth import get_user_model
         self.user = get_user_model().objects.create_user('draftstaff', password='x', is_staff=True)
@@ -963,6 +985,8 @@ class InvoiceDraftRulesTests(APITestCase):
 
 class DeleteAuditAndReversalTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         from customers.models import Customer
         from django.contrib.auth import get_user_model
         from audit.models import AuditLog
@@ -1017,6 +1041,8 @@ class DeleteAuditAndReversalTests(APITestCase):
 
 class E2EFindingsTests(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         from django.contrib.auth import get_user_model
         self.user = get_user_model().objects.create_superuser('e2e', password='x')
         self.client.force_authenticate(self.user)

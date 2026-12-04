@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { clearSiteInfo } from '../utils/siteInfo'
 import TimeSelect from './TimeSelect'
+import { useAddons } from './addons'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -64,6 +65,80 @@ function PublishCard() {
           <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'right-1' : 'left-1'}`} />
         </button>
       </div>
+    </div>
+  )
+}
+
+const ADDON_INFO = [
+  { key: 'quotations', ar: 'المقايسات', en: 'Quotations',
+    dar: 'عرض سعر للعميل قبل الشغل بنسخ وموافقة بند بند، ولينك يبعته للعميل.',
+    den: 'Priced quotes for the customer before work, with versions, per-line approval and a share link.' },
+  { key: 'inspections', ar: 'الفحص والتشخيص', en: 'Inspection',
+    dar: 'قوائم فحص وصور ولينك تقرير للعميل.',
+    den: 'Checklists, photos and a shareable report link.' },
+  { key: 'technicians', ar: 'الفنيين والمهام', en: 'Technicians and tasks',
+    dar: 'فنيين ومهام على أمر الشغل ومراجعة جودة قبل التسليم، ولازم المهام تتقفل قبل التسليم.',
+    den: 'Technicians, tasks per work order and a quality review before delivery. Open tasks block delivery.' },
+  { key: 'accounting', ar: 'الحسابات والمشتريات', en: 'Accounts and purchases',
+    dar: 'مصروفات وموردين وفواتير شراء وربح كل أمر شغل.',
+    den: 'Expenses, suppliers, purchase invoices and profit per work order.' },
+  { key: 'warranty', ar: 'الضمان وما بعد البيع', en: 'Warranty',
+    dar: 'مدة ضمان على الشغل والقطع، وربط الشكاوى بأمر سابق، وقرار قبول أو رفض المطالبة.',
+    den: 'Warranty periods on labour and parts, linking complaints to earlier jobs, and accept or reject decisions.' },
+]
+
+function AddonsCard() {
+  const { i18n } = useTranslation()
+  const ar = i18n.language === 'ar'
+  const { addons, reload } = useAddons()
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const flip = async (key, next) => {
+    setBusy(key)
+    setErr('')
+    try {
+      await api.patch('/admin/addons/', { addons: { [key]: next } })
+      await reload()
+    } catch (e) {
+      setErr(e?.response?.data?.detail || (ar ? 'ماقدرناش نحفظ التغيير' : 'Could not save the change'))
+    } finally {
+      setBusy('')
+    }
+  }
+  return (
+    <div className="mt-6 max-w-3xl rounded-2xl lg:max-w-none border border-slate-200 p-4 dark:border-slate-800">
+      <h3 className="font-black">{ar ? 'الإضافات' : 'Add-ons'}</h3>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {ar
+          ? 'النظام الأساسي شغال دايمًا: الحجوزات وأوامر الشغل والعملاء والفواتير وقطع الغيار. شغّل الإضافة اللي محتاجها بس. لما تقفلها بتختفي من الشاشات وبياناتها بتفضل محفوظة.'
+          : 'The core system is always on. Turn on only the add-ons you need. Switching one off hides it and keeps its data.'}
+      </p>
+      <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+        {ADDON_INFO.map((a) => {
+          const on = !!addons[a.key]
+          return (
+            <li key={a.key} className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <p className="font-bold">{ar ? a.ar : a.en}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{ar ? a.dar : a.den}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={ar ? a.ar : a.en}
+                disabled={busy === a.key}
+                onClick={() => flip(a.key, !on)}
+                dir="ltr"
+                className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? 'bg-green-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+              >
+                <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'right-1' : 'left-1'}`} />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {err && <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-400">{err}</p>}
     </div>
   )
 }
@@ -188,6 +263,7 @@ export default function SettingsPanel() {
   return (
     <div className="max-w-3xl lg:max-w-none">
       <PublishCard />
+      <AddonsCard />
       <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
 
       <form onSubmit={save} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">

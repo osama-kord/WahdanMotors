@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
+import { useAddons } from './addons'
 import api from '../api/client'
 
 const inputClass =
@@ -94,6 +95,7 @@ const T = {
 const emptyForm = { code: '', name_ar: '', name_en: '', unit: 'قطعة', cost_price: '', sale_price: '', stock_qty: '', reorder_level: 3, location: '', warranty_days: 0 }
 
 export default function PartsPanel() {
+  const { addons } = useAddons()
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
   const [parts, setParts] = useState([])
@@ -347,7 +349,7 @@ export default function PartsPanel() {
             <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
           )}
           <input className={inputClass} type="number" placeholder={L.reorder} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
-          <input className={inputClass} type="number" min="0" aria-label="warranty" placeholder={document.documentElement.dir === 'ltr' ? 'Warranty (days)' : 'الضمان (يوم)'} title="warranty days" value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} />
+          {addons.warranty && <input className={inputClass} type="number" min="0" aria-label="warranty" placeholder={document.documentElement.dir === 'ltr' ? 'Warranty (days)' : 'الضمان (يوم)'} title="warranty days" value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} />}
           <input className={inputClass} placeholder={L.location} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
           {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-3">{formError}</p>}
           <div className="flex gap-2 sm:col-span-3">

@@ -50,6 +50,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'sitecontent.middleware.NoIndexUntilPublishedMiddleware',
+    'workshop.addons.AddonGateMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'

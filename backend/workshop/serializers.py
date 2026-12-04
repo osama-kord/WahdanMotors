@@ -292,12 +292,13 @@ class WorkOrderSerializer(serializers.ModelSerializer):
             if invoices and all(s == 'void' for s in invoices):
                 raise serializers.ValidationError(
                     'فاتورة أمر الشغل ده ملغية. اعمل فاتورة جديدة الأول وبعدين سلّم العربية.')
-        if value in (WorkOrder.Status.DONE, WorkOrder.Status.DELIVERED) and current != value:
+        from .addons import enabled
+        if enabled('technicians') and value in (WorkOrder.Status.DONE, WorkOrder.Status.DELIVERED) and current != value:
             n = self.instance.tasks.filter(status__in=('pending', 'in_progress')).count()
             if n:
                 raise serializers.ValidationError(
                     f'فيه {n} مهمة لسه مخلصتش على أمر الشغل ده. اقفلها أو الغيها الأول.')
-        if value == WorkOrder.Status.DELIVERED:
+        if value == WorkOrder.Status.DELIVERED and enabled('technicians'):
             last = self.instance.quality_reviews.order_by('-reviewed_at', '-id').first()
             if last is None or last.result != 'pass':
                 raise serializers.ValidationError(

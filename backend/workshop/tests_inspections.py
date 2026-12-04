@@ -18,6 +18,8 @@ FAKE = {'public_id': 'wahdan-motors/inspections/x1', 'url': 'https://img.test/x1
 
 class Base(APITestCase):
     def setUp(self):
+        from workshop.addons import set_all
+        set_all(True)
         self.staff = U.objects.create_user('istaff', password='x', is_staff=True)
         self.boss = U.objects.create_user('iboss', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(self.staff)

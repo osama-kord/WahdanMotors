@@ -20,6 +20,7 @@ import TechniciansPanel from './TechniciansPanel'
 import AccountingPanel from './AccountingPanel'
 import WarrantyPanel from './WarrantyPanel'
 import SettingsPanel from './SettingsPanel'
+import { AddonsContext, OFF } from './addons'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -80,8 +81,14 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const [auth, setAuth] = useState('checking')
   const [openOrderId, setOpenOrderId] = useState(null)
   const [role, setRole] = useState('staff')
+  const [addons, setAddons] = useState(OFF)
+  const reloadAddons = () =>
+    api
+      .get('/admin/addons/')
+      .then((res) => setAddons({ ...OFF, ...res.data.addons }))
+      .catch(() => {})
   // رابط قديم لتاب العربيات (?tab=vehicles) بيودّي لملف العملاء بدل ما يبقى صفحة فاضية
-  const [tab, setTab] = useState(() => {
+  const [tabRaw, setTab] = useState(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab')
     return wanted === 'vehicles' ? 'customers' : 'workOrders'
   })
@@ -92,6 +99,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       .then((res) => {
         setRole(res.data.role || 'staff')
         setAuth('in')
+        reloadAddons()
       })
       .catch(() => setAuth('out'))
   }, [])
@@ -111,13 +119,14 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
             .get('/auth/me/')
             .then((res) => setRole(res.data.role || 'staff'))
             .catch(() => {})
+          reloadAddons()
           setAuth('in')
         }}
       />
     )
 
   const isAdmin = role === 'admin'
-  const tabs = [
+  const allTabs = [
     ...(isAdmin ? [{ key: 'stats', label: t('admin.tabStats') }] : []),
     { key: 'workOrders', label: t('admin.tabWorkOrders') },
     { key: 'inspections', label: t('admin.tabInspections') },
@@ -142,7 +151,10 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       : []),
   ]
 
+  const addonTab = { inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting' }
+  const tabs = allTabs.filter((tb) => !addonTab[tb.key] || addons[addonTab[tb.key]])
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
+  const tab = byKey[tabRaw] ? tabRaw : 'workOrders'
   const groups = [
     { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'inspections', 'technicians', 'quotations', 'warranty', 'bookings', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
@@ -159,6 +171,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   }
 
   return (
+    <AddonsContext.Provider value={{ addons, reload: reloadAddons }}>
     <section className="mx-auto max-w-6xl px-4 py-10 lg:flex lg:max-w-7xl lg:items-start lg:gap-8">
       <aside className="sticky top-6 hidden w-56 shrink-0 lg:block">
         <p className="px-3 text-lg font-black">{isAr ? 'وهدان موتورز' : 'Wahdan Motors'}</p>
@@ -247,12 +260,12 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       {tab === 'stats' && <StatsPanel />}
       {tab === 'audit' && <AuditPanel />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} isAdmin={isAdmin} />}
-      {tab === 'technicians' && <TechniciansPanel isAdmin={isAdmin} />}
-      {tab === 'warranty' && <WarrantyPanel isAdmin={isAdmin} />}
-      {tab === 'accounting' && isAdmin && <AccountingPanel />}
+      {tab === 'technicians' && addons.technicians && <TechniciansPanel isAdmin={isAdmin} />}
+      {tab === 'warranty' && addons.warranty && <WarrantyPanel isAdmin={isAdmin} />}
+      {tab === 'accounting' && addons.accounting && isAdmin && <AccountingPanel />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}
-      {tab === 'inspections' && (
+      {tab === 'inspections' && addons.inspections && (
         <InspectionsPanel
           onOpenWorkOrder={(id) => {
             setOpenOrderId(id)
@@ -260,7 +273,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
           }}
         />
       )}
-      {tab === 'quotations' && (
+      {tab === 'quotations' && addons.quotations && (
         <QuotationsPanel
           onOpenWorkOrder={(id) => {
             setOpenOrderId(id)
@@ -285,5 +298,6 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       {tab === 'settings' && <SettingsPanel />}
       </div>
     </section>
+    </AddonsContext.Provider>
   )
 }

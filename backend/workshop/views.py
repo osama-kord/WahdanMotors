@@ -15,6 +15,7 @@ from audit.models import AuditLog
 from common.permissions import IsAdminUser, IsStaffUser
 
 from .availability import slots_for
+from .addons import enabled as enabled_addon
 from .models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
                      Vehicle, WorkOrder, WorkOrderItem, WorkshopSettings, PayMethod)
 from .serializers import (InvoiceLineSerializer, InvoiceSerializer, PartSerializer,
@@ -275,6 +276,9 @@ NEEDS_APPROVAL_MSG = ('أمر الشغل ده عليه مقايسة، ومينف
 def work_order_needs_approval(pk):
     """أمر الشغل اللي عليه مقايسة حالية: أي شغل زيادة لازم يعدّي من المقايسة (بموافقة موثقة)."""
     from .models import Quotation
+    from .addons import enabled
+    if not enabled('quotations'):
+        return False
     return Quotation.objects.filter(work_order_id=pk).exclude(status=Quotation.Status.SUPERSEDED).exists()
 
 
@@ -419,7 +423,7 @@ class WorkOrderInvoiceView(views.APIView):
         from .quotations import active_quotation
         invoice = Invoice.objects.create(
             work_order=wo, customer=wo.customer, vehicle=wo.vehicle,
-            tax_rate=wo.tax_rate, discount=wo.discount, quotation=active_quotation(wo),
+            tax_rate=wo.tax_rate, discount=wo.discount, quotation=(active_quotation(wo) if enabled_addon('quotations') else None),
         )
         for item in items:
             InvoiceLine.objects.create(invoice=invoice, description=item.description,
