@@ -91,7 +91,7 @@ const T = {
   },
 }
 
-const emptyForm = { code: '', name_ar: '', name_en: '', unit: 'قطعة', cost_price: '', sale_price: '', stock_qty: '', reorder_level: 3, location: '' }
+const emptyForm = { code: '', name_ar: '', name_en: '', unit: 'قطعة', cost_price: '', sale_price: '', stock_qty: '', reorder_level: 3, location: '', warranty_days: 0 }
 
 export default function PartsPanel() {
   const { i18n } = useTranslation()
@@ -140,7 +140,7 @@ export default function PartsPanel() {
     setForm({
       code: p.code, name_ar: p.name_ar, name_en: p.name_en, unit: p.unit,
       cost_price: p.cost_price, sale_price: p.sale_price, stock_qty: p.stock_qty,
-      reorder_level: p.reorder_level, location: p.location,
+      reorder_level: p.reorder_level, location: p.location, warranty_days: p.warranty_days || 0,
     })
     setEditingId(p.id)
     setFormError('')
@@ -347,6 +347,7 @@ export default function PartsPanel() {
             <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
           )}
           <input className={inputClass} type="number" placeholder={L.reorder} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
+          <input className={inputClass} type="number" min="0" aria-label="warranty" placeholder={document.documentElement.dir === 'ltr' ? 'Warranty (days)' : 'الضمان (يوم)'} title="warranty days" value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} />
           <input className={inputClass} placeholder={L.location} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
           {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-3">{formError}</p>}
           <div className="flex gap-2 sm:col-span-3">

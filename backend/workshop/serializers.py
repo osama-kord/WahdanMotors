@@ -142,7 +142,7 @@ class PartSerializer(serializers.ModelSerializer):
         model = Part
         fields = ['id', 'code', 'name_ar', 'name_en', 'unit', 'cost_price', 'sale_price',
                   'stock_qty', 'reorder_level', 'location', 'is_active', 'low_stock',
-                  'stock_value', 'created_at']
+                  'stock_value', 'warranty_days', 'created_at']
         # الرصيد بيتغير من حركات المخزن بس (إضافة/صرف/جرد)، مش من تعديل القطعة
         read_only_fields = ['id', 'created_at', 'stock_qty']
         extra_kwargs = {
@@ -175,7 +175,7 @@ class WorkOrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = WorkOrderItem
         fields = ['id', 'work_order', 'service', 'description', 'quantity', 'unit_price', 'total',
-                  'quotation_line']
+                  'quotation_line', 'warranty_days']
         read_only_fields = ['id', 'quotation_line']
 
 
@@ -186,7 +186,7 @@ class PartUsageSerializer(serializers.ModelSerializer):
     class Meta:
         model = PartUsage
         fields = ['id', 'work_order', 'part', 'part_name', 'quantity', 'unit_price', 'total',
-                  'returned_at', 'quotation_line', 'customer_supplied']
+                  'returned_at', 'quotation_line', 'customer_supplied', 'warranty_days']
         read_only_fields = ['id', 'returned_at', 'quotation_line']
 
     def validate(self, attrs):
@@ -224,6 +224,11 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     technician_name = serializers.CharField(source='technician_ref.name', read_only=True, default='')
     tasks = serializers.SerializerMethodField()
     quality = serializers.SerializerMethodField()
+    origin_number = serializers.CharField(source='origin_work_order.number', read_only=True, default='')
+    warranty_covered = serializers.SerializerMethodField()
+
+    def get_warranty_covered(self, obj):
+        return any(c.decision == 'accepted' for c in obj.warranty_claims.all())
 
     def get_tasks(self, obj):
         rows = list(obj.tasks.all())
@@ -312,8 +317,8 @@ class WorkOrderSerializer(serializers.ModelSerializer):
                   'complaint', 'diagnosis', 'notes', 'discount', 'tax_rate', 'opened_at',
                   'closed_at', 'items', 'part_usages', 'labor_total', 'parts_total', 'subtotal',
                   'tax_amount', 'total', 'invoice_count', 'allowed_next', 'quotation', 'inspections', 'technician_ref',
-                  'technician_name', 'tasks', 'quality']
-        read_only_fields = ['id', 'number', 'opened_at', 'closed_at']
+                  'technician_name', 'tasks', 'quality', 'origin_work_order', 'origin_number', 'warranty_covered']
+        read_only_fields = ['id', 'number', 'opened_at', 'closed_at', 'origin_work_order']
 
 
 class InvoiceLineSerializer(serializers.ModelSerializer):

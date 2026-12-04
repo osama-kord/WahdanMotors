@@ -18,6 +18,7 @@ import QuotationsPanel from './QuotationsPanel'
 import InspectionsPanel from './InspectionsPanel'
 import TechniciansPanel from './TechniciansPanel'
 import AccountingPanel from './AccountingPanel'
+import WarrantyPanel from './WarrantyPanel'
 import SettingsPanel from './SettingsPanel'
 
 const inputClass =
@@ -122,6 +123,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
     { key: 'inspections', label: t('admin.tabInspections') },
     { key: 'technicians', label: t('admin.tabTechnicians') },
     { key: 'quotations', label: t('admin.tabQuotations') },
+    { key: 'warranty', label: t('admin.tabWarranty') },
     { key: 'bookings', label: t('admin.tabBookings') },
     { key: 'customers', label: t('admin.tabCustomers') },
     { key: 'parts', label: t('admin.tabParts') },
@@ -142,7 +144,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
 
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
   const groups = [
-    { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'inspections', 'technicians', 'quotations', 'bookings', 'reminders'] },
+    { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'inspections', 'technicians', 'quotations', 'warranty', 'bookings', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
     { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'accounting', 'stats'] },
     { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'content', 'services', 'gallery'] },
@@ -246,6 +248,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       {tab === 'audit' && <AuditPanel />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} isAdmin={isAdmin} />}
       {tab === 'technicians' && <TechniciansPanel isAdmin={isAdmin} />}
+      {tab === 'warranty' && <WarrantyPanel isAdmin={isAdmin} />}
       {tab === 'accounting' && isAdmin && <AccountingPanel />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}

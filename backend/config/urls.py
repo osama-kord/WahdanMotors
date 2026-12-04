@@ -29,6 +29,8 @@ from workshop.accounting import (ExpenseCategoryDetailView, ExpenseCategoryListC
                                  PurchaseDetailView, PurchaseListCreateView, PurchasePayView,
                                  PurchaseReceiveView, PurchaseReturnView, SupplierDetailView,
                                  SupplierListCreateView, WorkOrderProfitListView, WorkOrderProfitView)
+from workshop.warranty import (ClaimCreateView, ClaimDecideView, ClaimListView, LinkOriginView, WarrantyDetailView,
+                               WarrantyListView, WorkOrderWarrantyView)
 from workshop.technicians import (ProductivityView, QualityReviewView, TaskDetailView, TaskListView,
                                   TaskStatusView, TechnicianDetailView, TechnicianListCreateView,
                                   WorkOrderTaskCreateView)
@@ -107,6 +109,13 @@ urlpatterns = [
     path('api/admin/accounting/report/', FinancialReportView.as_view()),
     path('api/admin/accounting/work-orders/', WorkOrderProfitListView.as_view()),
     path('api/admin/work-orders/<int:pk>/profit/', WorkOrderProfitView.as_view()),
+    path('api/admin/warranties/', WarrantyListView.as_view()),
+    path('api/admin/warranties/<int:pk>/', WarrantyDetailView.as_view()),
+    path('api/admin/warranty-claims/', ClaimListView.as_view()),
+    path('api/admin/warranty-claims/<int:pk>/decide/', ClaimDecideView.as_view()),
+    path('api/admin/work-orders/<int:pk>/warranty/', WorkOrderWarrantyView.as_view()),
+    path('api/admin/work-orders/<int:pk>/link-origin/', LinkOriginView.as_view()),
+    path('api/admin/work-orders/<int:pk>/warranty-claims/', ClaimCreateView.as_view()),
     path('api/admin/technicians/', TechnicianListCreateView.as_view()),
     path('api/admin/technicians/productivity/', ProductivityView.as_view()),
     path('api/admin/technicians/<int:pk>/', TechnicianDetailView.as_view()),

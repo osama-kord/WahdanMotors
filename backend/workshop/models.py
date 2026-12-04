@@ -1,4 +1,5 @@
 import calendar
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -72,6 +73,7 @@ class Part(models.Model):
     sale_price = models.DecimalField('سعر البيع', max_digits=10, decimal_places=2, default=0)
     stock_qty = models.IntegerField('الرصيد', default=0)
     reorder_level = models.PositiveIntegerField('حد إعادة الطلب', default=3)
+    warranty_days = models.PositiveIntegerField('مدة الضمان الافتراضية (يوم)', default=0)
     location = models.CharField('مكان التخزين', max_length=60, blank=True)
     is_active = models.BooleanField('متاح', default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -111,6 +113,8 @@ class WorkOrder(models.Model):
     technician = models.CharField('الفني المسؤول', max_length=80, blank=True)
     technician_ref = models.ForeignKey('Technician', on_delete=models.SET_NULL, null=True, blank=True,
                                        related_name='work_orders', verbose_name='الفني (سجل)')
+    origin_work_order = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                          related_name='followups', verbose_name='أمر الشغل الأصلي (شكوى متكررة)')
     mileage_in = models.PositiveIntegerField('العداد عند الدخول (كم)', null=True, blank=True)
     complaint = models.TextField('شكوى العميل', blank=True)
     diagnosis = models.TextField('التشخيص', blank=True)
@@ -160,8 +164,25 @@ class WorkOrder(models.Model):
                        and previous_status not in self.CLOSED_STATUSES)
         if closing_now:
             self.apply_service_close()
+        if self.status == self.Status.DELIVERED and previous_status != self.Status.DELIVERED:
+            self.create_warranties()
         if self.status == self.Status.CANCELLED and previous_status != self.Status.CANCELLED:
             self.return_parts()
+
+    def create_warranties(self):
+        """التسليم = بداية الضمان. بيتعمل سجل ضمان لكل بند أجرة أو قطعة ليها مدة ضمان (القطع اللي من العميل مالهاش ضمان)."""
+        start = timezone.localdate()
+        for it in self.items.filter(warranty_days__gt=0):
+            Warranty.objects.get_or_create(
+                work_order=self, item=it,
+                defaults={'description': it.description, 'days': it.warranty_days, 'start_date': start,
+                          'end_date': start + timedelta(days=it.warranty_days)})
+        for u in self.part_usages.filter(warranty_days__gt=0, customer_supplied=False,
+                                         returned_at__isnull=True).select_related('part'):
+            Warranty.objects.get_or_create(
+                work_order=self, part_usage=u,
+                defaults={'description': u.part.name_ar, 'days': u.warranty_days, 'start_date': start,
+                          'end_date': start + timedelta(days=u.warranty_days)})
 
     def apply_service_close(self):
         """أمر الشغل اتقفل: نظبط موعد الصيانة القادم وعداد آخر صيانة على العربية."""
@@ -221,6 +242,7 @@ class WorkOrderItem(models.Model):
     # لو البند ده اتنفّذ من بند معتمد في مقايسة (مرة واحدة بس)
     quotation_line = models.OneToOneField('workshop.QuotationLine', null=True, blank=True,
                                           on_delete=models.SET_NULL, related_name='work_order_item')
+    warranty_days = models.PositiveIntegerField('مدة الضمان (يوم)', default=0)
 
     class Meta:
         ordering = ['id']
@@ -263,6 +285,7 @@ class PartUsage(models.Model):
     quantity = models.PositiveIntegerField('الكمية', default=1)
     unit_price = models.DecimalField('سعر البيع', max_digits=10, decimal_places=2, default=0)
     returned_at = models.DateTimeField('تاريخ الإرجاع', null=True, blank=True)
+    warranty_days = models.PositiveIntegerField('مدة الضمان (يوم)', default=0)
     customer_supplied = models.BooleanField('قطعة من العميل (مش من مخزن الورشة)', default=False)
     unit_cost = models.DecimalField('التكلفة وقت الصرف', max_digits=10, decimal_places=2, null=True, blank=True)
     quotation_line = models.OneToOneField('workshop.QuotationLine', null=True, blank=True,
@@ -291,6 +314,8 @@ class PartUsage(models.Model):
         creating = self.pk is None
         if creating and not self.unit_price and not self.customer_supplied:
             self.unit_price = self.part.sale_price
+        if creating and not self.warranty_days and not self.customer_supplied:
+            self.warranty_days = self.part.warranty_days
         if creating and self.unit_cost is None:
             self.unit_cost = Decimal('0') if self.customer_supplied else self.part.cost_price
         super().save(*args, **kwargs)
@@ -1008,3 +1033,54 @@ class SupplierReturn(models.Model):
     @property
     def total(self):
         return (Decimal(self.quantity) * Decimal(self.unit_cost)).quantize(Decimal('0.01'))
+
+
+# ------------------------------------------------------------ الضمان وخدمة ما بعد البيع
+
+class Warranty(models.Model):
+    """ضمان على بند أجرة أو قطعة. بيبدأ يوم التسليم وبينتهي بعد المدة."""
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='warranties')
+    item = models.OneToOneField(WorkOrderItem, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name='warranty')
+    part_usage = models.OneToOneField(PartUsage, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name='warranty')
+    description = models.CharField('الضمان على', max_length=200)
+    days = models.PositiveIntegerField('المدة (يوم)')
+    start_date = models.DateField('بداية الضمان')
+    end_date = models.DateField('نهاية الضمان')
+    notes = models.CharField('ملاحظات', max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['end_date', 'id']
+        verbose_name = 'ضمان'
+        verbose_name_plural = 'الضمانات'
+
+    def active_on(self, day=None):
+        day = day or timezone.localdate()
+        return self.start_date <= day <= self.end_date
+
+
+class WarrantyClaim(models.Model):
+    class Decision(models.TextChoices):
+        PENDING = 'pending', 'لسه متقرّرش'
+        ACCEPTED = 'accepted', 'مقبول'
+        REJECTED = 'rejected', 'مرفوض'
+
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='warranty_claims')
+    warranty = models.ForeignKey(Warranty, on_delete=models.PROTECT, related_name='claims')
+    complaint = models.TextField('الشكوى', blank=True)
+    within_warranty = models.BooleanField('داخل مدة الضمان وقت الشكوى')
+    decision = models.CharField('القرار', max_length=10, choices=Decision.choices, default=Decision.PENDING)
+    reason = models.TextField('سبب القرار', blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'مطالبة ضمان'
+        verbose_name_plural = 'مطالبات الضمان'
