@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAddons } from './addons'
 import api from '../api/client'
 
 const T = {
@@ -123,6 +124,7 @@ function Row({ left, right, sub }) {
 }
 
 export default function StatsPanel() {
+  const { addons } = useAddons()
   const { i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const L = T[isAr ? 'ar' : 'en']
@@ -177,13 +179,15 @@ export default function StatsPanel() {
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Card label={L.revenue} value={`${money(data.revenue)} ${L.egp}`}
                   sub={`${L.labor} ${money(data.labor_revenue)} · ${L.partsRev} ${money(data.parts_revenue)}`} />
-                <Card label={L.profit} value={`${money(data.profit)} ${L.egp}`}
-                  sub={`${L.partsCost} ${money(data.parts_cost)}`} tone="border-green-300 dark:border-green-900" />
+                {addons.accounting && (
+                  <Card label={L.profit} value={`${money(data.profit)} ${L.egp}`}
+                    sub={`${L.partsCost} ${money(data.parts_cost)}`} tone="border-green-300 dark:border-green-900" />
+                )}
                 <Card label={L.collected} value={`${money(data.collected)} ${L.egp}`} />
                 <Card label={L.closed} value={data.closed_orders}
                   sub={`${L.average} ${money(data.average_order)} ${L.egp}`} />
               </div>
-              <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">{L.profitNote}</p>
+              {addons.accounting && <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">{L.profitNote}</p>}
 
               <Box title={L.perDay}>
                 {data.revenue_by_day.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
@@ -211,17 +215,19 @@ export default function StatsPanel() {
                     <Row key={p.name} left={p.name} sub={`${p.quantity} ${L.pieces}`} right={`${money(p.revenue)} ${L.egp}`} />
                   ))}
                 </Box>
-                <Box title={L.technicians} note={L.techNote}>
-                  {data.technicians.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
-                  {data.technicians.map((t) => (
-                    <Row
-                      key={t.name}
-                      left={t.name === 'من غير فني' ? L.noTech : t.name}
-                      sub={`${t.orders} ${L.orders} · ${L.avgDays} ${t.avg_days}`}
-                      right={`${money(t.revenue)} ${L.egp}`}
-                    />
-                  ))}
-                </Box>
+                {addons.technicians && (
+                  <Box title={L.technicians} note={L.techNote}>
+                    {data.technicians.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
+                    {data.technicians.map((t) => (
+                      <Row
+                        key={t.name}
+                        left={t.name === 'من غير فني' ? L.noTech : t.name}
+                        sub={`${t.orders} ${L.orders} · ${L.avgDays} ${t.avg_days}`}
+                        right={`${money(t.revenue)} ${L.egp}`}
+                      />
+                    ))}
+                  </Box>
+                )}
                 <Box
                   title={L.repeat}
                   note={data.customers_with_closed_orders ? L.repeatCount(data.repeat_customer_count, data.customers_with_closed_orders) : null}
