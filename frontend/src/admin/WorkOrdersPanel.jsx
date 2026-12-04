@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 
@@ -310,6 +310,120 @@ export default function WorkOrdersPanel({ openId = null }) {
     setForm({ ...form, customer: id, vehicle: mine.length === 1 ? String(mine[0].id) : '' })
   }
 
+  const AL = i18n.language === 'ar' ? 'إجراء' : 'Actions'
+  const renderDetail = (o) => (
+      selected?.id === o.id && (
+        <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-bold text-slate-500">{L.status}</label>
+              <select className={inputClass} value={selected.status} onChange={(e) => patch({ status: e.target.value })}>
+                {[selected.status, ...(selected.allowed_next || [])].map((s) => (
+                  <option key={s} value={s}>{L.statusLabels?.[s] || L.filters?.[s] || s}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500">{L.technician}</label>
+              <input
+                className={inputClass}
+                defaultValue={selected.technician}
+                onBlur={(e) => e.target.value !== selected.technician && patch({ technician: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500">{L.complaint}</label>
+              <textarea
+                className={inputClass}
+                rows={2}
+                defaultValue={selected.complaint}
+                onBlur={(e) => e.target.value !== selected.complaint && patch({ complaint: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500">{L.diagnosis}</label>
+              <textarea
+                className={inputClass}
+                rows={2}
+                defaultValue={selected.diagnosis}
+                onBlur={(e) => e.target.value !== selected.diagnosis && patch({ diagnosis: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <h4 className="mt-5 text-sm font-black">{L.items}</h4>
+          <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
+            <tbody>
+              {selected.items.map((it) => (
+                <tr key={it.id} className="border-b border-slate-100 dark:border-slate-800">
+                  <td className="py-1.5">{it.description}</td>
+                  <td className="py-1.5 text-center">{Number(it.quantity)}</td>
+                  <td className="py-1.5 text-end">{Number(it.unit_price).toLocaleString()}</td>
+                  <td className="py-1.5 text-end font-bold">{Number(it.total).toLocaleString()}</td>
+                  <td className="py-1.5 text-end">
+                    <button onClick={() => removeItem(it.id)} className="text-xs text-red-500">{L.delete}</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
+            <input className={`${inputClass} w-24`} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
+            <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
+            <button onClick={addItem} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addItem}</button>
+          </div>
+
+          <h4 className="mt-5 text-sm font-black">{L.parts}</h4>
+          <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
+            <tbody>
+              {selected.part_usages.map((u) => (
+                <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800">
+                  <td className="py-1.5">
+                    {u.part_name}
+                    {u.returned_at && (
+                      <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {L.returned}
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-1.5 text-center">{u.quantity}</td>
+                  <td className="py-1.5 text-end">{Number(u.unit_price).toLocaleString()}</td>
+                  <td className="py-1.5 text-end font-bold">{Number(u.total).toLocaleString()}</td>
+                  <td className="py-1.5 text-end">
+                    <button onClick={() => removePart(u.id)} className="text-xs text-red-500">{L.delete}</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <select className={`${inputClass} sm:w-72`} value={partForm.part} onChange={(e) => setPartForm({ ...partForm, part: e.target.value })}>
+              <option value="">{L.part}</option>
+              {parts.map((p) => (
+                <option key={p.id} value={p.id}>{p.name_ar} — {L.stock} {p.stock_qty}</option>
+              ))}
+            </select>
+            <input className={`${inputClass} w-24`} type="number" min="1" value={partForm.quantity} onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })} />
+            <button onClick={addPart} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
+            <div className="flex flex-wrap gap-4">
+              <span>{L.labor}: <b>{Number(selected.labor_total).toLocaleString()}</b></span>
+              <span>{L.partsTotal}: <b>{Number(selected.parts_total).toLocaleString()}</b></span>
+              <span>{L.subtotal}: <b>{Number(selected.subtotal).toLocaleString()}</b></span>
+              <span className="text-base">{L.grand}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
+            </div>
+            <button onClick={makeInvoice} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
+              {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
+            </button>
+          </div>
+          {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
+        </div>
+      )
+  )
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -370,7 +484,7 @@ export default function WorkOrdersPanel({ openId = null }) {
       {state === 'error' && <p className="mt-6 text-sm text-red-500">{L.error}</p>}
       {state === 'ready' && orders.length === 0 && <p className="mt-6 text-sm text-slate-500">{L.empty}</p>}
 
-      <div className="mt-4 grid gap-2">
+      <div className="mt-4 grid gap-2 lg:hidden">
         {orders.map((o) => (
           <div key={o.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -394,118 +508,52 @@ export default function WorkOrdersPanel({ openId = null }) {
               </div>
             </div>
 
-            {selected?.id === o.id && (
-              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="text-xs font-bold text-slate-500">{L.status}</label>
-                    <select className={inputClass} value={selected.status} onChange={(e) => patch({ status: e.target.value })}>
-                      {[selected.status, ...(selected.allowed_next || [])].map((s) => (
-                        <option key={s} value={s}>{L.statusLabels?.[s] || L.filters?.[s] || s}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500">{L.technician}</label>
-                    <input
-                      className={inputClass}
-                      defaultValue={selected.technician}
-                      onBlur={(e) => e.target.value !== selected.technician && patch({ technician: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500">{L.complaint}</label>
-                    <textarea
-                      className={inputClass}
-                      rows={2}
-                      defaultValue={selected.complaint}
-                      onBlur={(e) => e.target.value !== selected.complaint && patch({ complaint: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500">{L.diagnosis}</label>
-                    <textarea
-                      className={inputClass}
-                      rows={2}
-                      defaultValue={selected.diagnosis}
-                      onBlur={(e) => e.target.value !== selected.diagnosis && patch({ diagnosis: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <h4 className="mt-5 text-sm font-black">{L.items}</h4>
-                <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
-                  <tbody>
-                    {selected.items.map((it) => (
-                      <tr key={it.id} className="border-b border-slate-100 dark:border-slate-800">
-                        <td className="py-1.5">{it.description}</td>
-                        <td className="py-1.5 text-center">{Number(it.quantity)}</td>
-                        <td className="py-1.5 text-end">{Number(it.unit_price).toLocaleString()}</td>
-                        <td className="py-1.5 text-end font-bold">{Number(it.total).toLocaleString()}</td>
-                        <td className="py-1.5 text-end">
-                          <button onClick={() => removeItem(it.id)} className="text-xs text-red-500">{L.delete}</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
-                  <input className={`${inputClass} w-24`} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
-                  <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
-                  <button onClick={addItem} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addItem}</button>
-                </div>
-
-                <h4 className="mt-5 text-sm font-black">{L.parts}</h4>
-                <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
-                  <tbody>
-                    {selected.part_usages.map((u) => (
-                      <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800">
-                        <td className="py-1.5">
-                          {u.part_name}
-                          {u.returned_at && (
-                            <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                              {L.returned}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-1.5 text-center">{u.quantity}</td>
-                        <td className="py-1.5 text-end">{Number(u.unit_price).toLocaleString()}</td>
-                        <td className="py-1.5 text-end font-bold">{Number(u.total).toLocaleString()}</td>
-                        <td className="py-1.5 text-end">
-                          <button onClick={() => removePart(u.id)} className="text-xs text-red-500">{L.delete}</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <select className={`${inputClass} sm:w-72`} value={partForm.part} onChange={(e) => setPartForm({ ...partForm, part: e.target.value })}>
-                    <option value="">{L.part}</option>
-                    {parts.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name_ar} — {L.stock} {p.stock_qty}</option>
-                    ))}
-                  </select>
-                  <input className={`${inputClass} w-24`} type="number" min="1" value={partForm.quantity} onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })} />
-                  <button onClick={addPart} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
-                </div>
-
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
-                  <div className="flex flex-wrap gap-4">
-                    <span>{L.labor}: <b>{Number(selected.labor_total).toLocaleString()}</b></span>
-                    <span>{L.partsTotal}: <b>{Number(selected.parts_total).toLocaleString()}</b></span>
-                    <span>{L.subtotal}: <b>{Number(selected.subtotal).toLocaleString()}</b></span>
-                    <span className="text-base">{L.grand}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
-                  </div>
-                  <button onClick={makeInvoice} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
-                    {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
-                  </button>
-                </div>
-                {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
-              </div>
-            )}
+            {renderDetail(o)}
           </div>
         ))}
+      </div>
+
+      <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+            <tr>
+              <th className="px-4 py-2.5 text-start">{L.number}</th>
+              <th className="px-4 py-2.5 text-start">{L.customer}</th>
+              <th className="px-4 py-2.5 text-start">{L.vehicle}</th>
+              <th className="px-4 py-2.5 text-start">{L.technician}</th>
+              <th className="px-4 py-2.5 text-start">{L.status}</th>
+              <th className="px-4 py-2.5 text-start">{L.total}</th>
+              <th className="px-4 py-2.5 text-start">{AL}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map((o) => (
+              <Fragment key={o.id}>
+                <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
+                  <td className="px-4 py-3 font-black">{o.number}</td>
+                  <td className="px-4 py-3 font-semibold">{o.customer_name}</td>
+                  <td className="px-4 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi></td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{o.technician || '—'}</td>
+                  <td className="px-4 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{o.status_label}</span></td>
+                  <td className="px-4 py-3 font-bold whitespace-nowrap">{Number(o.total).toLocaleString()} EGP</td>
+                  <td className="px-4 py-3 text-end">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        onClick={() => { setNotice(''); setSelected(selected?.id === o.id ? null : o); refreshSelected(o.id) }}
+                        className="min-h-9 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
+                      >
+                        {selected?.id === o.id ? L.close : L.details}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                {selected?.id === o.id && (
+                  <tr className="bg-slate-50/60 dark:bg-slate-900/40"><td colSpan={7} className="px-4 pb-4">{renderDetail(o)}</td></tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )

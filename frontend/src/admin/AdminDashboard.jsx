@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import BookingsPanel from './BookingsPanel'
@@ -68,8 +69,9 @@ function LoginForm({ onLogin }) {
   )
 }
 
-export default function AdminDashboard() {
-  const { t } = useTranslation()
+export default function AdminDashboard({ theme, onToggleTheme }) {
+  const { t, i18n } = useTranslation()
+  const isAr = i18n.language === 'ar'
   const [auth, setAuth] = useState('checking')
   const [openOrderId, setOpenOrderId] = useState(null)
   const [role, setRole] = useState('staff')
@@ -130,8 +132,78 @@ export default function AdminDashboard() {
       : []),
   ]
 
+  const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
+  const groups = [
+    { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'bookings', 'reminders'] },
+    { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
+    { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'stats'] },
+    { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'content', 'services', 'gallery'] },
+    { label: isAr ? 'الإدارة' : 'Admin', keys: ['settings', 'audit'] },
+  ]
+    .map((g) => ({ ...g, items: g.keys.map((k) => byKey[k]).filter(Boolean) }))
+    .filter((g) => g.items.length > 0)
+  const toggleLang = () => {
+    const next = isAr ? 'en' : 'ar'
+    i18n.changeLanguage(next)
+    localStorage.setItem('lang', next)
+  }
+
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10">
+    <section className="mx-auto max-w-6xl px-4 py-10 lg:flex lg:max-w-7xl lg:items-start lg:gap-8">
+      <aside className="sticky top-6 hidden w-56 shrink-0 lg:block">
+        <p className="px-3 text-lg font-black">{isAr ? 'وهدان موتورز' : 'Wahdan Motors'}</p>
+        <Link
+          to="/"
+          className="mt-1 inline-flex min-h-11 items-center px-3 text-sm font-semibold text-orange-700 hover:underline dark:text-amber-400"
+        >
+          {isAr ? 'شوف الموقع' : 'View site'}
+        </Link>
+        <nav className="mt-3 grid gap-4" aria-label={isAr ? 'أقسام لوحة التحكم' : 'Dashboard sections'}>
+          {groups.map((g) => (
+            <div key={g.label}>
+              <p className="px-3 text-xs font-bold text-slate-500 dark:text-slate-400">{g.label}</p>
+              <div className="mt-1 grid gap-1">
+                {g.items.map((tb) => (
+                  <button
+                    key={tb.key}
+                    onClick={() => setTab(tb.key)}
+                    aria-current={tab === tb.key ? 'page' : undefined}
+                    className={`min-h-11 rounded-lg px-3 py-2 text-start text-sm font-bold transition ${
+                      tab === tb.key
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {tb.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+        <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <button
+            onClick={toggleLang}
+            className="min-h-11 min-w-11 rounded-lg border border-slate-300 px-3 text-sm font-bold dark:border-slate-700"
+          >
+            {isAr ? 'EN' : 'عربي'}
+          </button>
+          <button
+            onClick={onToggleTheme}
+            aria-label="toggle theme"
+            className="min-h-11 min-w-11 rounded-lg border border-slate-300 px-3 text-sm font-bold dark:border-slate-700"
+          >
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
+          <button
+            onClick={logout}
+            className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+          >
+            {t('admin.logout')}
+          </button>
+        </div>
+      </aside>
+      <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {['workOrders', 'parts', 'invoices'].includes(tab) ? (
           <span className="text-sm font-bold text-slate-500">{t('admin.title_' + tab)}</span>
@@ -140,13 +212,13 @@ export default function AdminDashboard() {
         )}
         <button
           onClick={logout}
-          className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+          className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 lg:hidden dark:border-slate-700 dark:hover:bg-slate-800"
         >
           {t('admin.logout')}
         </button>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
+      <div className="mt-6 flex flex-wrap gap-1 border-b lg:hidden border-slate-200 dark:border-slate-800">
         {tabs.map((tb) => (
           <button
             key={tb.key}
@@ -182,6 +254,7 @@ export default function AdminDashboard() {
       {tab === 'services' && <ServicesPanel />}
       {tab === 'gallery' && <GalleryPanel />}
       {tab === 'settings' && <SettingsPanel />}
+      </div>
     </section>
   )
 }

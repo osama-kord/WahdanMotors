@@ -89,7 +89,9 @@ export default function App() {
         Demo preview — all data is sample data
       </div>}
       {!hideNavbar && (
-        <Navbar theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+        <div className={location.pathname.startsWith('/admin') ? 'contents lg:hidden' : 'contents'}>
+          <Navbar theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+        </div>
       )}
       <main className="flex-1">
         <Routes>
@@ -97,7 +99,7 @@ export default function App() {
           <Route path="/services"  element={<Services />} />
           <Route path="/booking"   element={<Booking />} />
           <Route path="/contact"   element={<Contact />} />
-          <Route path="/admin"     element={<AdminDashboard />} />
+          <Route path="/admin"     element={<AdminDashboard theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />} />
           <Route path="/login"     element={<Login />} />
           <Route path="/invoice/:token" element={<PublicInvoice />} />
           <Route path="*" element={<NotFound />} />
