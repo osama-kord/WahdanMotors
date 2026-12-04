@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 
@@ -230,6 +230,55 @@ export default function InvoicesPanel() {
     }
   }
 
+  const AL = i18n.language === 'ar' ? 'إجراء' : 'Actions'
+  const VL = i18n.language === 'ar' ? 'العربية' : 'Vehicle'
+  const renderDetail = (inv) => (
+      selected?.id === inv.id && (
+        <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <h4 className="text-sm font-black">{L.lines}</h4>
+          <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
+            <tbody>
+              {selected.lines.map((l) => (
+                <tr key={l.id} className="border-b border-slate-100 dark:border-slate-800">
+                  <td className="py-1.5">{l.description}</td>
+                  <td className="py-1.5 text-center">{Number(l.quantity)}</td>
+                  <td className="py-1.5 text-end">{Number(l.unit_price).toLocaleString()}</td>
+                  <td className="py-1.5 text-end font-bold">{Number(l.total).toLocaleString()}</td>
+                  <td className="py-1.5 text-end">
+                    <button onClick={() => removeLine(l.id)} className="text-xs text-red-500">{L.delete}</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
+            <input className={`${inputClass} w-24`} type="number" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
+            <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={lineForm.unit_price} onChange={(e) => setLineForm({ ...lineForm, unit_price: e.target.value })} />
+            <button onClick={addLine} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addLine}</button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
+            <div className="flex flex-wrap gap-4">
+              <span>{L.subtotal}: <b>{Number(selected.subtotal).toLocaleString()}</b></span>
+              <span>{L.tax}: <b>{Number(selected.tax_amount).toLocaleString()}</b></span>
+              <span className="text-base">{L.total}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
+              <span>{L.paid}: <b>{Number(selected.amount_paid).toLocaleString()}</b></span>
+              <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{Number(selected.balance).toLocaleString()}</b></span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+              <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
+              {selected.status === 'draft' && (
+                <button onClick={() => setStatus('sent')} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
+              )}
+            </div>
+          </div>
+          {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
+        </div>
+      )
+  )
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -271,7 +320,7 @@ export default function InvoicesPanel() {
       {state === 'error' && <p className="mt-4 text-sm text-red-500">{L.error}</p>}
       {state === 'ready' && invoices.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
 
-      <div className="mt-4 grid gap-2">
+      <div className="mt-4 grid gap-2 lg:hidden">
         {invoices.map((inv) => (
           <div key={inv.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -311,52 +360,61 @@ export default function InvoicesPanel() {
               </div>
             </div>
 
-            {selected?.id === inv.id && (
-              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <h4 className="text-sm font-black">{L.lines}</h4>
-                <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
-                  <tbody>
-                    {selected.lines.map((l) => (
-                      <tr key={l.id} className="border-b border-slate-100 dark:border-slate-800">
-                        <td className="py-1.5">{l.description}</td>
-                        <td className="py-1.5 text-center">{Number(l.quantity)}</td>
-                        <td className="py-1.5 text-end">{Number(l.unit_price).toLocaleString()}</td>
-                        <td className="py-1.5 text-end font-bold">{Number(l.total).toLocaleString()}</td>
-                        <td className="py-1.5 text-end">
-                          <button onClick={() => removeLine(l.id)} className="text-xs text-red-500">{L.delete}</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
-                  <input className={`${inputClass} w-24`} type="number" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
-                  <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={lineForm.unit_price} onChange={(e) => setLineForm({ ...lineForm, unit_price: e.target.value })} />
-                  <button onClick={addLine} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addLine}</button>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
-                  <div className="flex flex-wrap gap-4">
-                    <span>{L.subtotal}: <b>{Number(selected.subtotal).toLocaleString()}</b></span>
-                    <span>{L.tax}: <b>{Number(selected.tax_amount).toLocaleString()}</b></span>
-                    <span className="text-base">{L.total}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
-                    <span>{L.paid}: <b>{Number(selected.amount_paid).toLocaleString()}</b></span>
-                    <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{Number(selected.balance).toLocaleString()}</b></span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
-                    <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
-                    {selected.status === 'draft' && (
-                      <button onClick={() => setStatus('sent')} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
-                    )}
-                  </div>
-                </div>
-                {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
-              </div>
-            )}
+            {renderDetail(inv)}
           </div>
         ))}
+      </div>
+
+      <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+            <tr>
+              <th className="px-4 py-2.5 text-start">{L.number}</th>
+              <th className="px-4 py-2.5 text-start">{L.customer}</th>
+              <th className="px-4 py-2.5 text-start">{VL}</th>
+              <th className="px-4 py-2.5 text-start">{L.issued}</th>
+              <th className="px-4 py-2.5 text-start">{L.status}</th>
+              <th className="px-4 py-2.5 text-start">{L.total}</th>
+              <th className="px-4 py-2.5 text-start">{L.balance}</th>
+              <th className="px-4 py-2.5 text-start">{AL}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {invoices.map((inv) => (
+              <Fragment key={inv.id}>
+                <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
+                  <td className="px-4 py-3 font-black">{inv.number}</td>
+                  <td className="px-4 py-3"><span className="font-semibold">{inv.customer_name}</span>{inv.work_order_number && <span className="ms-2 text-xs text-slate-500">({inv.work_order_number})</span>}</td>
+                  <td className="px-4 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
+                  <td className="px-4 py-3"><bdi dir="ltr" className="whitespace-nowrap text-xs text-slate-500">{inv.issued_at}</bdi></td>
+                  <td className="px-4 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span></td>
+                  <td className="px-4 py-3 font-bold whitespace-nowrap">{Number(inv.total).toLocaleString()} EGP</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-400">—</span>}</td>
+                  <td className="px-4 py-3 text-end">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button onClick={() => open(inv)} className="min-h-9 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
+                        {selected?.id === inv.id ? L.close : L.details}
+                      </button>
+                      {inv.public_token && (
+                        <a href={`/invoice/${inv.public_token}`} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
+                          {L.print}
+                        </a>
+                      )}
+                      {inv.public_token && (
+                        <button onClick={() => shareWhatsApp(inv)} className="min-h-9 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">
+                          {L.share}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+                {selected?.id === inv.id && (
+                  <tr className="bg-slate-50/60 dark:bg-slate-900/40"><td colSpan={8} className="px-4 pb-4">{renderDetail(inv)}</td></tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )

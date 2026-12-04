@@ -138,7 +138,7 @@ export default function Footer() {
             </p>
             <Link
               to="/booking"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-700 to-orange-800 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-amber-500/20 transition hover:scale-105"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-orange-700 to-orange-800 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-amber-500/20 transition hover:scale-105"
             >
               <FontAwesomeIcon icon={faScrewdriverWrench} />
               {t('landing.ctaPrimary')}

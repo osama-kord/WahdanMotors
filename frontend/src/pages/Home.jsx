@@ -364,7 +364,7 @@ export default function Home() {
                   )}
                   <Link
                     to={`/booking?service=${s.id}`}
-                    className="mt-5 inline-flex items-center gap-2 font-bold text-orange-700 transition-all hover:gap-3 dark:text-amber-400"
+                    className="mt-5 inline-flex min-h-11 items-center gap-2 font-bold text-orange-700 transition-all hover:gap-3 dark:text-amber-400"
                   >
                     {t('services.book')}
                     <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} className="text-xs" />
