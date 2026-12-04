@@ -102,9 +102,19 @@ def spa(request, *args, **kwargs):
         if candidate and candidate.is_file():
             content_type, _ = mimetypes.guess_type(str(candidate))
             return FileResponse(open(candidate, 'rb'), content_type=content_type or 'application/octet-stream')
-    return HttpResponse(index.read_bytes(), content_type='text/html')
+    from sitecontent.seo import inject_head, is_known_route
+
+    known = is_known_route(request.path)
+    return HttpResponse(inject_head(index.read_bytes(), request, known), content_type='text/html',
+                        status=200 if known else 404)
 
 
+from sitecontent.seo import robots_txt, sitemap_xml
+
+urlpatterns += [
+    path('robots.txt', robots_txt),
+    path('sitemap.xml', sitemap_xml),
+]
 urlpatterns += [re_path(r'^(?!api/|django-admin/|static/|media/).*$', spa)]
 
 if settings.DEBUG:

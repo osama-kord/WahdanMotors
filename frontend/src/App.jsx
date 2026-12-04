@@ -11,10 +11,19 @@ import Booking from './pages/Booking'
 import Contact from './pages/Contact'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import NotFound from './pages/NotFound'
 import PublicInvoice from './pages/PublicInvoice'
 import Services from './pages/Services'
 
 const NO_FOOTER_PATHS = ['/login', '/admin', '/invoice']
+const TITLES = {
+  '/': 'وهدان موتورز | ورشة صيانة سيارات',
+  '/services': 'خدمات الورشة | وهدان موتورز',
+  '/booking': 'احجز موعد صيانة | وهدان موتورز',
+  '/contact': 'الموقع والتواصل | وهدان موتورز',
+  '/admin': 'لوحة التحكم | وهدان موتورز',
+  '/login': 'دخول | وهدان موتورز',
+}
 const NO_BAR_PATHS = ['/login', '/admin', '/invoice']
 const NO_NAVBAR_PATHS = ['/login', '/invoice']
 
@@ -34,6 +43,13 @@ export default function App() {
       window.removeEventListener('site-info-change', load)
     }
   }, [i18n.language])
+
+  // العنوان بيتغيّر مع كل صفحة (السيرفر بيحطه في أول تحميل)
+  useEffect(() => {
+    const path = location.pathname.replace(/\/+$/, '') || '/'
+    const known = TITLES[path] || (path.startsWith('/invoice/') ? 'فاتورة | وهدان موتورز' : null)
+    document.title = known || 'الصفحة مش موجودة | وهدان موتورز'
+  }, [location.pathname])
 
   // البانر التجريبي ظاهر ومحركات البحث ممنوعة لحد ما "الموقع جاهز للنشر" يتشغّل
   const published = site?.published === true
@@ -84,6 +100,7 @@ export default function App() {
           <Route path="/admin"     element={<AdminDashboard />} />
           <Route path="/login"     element={<Login />} />
           <Route path="/invoice/:token" element={<PublicInvoice />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       {!hideFooter && <Footer />}
