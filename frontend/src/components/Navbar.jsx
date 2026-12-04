@@ -59,7 +59,7 @@ export default function Navbar({ theme, onToggleTheme }) {
   const linkClass = ({ isActive }) =>
     `relative block rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
       isActive
-        ? 'bg-amber-500 text-white shadow-md shadow-amber-200 dark:shadow-amber-900/30'
+        ? 'bg-orange-700 text-white shadow-md shadow-amber-200 dark:shadow-amber-900/30'
         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
     }`
 
@@ -93,7 +93,7 @@ export default function Navbar({ theme, onToggleTheme }) {
         <div className="flex items-center gap-1.5">
           <button
             onClick={toggleLang}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-700 dark:hover:bg-amber-900/20"
+            className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-700 dark:hover:bg-amber-900/20"
           >
             {i18n.language === 'ar' ? 'EN' : 'عربي'}
           </button>
@@ -101,7 +101,7 @@ export default function Navbar({ theme, onToggleTheme }) {
           <button
             onClick={onToggleTheme}
             aria-label="toggle theme"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-700 dark:hover:bg-amber-900/20"
+            className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-700 dark:hover:bg-amber-900/20"
           >
             <FontAwesomeIcon icon={theme === 'dark' ? faSun : faMoon} />
           </button>
@@ -109,7 +109,7 @@ export default function Navbar({ theme, onToggleTheme }) {
           <button
             onClick={() => setOpen(!open)}
             aria-label="menu"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 md:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition hover:border-amber-300"
+            className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 md:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition hover:border-amber-300"
           >
             <FontAwesomeIcon icon={open ? faXmark : faBars} />
           </button>

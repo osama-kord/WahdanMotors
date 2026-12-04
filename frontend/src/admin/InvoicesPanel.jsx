@@ -261,7 +261,7 @@ export default function InvoicesPanel() {
           <button
             key={f || 'all'}
             onClick={() => setFilter(f)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+            className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
           >
             {f ? (L.filters?.[f] || f) : L.all}
           </button>
@@ -277,16 +277,16 @@ export default function InvoicesPanel() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="font-black">{inv.number}</span>
-                <span className="mx-2 text-slate-400">|</span>
+                <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <span className="font-semibold">{inv.customer_name}</span>
                 {inv.work_order_number && <span className="ms-2 text-xs text-slate-500">({inv.work_order_number})</span>}
-                {inv.vehicle_label && <span className="ms-2 text-xs text-slate-500">{inv.vehicle_label}</span>}
-                <span className="ms-2 text-xs text-slate-500">{inv.issued_at}</span>
+                {inv.vehicle_label && <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="ms-2 inline-block whitespace-nowrap text-xs text-slate-500">{inv.vehicle_label}</bdi>}
+                <bdi dir="ltr" className="ms-2 inline-block whitespace-nowrap text-xs text-slate-500">{inv.issued_at}</bdi>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span>
                 <span className="text-sm font-bold">{Number(inv.total).toLocaleString()} EGP</span>
-                {Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-500">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
+                {Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-700 dark:text-red-400">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
                 <button onClick={() => open(inv)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
                   {selected?.id === inv.id ? L.close : L.details}
                 </button>
@@ -303,7 +303,7 @@ export default function InvoicesPanel() {
                 {inv.public_token && (
                   <button
                     onClick={() => shareWhatsApp(inv)}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
                   >
                     {L.share}
                   </button>
@@ -342,17 +342,17 @@ export default function InvoicesPanel() {
                     <span>{L.tax}: <b>{Number(selected.tax_amount).toLocaleString()}</b></span>
                     <span className="text-base">{L.total}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
                     <span>{L.paid}: <b>{Number(selected.amount_paid).toLocaleString()}</b></span>
-                    <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-500' : 'text-emerald-600'}>{Number(selected.balance).toLocaleString()}</b></span>
+                    <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{Number(selected.balance).toLocaleString()}</b></span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
-                    <button onClick={pay} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">{L.pay}</button>
+                    <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
                     {selected.status === 'draft' && (
                       <button onClick={() => setStatus('sent')} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
                     )}
                   </div>
                 </div>
-                {notice && <p className="mt-2 text-sm font-semibold text-amber-600">{notice}</p>}
+                {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
               </div>
             )}
           </div>

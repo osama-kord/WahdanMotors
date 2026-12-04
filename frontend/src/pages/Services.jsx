@@ -50,7 +50,7 @@ export default function Services() {
             className="animate-fade-up group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-amber-300 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 dark:hover:border-amber-700"
           >
             <div className="mb-4 flex items-center justify-between">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-600 transition-transform duration-300 group-hover:scale-110 dark:bg-amber-900/50 dark:text-amber-300">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-orange-700 transition-transform duration-300 group-hover:scale-110 dark:bg-amber-900/50 dark:text-amber-300">
                 <FontAwesomeIcon icon={faScrewdriverWrench} className="text-lg" />
               </div>
               {s.price && (

@@ -260,7 +260,7 @@ export default function SettingsPanel() {
         <p className="text-xs text-slate-500">{L.slotNote}</p>
 
         {msg && (
-          <p className={`text-sm font-semibold ${errors && Object.keys(errors).length ? 'text-red-500' : 'text-emerald-600'}`}>
+          <p className={`text-sm font-semibold ${errors && Object.keys(errors).length ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
             {msg}
           </p>
         )}

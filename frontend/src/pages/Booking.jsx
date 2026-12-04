@@ -186,7 +186,7 @@ export default function Booking() {
               href={waHref}
               target="_blank"
               rel="noreferrer"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-2.5 font-bold text-white hover:bg-green-700"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 font-bold text-white hover:bg-emerald-800"
             >
               {t('booking.sendWhatsapp')}
             </a>
@@ -209,7 +209,7 @@ export default function Booking() {
     <div>
       <label className="mb-1 block text-sm font-semibold">
         {label}
-        {required && <span className="text-red-500"> *</span>}
+        {required && <span className="text-red-700 dark:text-red-400"> *</span>}
       </label>
       <input className={inputClass} value={form[key]} onChange={set(key)} {...props} />
       {hint && !errors[key] && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
@@ -226,7 +226,7 @@ export default function Booking() {
         <div className="sm:col-span-2">
           <label className="mb-1 block text-sm font-semibold">
             {t('booking.service')}
-            <span className="text-red-500"> *</span>
+            <span className="text-red-700 dark:text-red-400"> *</span>
           </label>
           <select className={inputClass} value={form.service} onChange={set('service')}>
             <option value="">{t('booking.chooseService')}</option>
@@ -243,7 +243,7 @@ export default function Booking() {
         <div className="sm:col-span-2">
           <label className="mb-1 block text-sm font-semibold">
             {t('booking.time')}
-            <span className="text-red-500"> *</span>
+            <span className="text-red-700 dark:text-red-400"> *</span>
           </label>
           {!form.preferred_date && (
             <p className="text-sm text-slate-500">{isAr ? 'اختار التاريخ الأول عشان نشوف المواعيد المتاحة' : 'Pick the date first to see open slots'}</p>
@@ -270,10 +270,10 @@ export default function Booking() {
                       onClick={() => setForm({ ...form, preferred_time: s.time })}
                       className={`rounded-xl border px-4 py-2 text-sm font-bold transition ${
                         selected
-                          ? 'border-amber-500 bg-amber-500 text-white'
+                          ? 'border-amber-500 bg-orange-700 text-white'
                           : s.available
                             ? 'border-slate-300 hover:border-amber-500 dark:border-slate-700'
-                            : 'cursor-not-allowed border-slate-200 text-slate-400 line-through dark:border-slate-800'
+                            : 'cursor-not-allowed border-slate-200 text-slate-500 dark:text-slate-400 line-through dark:border-slate-800'
                       }`}
                     >
                       {s.time}

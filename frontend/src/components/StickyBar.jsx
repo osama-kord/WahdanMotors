@@ -31,7 +31,7 @@ export default function StickyBar({ site }) {
           {isAr ? 'واتساب' : 'WhatsApp'}
         </a>
       )}
-      <Link to="/booking" className={`${item} bg-amber-500 text-white`}>
+      <Link to="/booking" className={`${item} bg-orange-700 text-white`}>
         <FontAwesomeIcon icon={faCalendarCheck} />
         {isAr ? 'احجز' : 'Book'}
       </Link>

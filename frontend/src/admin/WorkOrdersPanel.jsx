@@ -359,7 +359,7 @@ export default function WorkOrdersPanel({ openId = null }) {
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+            className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
           >
             {f === 'active' ? L.active : f === 'open' ? L.openOnly : f === 'all' ? L.none : (L.filters?.[f] || f)}
           </button>
@@ -376,10 +376,10 @@ export default function WorkOrdersPanel({ openId = null }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="font-black">{o.number}</span>
-                <span className="mx-2 text-slate-400">|</span>
+                <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <span className="font-semibold">{o.customer_name}</span>
-                <span className="mx-2 text-slate-400">|</span>
-                <span className="text-sm text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</span>
+                <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
+                <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="inline-block whitespace-nowrap text-sm text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi>
                 {o.technician && <span className="ms-2 text-xs text-slate-500">({o.technician})</span>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -497,11 +497,11 @@ export default function WorkOrdersPanel({ openId = null }) {
                     <span>{L.subtotal}: <b>{Number(selected.subtotal).toLocaleString()}</b></span>
                     <span className="text-base">{L.grand}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
                   </div>
-                  <button onClick={makeInvoice} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                  <button onClick={makeInvoice} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
                     {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
                   </button>
                 </div>
-                {notice && <p className="mt-2 text-sm font-semibold text-amber-600">{notice}</p>}
+                {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
               </div>
             )}
           </div>

@@ -132,7 +132,7 @@ export default function RemindersPanel() {
                   href={waLink(c.phone, reminderMsg(c))}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-700"
+                  className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
                 >
                   {t('reminders.openWhatsApp')}
                 </a>
