@@ -595,6 +595,8 @@ class WorkshopSettings(models.Model):
     addon_technicians = models.BooleanField('الفنيين والمهام ومراجعة الجودة', default=False)
     addon_accounting = models.BooleanField('الحسابات والمشتريات والأرباح', default=False)
     addon_warranty = models.BooleanField('الضمان وما بعد البيع', default=False)
+    addon_stats = models.BooleanField('الإحصائيات', default=False)
+    addon_audit = models.BooleanField('سجل المراجعة', default=False)
 
     class Meta:
         verbose_name = 'إعدادات الورشة'

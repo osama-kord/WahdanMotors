@@ -225,3 +225,20 @@ class WorkflowTests(Base):
         self.assertEqual(Warranty.objects.filter(work_order_id=wid).count(), 2)
         self.part.refresh_from_db()
         self.assertEqual(self.part.stock_qty, 8)
+
+
+class StatsAuditAddonTests(Base):
+    def test_both_off_by_default_and_switchable(self):
+        f = flags()
+        self.assertFalse(f['stats'])
+        self.assertFalse(f['audit'])
+        for key in ('stats', 'audit'):
+            res = self.client.patch('/api/admin/addons/', {'addons': {key: True}}, format='json')
+            self.assertTrue(res.data['addons'][key])
+
+    def test_audit_keeps_recording_while_screen_is_off(self):
+        self.assertFalse(flags()['audit'])
+        before = AuditLog.objects.count()
+        self.client.patch('/api/admin/addons/', {'addons': {'warranty': True}}, format='json')
+        self.assertEqual(AuditLog.objects.count(), before + 1)
+        self.assertEqual(AuditLog.objects.filter(action='addon_toggle').count(), 1)
