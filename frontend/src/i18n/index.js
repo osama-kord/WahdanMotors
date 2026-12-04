@@ -194,7 +194,7 @@ const resources = {
         empty: 'لا يوجد أشخاص في قائمة المفضلة — أضف أول شخص',
       },
       reminders: {
-        subtitle: 'العملاء اللي موعد صيانتهم خلال 30 يوم — ابعتلهم تذكير واتساب بكليك واحد',
+        subtitle: 'العربيات اللي صيانتها فاتت أو خلال 30 يوم أو عدّت الفاصل بالكيلومترات، الأقرب أولًا — ابعت للعميل تذكير واتساب بكليك واحد',
         empty: 'مفيش مواعيد صيانة مستحقة قريبًا',
         dueSoon: 'قريبًا',
         overdue: 'فات الميعاد',
@@ -493,7 +493,7 @@ const resources = {
         empty: 'No favorites yet — add your first one',
       },
       reminders: {
-        subtitle: 'Customers with maintenance due within 30 days — send a WhatsApp reminder in one click',
+        subtitle: 'Cars overdue, due within 30 days or past their mileage interval, nearest first — send a WhatsApp reminder in one click',
         empty: 'No upcoming maintenance dates',
         dueSoon: 'Due soon',
         overdue: 'Overdue',

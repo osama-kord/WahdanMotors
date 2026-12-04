@@ -9,7 +9,6 @@ import ServicesPanel from './ServicesPanel'
 import GalleryPanel from './GalleryPanel'
 import SiteContentPanel from './SiteContentPanel'
 import WorkOrdersPanel from './WorkOrdersPanel'
-import VehiclesPanel from './VehiclesPanel'
 import PartsPanel from './PartsPanel'
 import InvoicesPanel from './InvoicesPanel'
 import SettingsPanel from './SettingsPanel'
@@ -71,7 +70,11 @@ export default function AdminDashboard() {
   const { t } = useTranslation()
   const [auth, setAuth] = useState('checking')
   const [role, setRole] = useState('staff')
-  const [tab, setTab] = useState('workOrders')
+  // رابط قديم لتاب العربيات (?tab=vehicles) بيودّي لملف العملاء بدل ما يبقى صفحة فاضية
+  const [tab, setTab] = useState(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab')
+    return wanted === 'vehicles' ? 'customers' : 'workOrders'
+  })
 
   useEffect(() => {
     api
@@ -108,7 +111,6 @@ export default function AdminDashboard() {
     { key: 'workOrders', label: t('admin.tabWorkOrders') },
     { key: 'bookings', label: t('admin.tabBookings') },
     { key: 'customers', label: t('admin.tabCustomers') },
-    { key: 'vehicles', label: t('admin.tabVehicles') },
     { key: 'parts', label: t('admin.tabParts') },
     { key: 'invoices', label: t('admin.tabInvoices') },
     { key: 'reminders', label: t('admin.tabReminders') },
@@ -126,7 +128,7 @@ export default function AdminDashboard() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {['workOrders', 'vehicles', 'parts', 'invoices'].includes(tab) ? (
+        {['workOrders', 'parts', 'invoices'].includes(tab) ? (
           <span className="text-sm font-bold text-slate-500">{t('admin.title_' + tab)}</span>
         ) : (
           <h1 className="min-w-0 text-2xl font-black sm:text-3xl">{t(`admin.title_${tab}`)}</h1>
@@ -156,7 +158,6 @@ export default function AdminDashboard() {
       </div>
 
       {tab === 'workOrders' && <WorkOrdersPanel />}
-      {tab === 'vehicles' && <VehiclesPanel />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}
       {tab === 'bookings' && <BookingsPanel />}

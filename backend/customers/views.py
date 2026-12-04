@@ -27,6 +27,7 @@ class CustomerListCreateView(generics.ListCreateAPIView):
             qs = qs.filter(
                 Q(name__icontains=search) | Q(phone__icontains=search)
                 | Q(vehicles__plate_number__icontains=search)
+                | Q(vehicles__make__icontains=search) | Q(vehicles__model__icontains=search)
             ).distinct()
         if self.request.query_params.get('favorite') in ('1', 'true', 'yes'):
             qs = qs.filter(is_favorite=True)
@@ -66,20 +67,40 @@ class UpcomingMaintenanceView(views.APIView):
     def get(self, request):
         from workshop.models import Vehicle
 
+        from django.db.models import F, Q
+        from workshop.serializers import VehicleSerializer
+
         days = int(request.query_params.get('days', 30))
         today = timezone.localdate()
-        qs = Vehicle.objects.select_related('customer').filter(
-            next_maintenance_date__isnull=False,
-            next_maintenance_date__lte=today + timedelta(days=days),
-        ).order_by('next_maintenance_date')
-        data = [{
-            'id': v.id,
-            'customer_id': v.customer_id,
-            'name': v.customer.name,
-            'phone': v.customer.phone,
-            'phone_kind': phone_kind(v.customer.phone),
-            'car': v.label,
-            'next_maintenance_date': v.next_maintenance_date.isoformat(),
-            'overdue': v.next_maintenance_date < today,
-        } for v in qs]
+        # مستحقة بالتاريخ (فات أو خلال المدة) أو بالكيلومترات (عدّت الفاصل) حتى لو مفيش موعد
+        km_due = Q(last_service_mileage__isnull=False, mileage__isnull=False,
+                   mileage__gte=F('last_service_mileage') + F('service_interval_km'))
+        date_due = Q(next_maintenance_date__isnull=False,
+                     next_maintenance_date__lte=today + timedelta(days=days))
+        qs = Vehicle.objects.select_related('customer').filter(date_due | km_due)
+        serializer = VehicleSerializer()
+        data = []
+        for v in qs:
+            due = serializer.get_service_due(v)
+            nxt = v.next_maintenance_date
+            data.append({
+                'id': v.id,
+                'customer_id': v.customer_id,
+                'name': v.customer.name,
+                'phone': v.customer.phone,
+                'phone_kind': phone_kind(v.customer.phone),
+                'car': v.label,
+                'next_maintenance_date': nxt.isoformat() if nxt else None,
+                'overdue': bool(nxt and nxt < today) or due['km_due'],
+                'days_left': (nxt - today).days if nxt else None,
+                'reasons': ['date'] if nxt and nxt <= today else (['soon'] if nxt else []),
+                'km_due': due['km_due'],
+                'km_left': due['km_left'],
+                'mileage': v.mileage,
+                'last_service_mileage': v.last_service_mileage,
+                'interval_months': v.service_interval_months,
+                'interval_km': v.service_interval_km,
+            })
+        # الأقرب أولًا: اللي فات ميعاده أو عدّى الكيلومترات الأول، وبعدين بالتاريخ
+        data.sort(key=lambda r: (r['next_maintenance_date'] or today.isoformat(), r['id']))
         return Response(data)
