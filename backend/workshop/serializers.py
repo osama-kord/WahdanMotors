@@ -23,11 +23,13 @@ class VehicleSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'service_interval_months': {'error_messages': {
                 'invalid': 'فاصل الصيانة بالشهور لازم يكون رقم صحيح',
+                'null': 'فاصل الصيانة بالشهور مطلوب',
                 'min_value': 'فاصل الصيانة بالشهور لازم يكون بين 1 و 36',
                 'max_value': 'فاصل الصيانة بالشهور لازم يكون بين 1 و 36',
             }},
             'service_interval_km': {'error_messages': {
                 'invalid': 'فاصل الصيانة بالكيلومترات لازم يكون رقم صحيح',
+                'null': 'فاصل الصيانة بالكيلومترات مطلوب',
                 'min_value': 'فاصل الصيانة بالكيلومترات لازم يكون بين 1000 و 100000',
                 'max_value': 'فاصل الصيانة بالكيلومترات لازم يكون بين 1000 و 100000',
             }},
@@ -39,7 +41,7 @@ class VehicleSerializer(serializers.ModelSerializer):
     }
 
     def to_internal_value(self, data):
-        # فاضي = استخدم الافتراضي بتاع الورشة، فنحوّل النص الفاضي لـ None قبل الفحص
+        # النص الفاضي بيتعامل زي null، وهو مرفوض: الفاصل مطلوب لكل عربية
         if hasattr(data, 'copy'):
             data = data.copy()
         for field in self.INTERVAL_LIMITS:
@@ -60,17 +62,14 @@ class VehicleSerializer(serializers.ModelSerializer):
         return self._validate_interval('service_interval_km', value)
 
     def get_service_due(self, obj):
-        """سبب استحقاق الصيانة: بالتاريخ و/أو بالكيلومترات، بفاصل العربية لو متسجل وإلا الافتراضي في الإعدادات."""
+        """سبب استحقاق الصيانة: بالتاريخ و/أو بالكيلومترات، بفاصل العربية نفسها."""
         from datetime import timedelta
 
         from django.utils import timezone
 
-        from .models import WorkshopSettings
-
         today = timezone.localdate()
-        settings_obj = WorkshopSettings.get_solo()
-        months, months_source = obj.effective_interval_months(settings_obj)
-        interval_km, km_source = obj.effective_interval_km(settings_obj)
+        months = obj.service_interval_months
+        interval_km = obj.service_interval_km
 
         reasons = []
         date_due = obj.next_maintenance_date is not None and obj.next_maintenance_date <= today
@@ -94,9 +93,6 @@ class VehicleSerializer(serializers.ModelSerializer):
             'km_left': km_left,
             'interval_months': months,
             'interval_km': interval_km,
-            # مصدر كل فاصل: 'vehicle' (خاص بالعربية) أو 'workshop' (الافتراضي)
-            'interval_months_source': months_source,
-            'interval_km_source': km_source,
         }
 
     def get_open_work_order(self, obj):

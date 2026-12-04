@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import IntervalFields, { DEFAULT_INTERVAL, parseInterval } from './IntervalFields'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -43,8 +44,6 @@ const T = {
     noDate: 'مفيش موعد',
     everyMonths: (n) => `كل ${n} شهر`,
     everyKm: (n) => `كل ${n} كم`,
-    ownInterval: 'فاصل خاص بالعربية',
-    defaultInterval: 'الفاصل الافتراضي للورشة',
     intervalWord: 'الفاصل',
     inWorkshop: 'في الورشة',
     loading: 'بنجيب العربيات...',
@@ -86,19 +85,18 @@ const T = {
     noDate: 'No date',
     everyMonths: (n) => `every ${n} months`,
     everyKm: (n) => `every ${n} km`,
-    ownInterval: "this car's own interval",
-    defaultInterval: 'workshop default interval',
     intervalWord: 'Interval',
     inWorkshop: 'In workshop',
     loading: 'Loading cars...',
   },
 }
 
-const emptyForm = { customer: '', make: '', model: '', year: '', plate_number: '', vin: '' }
+const emptyForm = { customer: '', make: '', model: '', year: '', plate_number: '', vin: '', ...DEFAULT_INTERVAL }
 
 export default function VehiclesPanel() {
   const { i18n } = useTranslation()
-  const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const isAr = i18n.language === 'ar'
+  const L = T[isAr ? 'ar' : 'en']
   const [vehicles, setVehicles] = useState([])
   const [state, setState] = useState('loading')
   const [search, setSearch] = useState('')
@@ -145,16 +143,24 @@ export default function VehiclesPanel() {
       setFormError(L.required)
       return
     }
+    const interval = parseInterval(form, isAr)
+    if (interval.error) {
+      setFormError(interval.error)
+      return
+    }
     try {
       await api.post('/admin/vehicles/', {
         ...form,
         year: form.year || null,
+        service_interval_months: interval.months,
+        service_interval_km: interval.km,
       })
       setShowForm(false)
       setForm(emptyForm)
       load()
-    } catch {
-      setFormError(L.error)
+    } catch (err) {
+      const data = err?.response?.data
+      setFormError((data && (data.service_interval_months?.[0] || data.service_interval_km?.[0])) || L.error)
     }
   }
 
@@ -178,8 +184,6 @@ export default function VehiclesPanel() {
       kmLeft: typeof due.km_left === 'number' ? due.km_left : null,
       months: due.interval_months || null,
       km: due.interval_km || null,
-      monthsOwn: due.interval_months_source === 'vehicle',
-      kmOwn: due.interval_km_source === 'vehicle',
     }
   }
   const isDue = (v) => {
@@ -235,6 +239,9 @@ export default function VehiclesPanel() {
           <input className={inputClass} type="number" placeholder={L.year} value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} />
           <input className={inputClass} placeholder={L.plate} value={form.plate_number} onChange={(e) => setForm({ ...form, plate_number: e.target.value })} />
           <input className={inputClass} placeholder={L.vin} value={form.vin} onChange={(e) => setForm({ ...form, vin: e.target.value })} />
+          <div className="sm:col-span-3">
+            <IntervalFields form={form} setForm={setForm} isAr={isAr} />
+          </div>
           {formError && <p className="text-sm text-red-500 sm:col-span-3">{formError}</p>}
           <div className="flex gap-2 sm:col-span-3">
             <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white">{L.save}</button>
@@ -296,15 +303,11 @@ export default function VehiclesPanel() {
                 <span className="text-slate-500" data-testid="interval-line">
                   {L.intervalWord}:{' '}
                   {due.months && (
-                    <span className={due.monthsOwn ? 'font-bold text-amber-700 dark:text-amber-400' : ''}>
-                      {L.everyMonths(due.months)} ({due.monthsOwn ? L.ownInterval : L.defaultInterval})
-                    </span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">{L.everyMonths(due.months)}</span>
                   )}
                   {due.months && due.km && ' · '}
                   {due.km && (
-                    <span className={due.kmOwn ? 'font-bold text-amber-700 dark:text-amber-400' : ''}>
-                      {L.everyKm(due.km.toLocaleString())} ({due.kmOwn ? L.ownInterval : L.defaultInterval})
-                    </span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">{L.everyKm(due.km.toLocaleString())}</span>
                   )}
                 </span>
               )}
@@ -312,7 +315,7 @@ export default function VehiclesPanel() {
                 <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
                   {L.overdue}
                   {due.months && (
-                    <span className="ms-1 font-normal">({L.everyMonths(due.months)} · {due.monthsOwn ? L.ownInterval : L.defaultInterval})</span>
+                    <span className="ms-1 font-normal">({L.everyMonths(due.months)})</span>
                   )}
                 </span>
               )}
@@ -326,7 +329,7 @@ export default function VehiclesPanel() {
                   )}
                   {due.km && (
                     <span className="ms-1 font-normal">
-                      · {L.everyKm(due.km.toLocaleString())} · {due.kmOwn ? L.ownInterval : L.defaultInterval}
+                      · {L.everyKm(due.km.toLocaleString())}
                     </span>
                   )}
                 </span>

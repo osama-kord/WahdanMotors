@@ -1,0 +1,80 @@
+// فاصل الصيانة لكل عربية: شهور وكيلومترات، الاتنين مطلوبين (الافتراضي 6 شهور و10,000 كم)
+export const DEFAULT_INTERVAL = { service_interval_months: '6', service_interval_km: '10000' }
+
+const T = {
+  ar: {
+    title: 'فاصل الصيانة',
+    hint: 'كل عربية ليها فاصلها: موعد الصيانة القادم بيتحسب بالشهور من تاريخ إغلاق أمر الشغل، والعربية بتظهر مستحقة لو عدّت الكيلومترات من آخر صيانة.',
+    months: 'كل كام شهر (1 - 36)',
+    km: 'كل كام كيلومتر (1000 - 100000)',
+    monthsError: 'فاصل الصيانة بالشهور لازم يكون رقم صحيح بين 1 و 36',
+    kmError: 'فاصل الصيانة بالكيلومترات لازم يكون رقم صحيح بين 1000 و 100000',
+  },
+  en: {
+    title: 'Service interval',
+    hint: "Every car has its own interval: the next service date is set in months from the work order close date, and the car is due when it passes the kilometres since the last service.",
+    months: 'Every how many months (1 - 36)',
+    km: 'Every how many km (1000 - 100000)',
+    monthsError: 'Months interval must be a whole number from 1 to 36',
+    kmError: 'Km interval must be a whole number from 1000 to 100000',
+  },
+}
+
+const inputClass =
+  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+
+// يرجّع { months, km } أرقام، أو { error } برسالة عربية/إنجليزي لو القيمة فاضية أو برا المدى
+export function parseInterval(form, isAr) {
+  const L = T[isAr ? 'ar' : 'en']
+  const check = (raw, low, high) => {
+    if (raw === '' || raw === null || raw === undefined) return null
+    const n = Number(raw)
+    return Number.isInteger(n) && n >= low && n <= high ? n : null
+  }
+  const months = check(form.service_interval_months, 1, 36)
+  if (months === null) return { error: L.monthsError }
+  const km = check(form.service_interval_km, 1000, 100000)
+  if (km === null) return { error: L.kmError }
+  return { months, km }
+}
+
+export default function IntervalFields({ form, setForm, isAr }) {
+  const L = T[isAr ? 'ar' : 'en']
+  return (
+    <div className="rounded-xl border border-slate-200 p-3 sm:col-span-2 dark:border-slate-700">
+      <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{L.title}</p>
+      <p className="mt-0.5 text-xs text-slate-500">{L.hint}</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.months}</label>
+          <input
+            className={inputClass}
+            type="number"
+            inputMode="numeric"
+            min="1"
+            max="36"
+            required
+            dir="ltr"
+            value={form.service_interval_months}
+            onChange={(e) => setForm({ ...form, service_interval_months: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.km}</label>
+          <input
+            className={inputClass}
+            type="number"
+            inputMode="numeric"
+            min="1000"
+            max="100000"
+            step="500"
+            required
+            dir="ltr"
+            value={form.service_interval_km}
+            onChange={(e) => setForm({ ...form, service_interval_km: e.target.value })}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
