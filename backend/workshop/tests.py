@@ -715,3 +715,72 @@ class ServiceDueWorklistTests(APITestCase):
         for q in ('ABC123', 'تويوتا', 'يارس'):
             res = self.client.get('/api/admin/customers/', {'search': q})
             self.assertEqual(len(res.data), 1, q)
+
+
+class BookingConvertTests(APITestCase):
+    def setUp(self):
+        from bookings.models import Booking
+        from services.models import Service
+        self.Booking = Booking
+        self.user = get_user_model().objects.create_user('conv', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='منى', phone='+201012345672')
+        self.car = Vehicle.objects.create(customer=self.customer, make='كيا', model='سيراتو',
+                                          plate_number='ك س 1')
+        self.service = Service.objects.create(name_ar='تغيير زيت', name_en='Oil change',
+                                              description_ar='x', description_en='x', price=100)
+        self.booking = Booking.objects.create(
+            service=self.service, customer=self.customer, vehicle=self.car,
+            customer_name='منى', phone='+201012345672', notes='صوت في الفرامل',
+            preferred_date=timezone.localdate(), preferred_time='10:00')
+
+    def convert(self, booking=None):
+        return self.client.post(f'/api/admin/bookings/{(booking or self.booking).id}/convert/')
+
+    def test_convert_fills_customer_vehicle_complaint_and_marks_booking(self):
+        res = self.convert()
+        self.assertEqual(res.status_code, 201, res.data)
+        wo = WorkOrder.objects.get(pk=res.data['id'])
+        self.assertEqual((wo.customer, wo.vehicle, wo.booking), (self.customer, self.car, self.booking))
+        self.assertEqual(wo.complaint, 'تغيير زيت\nصوت في الفرامل')
+        self.assertEqual(wo.status, 'open')
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.status, 'converted')
+
+    def test_second_convert_is_refused_and_creates_no_duplicate(self):
+        self.convert()
+        res = self.convert()
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('اتحوّل', res.data['detail'])
+        self.assertEqual(WorkOrder.objects.filter(booking=self.booking).count(), 1)
+
+    def test_cancelled_and_completed_bookings_are_refused(self):
+        for st in ('cancelled', 'completed'):
+            self.Booking.objects.filter(pk=self.booking.pk).update(status=st)
+            self.assertEqual(self.convert().status_code, 400, st)
+        self.assertEqual(WorkOrder.objects.count(), 0)
+
+    def test_old_booking_without_customer_gets_linked_by_phone(self):
+        self.Booking.objects.filter(pk=self.booking.pk).update(customer=None, vehicle=None)
+        res = self.convert()
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(WorkOrder.objects.get(pk=res.data['id']).customer, self.customer)
+
+    def test_converted_status_cannot_be_set_or_left_by_hand(self):
+        res = self.client.patch(f'/api/admin/bookings/{self.booking.id}/', {'status': 'converted'},
+                                format='json')
+        self.assertEqual(res.status_code, 400)
+        self.convert()
+        res = self.client.patch(f'/api/admin/bookings/{self.booking.id}/', {'status': 'pending'},
+                                format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_admin_list_exposes_the_work_order_link(self):
+        wo_id = self.convert().data['id']
+        rows = self.client.get('/api/admin/bookings/').data
+        rows = rows.get('results', rows)
+        self.assertEqual(rows[0]['work_order_id'], wo_id)
+
+    def test_staff_only(self):
+        self.client.force_authenticate(None)
+        self.assertIn(self.convert().status_code, (401, 403))

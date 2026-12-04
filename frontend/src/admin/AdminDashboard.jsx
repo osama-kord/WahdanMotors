@@ -69,6 +69,7 @@ function LoginForm({ onLogin }) {
 export default function AdminDashboard() {
   const { t } = useTranslation()
   const [auth, setAuth] = useState('checking')
+  const [openOrderId, setOpenOrderId] = useState(null)
   const [role, setRole] = useState('staff')
   // رابط قديم لتاب العربيات (?tab=vehicles) بيودّي لملف العملاء بدل ما يبقى صفحة فاضية
   const [tab, setTab] = useState(() => {
@@ -157,10 +158,17 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      {tab === 'workOrders' && <WorkOrdersPanel />}
+      {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}
-      {tab === 'bookings' && <BookingsPanel />}
+      {tab === 'bookings' && (
+        <BookingsPanel
+          onOpenWorkOrder={(id) => {
+            setOpenOrderId(id)
+            setTab('workOrders')
+          }}
+        />
+      )}
       {tab === 'customers' && <CustomersPanel />}
       {tab === 'reminders' && <RemindersPanel />}
       {tab === 'content' && <SiteContentPanel />}

@@ -153,7 +153,7 @@ const T = {
   },
 }
 
-export default function WorkOrdersPanel() {
+export default function WorkOrdersPanel({ openId = null }) {
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
   const [orders, setOrders] = useState([])
@@ -197,6 +197,11 @@ export default function WorkOrdersPanel() {
     api.get(`/admin/work-orders/${id}/`).then((r) => setSelected(r.data)).catch(() => {})
     load()
   }
+
+  useEffect(() => {
+    if (openId) refreshSelected(openId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId])
 
   const createOrder = async (e) => {
     e.preventDefault()

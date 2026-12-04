@@ -121,3 +121,41 @@ class AdminBookingUpdateView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = BookingAdminSerializer
     queryset = Booking.objects.select_related('service', 'customer', 'vehicle')
+
+class AdminBookingConvertView(APIView):
+    """حوّل الحجز لأمر شغل: العميل والعربية والشكوى بتتملّي من الحجز، والحجز يتعلّم «اتحوّل»."""
+
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        from django.db import transaction
+        from django.shortcuts import get_object_or_404
+        from rest_framework import status as http
+        from workshop.models import WorkOrder
+        from workshop.serializers import WorkOrderSerializer
+
+        with transaction.atomic():
+            booking = get_object_or_404(
+                Booking.objects.select_for_update().select_related('service'), pk=pk)
+            existing = WorkOrder.objects.filter(booking=booking).first()
+            if existing or booking.status == Booking.Status.CONVERTED:
+                return Response({'detail': 'الحجز ده اتحوّل لأمر شغل قبل كده.',
+                                 'work_order': existing.id if existing else None},
+                                status=http.HTTP_400_BAD_REQUEST)
+            if booking.status == Booking.Status.CANCELLED:
+                return Response({'detail': 'الحجز ده ملغي، فمينفعش يتحوّل لأمر شغل.'},
+                                status=http.HTTP_400_BAD_REQUEST)
+            if booking.status == Booking.Status.COMPLETED:
+                return Response({'detail': 'الحجز ده مكتمل بالفعل، فمينفعش يتحوّل لأمر شغل.'},
+                                status=http.HTTP_400_BAD_REQUEST)
+            # حجوزات قديمة ممكن تكون من غير عميل: نربطها بالموبايل زي ما بيحصل مع الحجز الجديد
+            link_customer_and_vehicle(booking)
+            complaint = booking.service.name_ar
+            if booking.notes.strip():
+                complaint = f'{complaint}\n{booking.notes.strip()}'
+            order = WorkOrder.objects.create(
+                customer=booking.customer, vehicle=booking.vehicle, booking=booking,
+                complaint=complaint, status=WorkOrder.Status.OPEN)
+            booking.status = Booking.Status.CONVERTED
+            booking.save(update_fields=['status'])
+        return Response(WorkOrderSerializer(order).data, status=http.HTTP_201_CREATED)

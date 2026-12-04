@@ -7,6 +7,7 @@ class Booking(models.Model):
         CONFIRMED = 'confirmed'
         COMPLETED = 'completed'
         CANCELLED = 'cancelled'
+        CONVERTED = 'converted'  # اتحوّل لأمر شغل (من زرار التحويل بس)
 
     service = models.ForeignKey('services.Service', on_delete=models.PROTECT, related_name='bookings')
     customer = models.ForeignKey('customers.Customer', on_delete=models.SET_NULL, null=True, blank=True, related_name='bookings')
