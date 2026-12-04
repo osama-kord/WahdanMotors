@@ -195,3 +195,61 @@ class PublishSwitchTests(APITestCase):
         staff = get_user_model().objects.create_user('s', password='x', is_staff=True)
         self.client.force_authenticate(staff)
         self.assertEqual(self.client.patch('/api/admin/site-content/', {'is_published': True}, format='json').status_code, 403)
+
+
+class SeoTests(APITestCase):
+    def setUp(self):
+        import tempfile, pathlib
+        from django.conf import settings as dj
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        (self.tmp / 'index.html').write_text('<html><head><title>x</title></head><body></body></html>')
+        import config.urls as cu
+        self._old = cu.SPA_DIR
+        cu.SPA_DIR = self.tmp
+        self.admin = get_user_model().objects.create_superuser('boss', password='x')
+
+    def tearDown(self):
+        import config.urls as cu
+        cu.SPA_DIR = self._old
+
+    def test_robots_blocks_everything_until_published_then_points_to_sitemap(self):
+        r = self.client.get('/robots.txt')
+        self.assertEqual(r['Content-Type'].split(';')[0], 'text/plain')
+        self.assertIn('Disallow: /\n', r.content.decode())
+        self.client.force_authenticate(self.admin)
+        self.client.patch('/api/admin/site-content/', {'is_published': True}, format='json')
+        self.client.force_authenticate(None)
+        body = self.client.get('/robots.txt').content.decode()
+        self.assertIn('Allow: /', body)
+        self.assertIn('Sitemap: https://testserver/sitemap.xml', body)
+        self.assertIn('Disallow: /admin', body)
+
+    def test_sitemap_lists_public_routes_only(self):
+        r = self.client.get('/sitemap.xml')
+        self.assertEqual(r['Content-Type'].split(';')[0], 'application/xml')
+        body = r.content.decode()
+        for p in ['/', '/services', '/booking', '/contact']:
+            self.assertIn(f'<loc>https://testserver{p}</loc>', body)
+        self.assertNotIn('admin', body)
+
+    def test_each_route_has_its_own_title_description_and_jsonld(self):
+        home = self.client.get('/').content.decode()
+        svc = self.client.get('/services').content.decode()
+        self.assertIn('<title>وهدان موتورز | ورشة صيانة سيارات</title>', home)
+        self.assertIn('<title>خدمات الورشة | وهدان موتورز</title>', svc)
+        self.assertIn('name="description"', svc)
+        self.assertIn('property="og:title"', svc)
+        self.assertIn('"@type": "AutoRepair"', home)
+        self.assertIn('rel="canonical" href="https://testserver/services"', svc)
+
+    def test_unknown_route_is_a_real_404_but_serves_the_app(self):
+        r = self.client.get('/nope/nothing')
+        self.assertEqual(r.status_code, 404)
+        self.assertIn('الصفحة مش موجودة', r.content.decode())
+        self.assertEqual(self.client.get('/contact').status_code, 200)
+        self.assertEqual(self.client.get('/invoice/abc').status_code, 200)
+
+    def test_admin_page_is_noindex_with_no_jsonld(self):
+        body = self.client.get('/admin').content.decode()
+        self.assertIn('name="robots" content="noindex, nofollow"', body)
+        self.assertNotIn('ld+json', body)

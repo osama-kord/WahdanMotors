@@ -130,6 +130,8 @@ export default function Home() {
         <img
           src={workshopHero}
           alt={t('brand')}
+          fetchpriority="high"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
           style={{ filter: 'brightness(1.24) contrast(1.06) saturate(1.05)' }}
         />
