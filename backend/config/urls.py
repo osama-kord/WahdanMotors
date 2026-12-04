@@ -12,6 +12,7 @@ from bookings.views import (AdminBookingConvertView, AdminBookingListView, Admin
 from customers.views import CustomerDetailView, CustomerListCreateView, UpcomingMaintenanceView
 from locations.views import LocationDetailView, LocationListView, LocationListCreateView
 from reminders.views import SendWhatsAppView
+from audit.views import AuditLogListView
 from workshop.views import (AvailabilityView, CustomerHistoryView, InvoiceDetailView, InvoiceLineDetailView,
                            InvoiceLineListCreateView, InvoiceListCreateView, InvoicePayView,
                            PartAdjustView, PartDetailView, PartListCreateView, PartMovementsView,
@@ -57,6 +58,7 @@ urlpatterns = [
     path('api/admin/send-whatsapp/', SendWhatsAppView.as_view()),
     path('api/availability/', AvailabilityView.as_view()),
     path('api/invoices/<str:token>/', PublicInvoiceView.as_view()),
+    path('api/admin/audit-log/', AuditLogListView.as_view()),
     path('api/admin/vehicles/', VehicleListCreateView.as_view()),
     path('api/admin/vehicles/<int:pk>/', VehicleDetailView.as_view()),
     path('api/admin/vehicles/<int:pk>/history/', VehicleHistoryView.as_view()),

@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import api from '../api/client'
+
+const T = {
+  ar: {
+    subtitle: 'سجل للقراءة فقط: مين سجّل دفعة، غيّر حالة أمر شغل، أو غيّر رصيد المخزن، ومتى.',
+    user: 'المستخدم',
+    allUsers: 'كل المستخدمين',
+    type: 'النوع',
+    allTypes: 'كل الأنواع',
+    from: 'من تاريخ',
+    to: 'لحد تاريخ',
+    loading: 'بنحمّل السجل...',
+    error: 'حصلت مشكلة، جرّب تاني',
+    none: 'مفيش حركات مسجلة بالفلاتر دي',
+    total: (n) => `${n} حركة`,
+    before: 'قبل',
+    after: 'بعد',
+    stock_qty: 'الرصيد',
+    status: 'الحالة',
+    amount_paid: 'المدفوع',
+    payment: 'الدفعة',
+    quantity: 'الكمية',
+    reason: 'السبب',
+    kind: 'النوع',
+  },
+  en: {
+    subtitle: 'Read-only log: who recorded a payment, changed a work order status or changed stock, and when.',
+    user: 'User',
+    allUsers: 'All users',
+    type: 'Type',
+    allTypes: 'All types',
+    from: 'From',
+    to: 'To',
+    loading: 'Loading log...',
+    error: 'Something went wrong, try again',
+    none: 'No entries match these filters',
+    total: (n) => `${n} entries`,
+    before: 'Before',
+    after: 'After',
+    stock_qty: 'Stock',
+    status: 'Status',
+    amount_paid: 'Paid',
+    payment: 'Payment',
+    quantity: 'Qty',
+    reason: 'Reason',
+    kind: 'Kind',
+  },
+}
+
+export default function AuditPanel() {
+  const { i18n } = useTranslation()
+  const isAr = i18n.language === 'ar'
+  const L = T[isAr ? 'ar' : 'en']
+  const [filters, setFilters] = useState({ user: '', action: '', from: '', to: '' })
+  const [data, setData] = useState(null)
+  const [state, setState] = useState('loading')
+
+  useEffect(() => {
+    setState('loading')
+    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
+    api
+      .get('/admin/audit-log/', { params })
+      .then((res) => {
+        setData(res.data)
+        setState('ready')
+      })
+      .catch(() => setState('error'))
+  }, [filters])
+
+  const set = (k) => (e) => setFilters((f) => ({ ...f, [k]: e.target.value }))
+  const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900'
+  const show = (obj) =>
+    Object.entries(obj || {})
+      .map(([k, v]) => `${L[k] || k}: ${v}`)
+      .join(' · ')
+
+  return (
+    <div dir={isAr ? 'rtl' : 'ltr'}>
+      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <label className="text-xs font-bold text-slate-500">
+          {L.user}
+          <select className={field} value={filters.user} onChange={set('user')}>
+            <option value="">{L.allUsers}</option>
+            {(data?.users || []).map((u) => (
+              <option key={u} value={u}>{u}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-bold text-slate-500">
+          {L.type}
+          <select className={field} value={filters.action} onChange={set('action')}>
+            <option value="">{L.allTypes}</option>
+            {(data?.actions || []).map((a) => (
+              <option key={a.value} value={a.value}>{a.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-bold text-slate-500">
+          {L.from}
+          <input type="date" className={field} value={filters.from} onChange={set('from')} />
+        </label>
+        <label className="text-xs font-bold text-slate-500">
+          {L.to}
+          <input type="date" className={field} value={filters.to} onChange={set('to')} />
+        </label>
+      </div>
+
+      {state === 'loading' && <p className="mt-6 text-sm text-slate-500">{L.loading}</p>}
+      {state === 'error' && <p className="mt-6 text-sm text-red-500">{L.error}</p>}
+      {state === 'ready' && (
+        <div className="mt-4">
+          <p className="text-xs font-bold text-slate-500">{L.total(data.count)}</p>
+          {data.results.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.none}</p>}
+          <div className="mt-2 space-y-2">
+            {data.results.map((r) => (
+              <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <b>{r.action_label}</b>
+                  <span className="text-xs text-slate-500" dir="ltr">
+                    {new Date(r.created_at).toLocaleString(isAr ? 'ar-EG' : 'en-GB')}
+                  </span>
+                </div>
+                <p className="mt-1 text-slate-600 dark:text-slate-300">
+                  {r.username || '-'} · {r.object_label}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">{L.before}: {show(r.before)}</p>
+                <p className="text-xs text-slate-500">{L.after}: {show(r.after)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
