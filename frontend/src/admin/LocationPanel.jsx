@@ -257,7 +257,7 @@ export default function LocationPanel() {
                   <dt className={labelClass}>{t('location.maps')}</dt>
                   <dd className="mt-0.5">
                     {l.google_maps_url ? (
-                      <a href={l.google_maps_url} target="_blank" rel="noreferrer" className="text-sm text-amber-600 hover:underline dark:text-amber-400">{t('location.openMaps')}</a>
+                      <a href={l.google_maps_url} target="_blank" rel="noreferrer" className="text-sm text-orange-700 hover:underline dark:text-amber-400">{t('location.openMaps')}</a>
                     ) : ('—')}
                   </dd>
                 </div>

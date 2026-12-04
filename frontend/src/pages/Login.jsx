@@ -67,7 +67,7 @@ export default function Login() {
       <div className="w-full max-w-md animate-fade-up">
         {/* logo card top */}
         <div className="mb-6 text-center">
-          <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-2xl shadow-amber-500/30 mb-4 animate-float">
+          <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-2xl shadow-orange-700/30 mb-4 animate-float">
             <FontAwesomeIcon icon={faScrewdriverWrench} className="text-white text-2xl" />
           </div>
           <h1 className="text-2xl font-black text-white">{t('brand')}</h1>
@@ -142,7 +142,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={state === 'loading'}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 py-3.5 text-base font-black text-white shadow-xl shadow-amber-500/30 transition-all hover:scale-[1.02] hover:shadow-amber-500/50 disabled:opacity-60 disabled:cursor-not-allowed disabled:scale-100 mt-2"
+              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-700 to-orange-800 py-3.5 text-base font-black text-white shadow-xl shadow-orange-700/30 transition-all hover:scale-[1.02] hover:shadow-orange-700/50 disabled:opacity-60 disabled:cursor-not-allowed disabled:scale-100 mt-2"
             >
               {state === 'loading' ? (
                 <>

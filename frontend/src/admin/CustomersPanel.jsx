@@ -360,7 +360,7 @@ export default function CustomersPanel() {
           onClick={() => setOnlyFavorites((v) => !v)}
           className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
             onlyFavorites
-              ? 'border-amber-500 bg-amber-500 text-white'
+              ? 'border-amber-500 bg-orange-700 text-white'
               : 'border-slate-300 bg-white text-slate-700 hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
           }`}
         >
@@ -467,7 +467,7 @@ export default function CustomersPanel() {
                       {c.phone}
                     </div>
                     {c.phone_needs_review && (
-                      <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                      <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-amber-400">
                         {t('customers.phoneNeedsReview')}
                       </p>
                     )}
@@ -523,7 +523,7 @@ export default function CustomersPanel() {
                       href={waLink(c.phone, welcomeMsg(c))}
                       target="_blank"
                       rel="noreferrer"
-                      className="rounded-lg bg-green-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-green-700"
+                      className="rounded-lg bg-emerald-700 px-3 py-2 text-center text-sm font-bold text-white hover:bg-emerald-800"
                     >
                       {t('customers.whatsapp')}
                     </a>
@@ -579,17 +579,17 @@ export default function CustomersPanel() {
                                 <div className="min-w-0">
                                   <span className="font-bold">{v.make} {v.model}</span>
                                   {v.year && <span className="ms-1 text-sm text-slate-500">({v.year})</span>}
-                                  <span className="mx-2 text-slate-400">|</span>
+                                  <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                                   <span dir="ltr" className="font-mono text-sm">{v.plate_number || '—'}</span>
                                   {v.mileage != null && (
                                     <>
-                                      <span className="mx-2 text-slate-400">|</span>
+                                      <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                                       <span dir="ltr" className="text-xs text-slate-500">{Number(v.mileage).toLocaleString()} كم</span>
                                     </>
                                   )}
                                   {v.next_maintenance_date && (
                                     <>
-                                      <span className="mx-2 text-slate-400">|</span>
+                                      <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                                       <span className="text-xs text-slate-500">{L.nextService}: </span>
                                       <span dir="ltr" className="text-xs font-semibold">{v.next_maintenance_date}</span>
                                     </>

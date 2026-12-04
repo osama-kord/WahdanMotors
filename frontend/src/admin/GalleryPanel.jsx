@@ -296,9 +296,9 @@ export default function GalleryPanel() {
                         className="h-12 w-16 rounded object-cover"
                       />
                     ) : item.kind === 'video' ? (
-                      <span className="text-xs text-amber-600 dark:text-amber-400">YouTube</span>
+                      <span className="text-xs text-orange-700 dark:text-amber-400">YouTube</span>
                     ) : (
-                      <span className="text-xs text-slate-400">—</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3">

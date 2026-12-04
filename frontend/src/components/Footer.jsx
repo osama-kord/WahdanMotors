@@ -73,7 +73,7 @@ export default function Footer() {
                   target="_blank"
                   rel="noreferrer"
                   aria-label={s.label}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl bg-slate-800 text-slate-300 transition-all hover:text-white hover:scale-110 ${s.color}`}
+                  className={`flex h-11 w-11 items-center justify-center rounded-xl bg-slate-800 text-slate-300 transition-all hover:text-white hover:scale-110 ${s.color}`}
                 >
                   <FontAwesomeIcon icon={s.icon} />
                 </a>
@@ -91,7 +91,7 @@ export default function Footer() {
                 <li key={l.to}>
                   <Link
                     to={l.to}
-                    className="text-sm text-slate-400 hover:text-amber-400 transition-colors flex items-center gap-2 group"
+                    className="text-sm text-slate-400 hover:text-amber-400 transition-colors flex min-h-11 items-center gap-2 group"
                   >
                     <span className="h-px w-4 bg-amber-500/40 group-hover:w-6 group-hover:bg-amber-400 transition-all" />
                     {l.label}
@@ -116,7 +116,7 @@ export default function Footer() {
               {phone && (
                 <li className="flex items-center gap-3 text-sm text-slate-400">
                   <FontAwesomeIcon icon={faPhone} className="text-amber-500 flex-shrink-0" />
-                  <a href={`tel:${phone}`} dir="ltr" className="hover:text-amber-400">{phone}</a>
+                  <a href={`tel:${phone}`} dir="ltr" className="inline-flex min-h-11 items-center hover:text-amber-400">{phone}</a>
                 </li>
               )}
               {hoursLines.length > 0 && (
@@ -138,7 +138,7 @@ export default function Footer() {
             </p>
             <Link
               to="/booking"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-amber-500/20 transition hover:scale-105"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-700 to-orange-800 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-amber-500/20 transition hover:scale-105"
             >
               <FontAwesomeIcon icon={faScrewdriverWrench} />
               {t('landing.ctaPrimary')}
@@ -154,7 +154,7 @@ export default function Footer() {
           <button
             onClick={scrollTop}
             aria-label="Scroll to top"
-            className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-400 hover:border-amber-500 hover:text-amber-400 transition-all"
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2 text-xs text-slate-400 hover:border-amber-500 hover:text-amber-400 transition-all"
           >
             <FontAwesomeIcon icon={faArrowUp} />
             {isAr ? 'للأعلى' : 'Back to top'}

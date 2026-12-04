@@ -157,7 +157,7 @@ export default function StatsPanel() {
               onClick={() => setDays(n)}
               className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                 days === n
-                  ? 'bg-amber-500 text-white'
+                  ? 'bg-orange-700 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
@@ -240,7 +240,7 @@ export default function StatsPanel() {
               {(data.low_stock || []).length === 0 && <p className="text-sm text-slate-500">{L.lowNone}</p>}
               {(data.low_stock || []).map((p) => (
                 <Row key={p.id} left={p.name} sub={`${L.limit} ${p.reorder_level}`}
-                  right={<span className={p.stock_qty === 0 ? 'text-red-600' : 'text-amber-600'}>{L.left} {p.stock_qty}</span>} />
+                  right={<span className={p.stock_qty === 0 ? 'text-red-600' : 'text-orange-700 dark:text-amber-400'}>{L.left} {p.stock_qty}</span>} />
               ))}
             </Box>
             <Box title={L.open}>

@@ -184,7 +184,7 @@ export default function Home() {
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-4">
               <Link
                 to="/booking"
-                className="animate-pulse-glow group flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 px-8 py-4 text-lg font-black text-white shadow-2xl shadow-amber-500/30 transition-all hover:scale-105 hover:shadow-amber-500/50"
+                className="animate-pulse-glow group flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-700 to-orange-800 px-8 py-4 text-lg font-black text-white shadow-2xl shadow-orange-700/30 transition-all hover:scale-105 hover:shadow-orange-700/50"
               >
                 <FontAwesomeIcon icon={faScrewdriverWrench} className="transition group-hover:rotate-12" />
                 {t('landing.ctaPrimary')}
@@ -320,7 +320,7 @@ export default function Home() {
             </ul>
             <Link
               to="/booking"
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 px-6 py-3 font-bold text-white shadow-lg shadow-amber-200 transition hover:scale-105 hover:shadow-amber-400/50 dark:shadow-amber-900/30"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-700 to-orange-800 px-6 py-3 font-bold text-white shadow-lg shadow-amber-200 transition hover:scale-105 hover:shadow-amber-400/50 dark:shadow-amber-900/30"
             >
               {t('landing.ctaPrimary')}
               <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} />
@@ -364,7 +364,7 @@ export default function Home() {
                   )}
                   <Link
                     to={`/booking?service=${s.id}`}
-                    className="mt-5 inline-flex items-center gap-2 font-bold text-amber-600 transition-all hover:gap-3 dark:text-amber-400"
+                    className="mt-5 inline-flex items-center gap-2 font-bold text-orange-700 transition-all hover:gap-3 dark:text-amber-400"
                   >
                     {t('services.book')}
                     <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} className="text-xs" />
@@ -375,7 +375,7 @@ export default function Home() {
             <div className="mt-10 text-center">
               <Link
                 to="/services"
-                className="inline-flex items-center gap-2 rounded-2xl border-2 border-amber-400 px-8 py-3 font-bold text-amber-600 transition hover:bg-amber-500 hover:text-white dark:text-amber-400 dark:border-amber-600 dark:hover:border-amber-500"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-amber-400 px-8 py-3 font-bold text-orange-700 transition hover:bg-orange-700 hover:text-white dark:text-amber-400 dark:border-amber-600 dark:hover:border-amber-500"
               >
                 {isAr ? 'شوف كل الخدمات' : 'View All Services'}
                 <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} />
@@ -390,7 +390,7 @@ export default function Home() {
 
       {/* ══════════════════ CTA BANNER ══════════════════ */}
       <section className="mx-auto max-w-6xl px-4 py-24">
-        <div className="reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-amber-500 via-amber-500 to-orange-600 p-10 text-center text-white shadow-2xl shadow-amber-200 dark:shadow-amber-900/30 md:p-16">
+        <div className="reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-700 via-orange-700 to-orange-800 p-10 text-center text-white shadow-2xl shadow-amber-200 dark:shadow-amber-900/30 md:p-16">
           {/* decorative */}
           <FontAwesomeIcon icon={faGear} className="absolute -right-8 -top-8 text-[160px] text-white/10 animate-spin-slow" />
           <FontAwesomeIcon icon={faWrench} className="absolute -left-6 -bottom-6 text-[120px] text-white/10 animate-wrench" />
@@ -402,7 +402,7 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Link
                 to="/booking"
-                className="rounded-2xl bg-white px-8 py-4 text-lg font-black text-amber-600 shadow-xl transition hover:scale-105 hover:shadow-2xl"
+                className="rounded-2xl bg-white px-8 py-4 text-lg font-black text-orange-700 dark:text-amber-400 shadow-xl transition hover:scale-105 hover:shadow-2xl"
               >
                 {t('landing.ctaPrimary')}
               </Link>

@@ -54,7 +54,7 @@ export default function PublicInvoice() {
       `}</style>
 
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Link to="/" className="text-sm font-bold text-slate-500 hover:text-amber-600">
+        <Link to="/" className="text-sm font-bold text-slate-500 hover:text-orange-700 dark:text-amber-400">
           وهدان موتورز
         </Link>
         <div className="flex gap-2">
@@ -86,14 +86,14 @@ export default function PublicInvoice() {
 
         <section className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs font-bold text-slate-400">العميل</p>
+            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">العميل</p>
             <p className="text-base font-bold text-slate-900 dark:text-white">{inv.customer_name}</p>
             <p className="text-sm text-slate-500" dir="ltr">
               {inv.customer_phone}
             </p>
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-400">العربية</p>
+            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">العربية</p>
             <p className="text-base font-bold text-slate-900 dark:text-white">{inv.vehicle_label || '—'}</p>
           </div>
         </section>
@@ -165,7 +165,7 @@ export default function PublicInvoice() {
           </section>
         )}
 
-        <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-400 dark:border-slate-800">
+        <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-slate-800">
           شكرًا لتعاملكم مع وهدان موتورز. الفاتورة دي صادرة إلكترونيًا.
         </footer>
       </article>

@@ -261,7 +261,7 @@ export default function PartsPanel() {
             <div className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
               <span className="text-xs font-bold text-slate-500">{L.stock}: </span>
               <b>{form.stock_qty}</b>
-              <span className="ms-2 text-xs text-slate-400">{L.stockLocked}</span>
+              <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{L.stockLocked}</span>
             </div>
           ) : (
             <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
@@ -325,7 +325,7 @@ export default function PartsPanel() {
               </dl>
 
               <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                <button onClick={() => openMove(p)} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-amber-600 dark:border-amber-800">{L.adjust}</button>
+                <button onClick={() => openMove(p)} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-orange-700 dark:text-amber-400 dark:border-amber-800">{L.adjust}</button>
                 <button onClick={() => openEdit(p)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{L.edit}</button>
               </div>
 

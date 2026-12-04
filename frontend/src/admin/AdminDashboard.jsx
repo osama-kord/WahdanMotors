@@ -140,7 +140,7 @@ export default function AdminDashboard() {
         )}
         <button
           onClick={logout}
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+          className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
         >
           {t('admin.logout')}
         </button>
@@ -153,7 +153,7 @@ export default function AdminDashboard() {
             onClick={() => setTab(tb.key)}
             className={`whitespace-nowrap rounded-t-xl px-3 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${
               tab === tb.key
-                ? 'border-b-2 border-amber-500 text-amber-600 dark:text-amber-400'
+                ? 'border-b-2 border-amber-500 text-orange-700 dark:text-amber-400'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
