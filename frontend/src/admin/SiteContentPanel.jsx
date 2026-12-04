@@ -158,13 +158,13 @@ export default function SiteContentPanel() {
                   إجازة
                 </label>
                 {!h.closed && (
-                  <>
+                  <div className="flex w-full items-center gap-2 sm:w-auto">
                     <input type="time" dir="ltr" className={`${inputClass} !w-32`} value={h.open}
                       onChange={(e) => setHour(day, { open: e.target.value })} aria-label={`${name} من`} />
                     <span className="text-sm text-slate-500">إلى</span>
                     <input type="time" dir="ltr" className={`${inputClass} !w-32`} value={h.close}
                       onChange={(e) => setHour(day, { close: e.target.value })} aria-label={`${name} إلى`} />
-                  </>
+                  </div>
                 )}
               </div>
             )
