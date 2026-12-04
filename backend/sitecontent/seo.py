@@ -75,15 +75,17 @@ def route_meta(path, content, location):
 def json_ld(request, content, location):
     data = {'@context': 'https://schema.org', '@type': 'AutoRepair', 'name': SITE_NAME,
             'url': base_url(request) + '/'}
-    if content.phone:
-        data['telephone'] = content.phone
+    if location and location.phone:
+        data['telephone'] = location.phone
     if location and location.address_ar:
         data['address'] = {'@type': 'PostalAddress', 'streetAddress': location.address_ar, 'addressCountry': 'EG'}
     if location and location.latitude is not None and location.longitude is not None:
         data['geo'] = {'@type': 'GeoCoordinates', 'latitude': float(location.latitude),
                        'longitude': float(location.longitude)}
     specs = []
-    for h in content.hours or []:
+    from workshop.models import WorkshopSettings
+
+    for h in WorkshopSettings.get_solo().get_hours():
         if not h.get('closed') and h.get('open') and h.get('close'):
             specs.append({'@type': 'OpeningHoursSpecification', 'dayOfWeek': DAY_NAMES[h['day']],
                           'opens': h['open'], 'closes': h['close']})

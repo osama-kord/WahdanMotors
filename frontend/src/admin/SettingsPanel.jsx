@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { clearSiteInfo } from '../utils/siteInfo'
+import TimeSelect from './TimeSelect'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -57,23 +58,24 @@ function PublishCard() {
 }
 
 const DAYS = [
+  { value: 5, ar: 'السبت', en: 'Saturday' },
+  { value: 6, ar: 'الأحد', en: 'Sunday' },
   { value: 0, ar: 'الاثنين', en: 'Monday' },
   { value: 1, ar: 'الثلاثاء', en: 'Tuesday' },
   { value: 2, ar: 'الأربعاء', en: 'Wednesday' },
   { value: 3, ar: 'الخميس', en: 'Thursday' },
   { value: 4, ar: 'الجمعة', en: 'Friday' },
-  { value: 5, ar: 'السبت', en: 'Saturday' },
-  { value: 6, ar: 'الأحد', en: 'Sunday' },
 ]
 
 const T = {
   ar: {
     title: 'إعدادات الورشة',
-    subtitle: 'أيام العمل والساعات ومدة الميعاد وعدد العربيات. أي تغيير هنا بيتطبق على صفحة الحجز فورًا.',
-    days: 'أيام العمل',
+    subtitle: 'مواعيد العمل لكل يوم ومدة الميعاد وعدد العربيات. أي تغيير هنا بيتطبق على صفحة الحجز ومواعيد الموقع فورًا.',
+    days: 'مواعيد العمل',
     hours: 'ساعات العمل',
-    open: 'بداية العمل',
-    close: 'نهاية العمل',
+    open: 'من',
+    close: 'إلى',
+    off: 'إجازة',
     slot: 'مدة الميعاد',
     minutes: 'دقيقة',
     perSlot: 'أقصى عدد عربيات في نفس الميعاد',
@@ -83,16 +85,17 @@ const T = {
     saved: 'تم الحفظ، وصفحة الحجز بقت على الإعدادات الجديدة.',
     error: 'حصلت مشكلة، جرّب تاني',
     loadError: 'مش قادر أجيب الإعدادات، جرّب تحديث الصفحة.',
-    note: 'لو اليوم مش متعلم عليه، العميل مش هيقدر يحجز فيه.',
-    slotNote: 'المواعيد اللي بتظهر للعميل بتتحسب من بداية العمل بالمدة دي.',
+    note: 'اليوم اللي عليه إجازة مقفول في صفحة الحجز وفي مواعيد الموقع مع بعض.',
+    slotNote: 'المواعيد اللي بتظهر للعميل بتتحسب من بداية العمل في كل يوم بالمدة دي.',
   },
   en: {
     title: 'Workshop settings',
-    subtitle: 'Working days, hours, slot length and capacity. Any change applies to the booking page immediately.',
-    days: 'Working days',
+    subtitle: 'Hours per day, slot length and capacity. Any change applies to the booking page and the public hours immediately.',
+    days: 'Opening hours',
     hours: 'Opening hours',
-    open: 'Opens',
-    close: 'Closes',
+    open: 'From',
+    close: 'To',
+    off: 'Day off',
     slot: 'Slot length',
     minutes: 'minutes',
     perSlot: 'Max cars per slot',
@@ -102,14 +105,15 @@ const T = {
     saved: 'Saved. The booking page now uses the new settings.',
     error: 'Something went wrong, try again',
     loadError: 'Could not load settings, refresh the page.',
-    note: 'Days left unchecked cannot be booked by customers.',
-    slotNote: 'Slots shown to customers are generated from the opening time using this length.',
+    note: 'A day marked as day off is closed for booking and on the public hours together.',
+    slotNote: 'Slots shown to customers are generated from each day\'s opening time using this length.',
   },
 }
 
 export default function SettingsPanel() {
   const { i18n } = useTranslation()
-  const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const isAr = i18n.language === 'ar'
+  const L = T[isAr ? 'ar' : 'en']
   const [form, setForm] = useState(null)
   const [state, setState] = useState('loading')
   const [saving, setSaving] = useState(false)
@@ -120,7 +124,7 @@ export default function SettingsPanel() {
     setState('loading')
     try {
       const { data } = await api.get('/admin/workshop/settings/')
-      setForm({ ...data, working_days: (data.working_days || []).map(Number) })
+      setForm(data)
       setState('ready')
     } catch {
       setState('error')
@@ -131,14 +135,8 @@ export default function SettingsPanel() {
     load()
   }, [load])
 
-  const toggleDay = (day) => {
-    setForm((f) => ({
-      ...f,
-      working_days: f.working_days.includes(day)
-        ? f.working_days.filter((d) => d !== day)
-        : [...f.working_days, day].sort((a, b) => a - b),
-    }))
-  }
+  const setHour = (day, patch) =>
+    setForm((f) => ({ ...f, hours: f.hours.map((h) => (h.day === day ? { ...h, ...patch } : h)) }))
 
   const save = async (e) => {
     e.preventDefault()
@@ -150,11 +148,9 @@ export default function SettingsPanel() {
         daily_capacity: Number(form.daily_capacity),
         max_per_slot: Number(form.max_per_slot),
         slot_minutes: Number(form.slot_minutes),
-        open_time: form.open_time,
-        close_time: form.close_time,
-        working_days: form.working_days,
+        hours: form.hours,
       })
-      setForm({ ...data, working_days: (data.working_days || []).map(Number) })
+      setForm(data)
       setMsg(L.saved)
     } catch (err) {
       const data = err?.response?.data
@@ -186,50 +182,38 @@ export default function SettingsPanel() {
       <form onSubmit={save} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
         <div>
           <h3 className="text-sm font-black">{L.days}</h3>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mt-3 grid gap-3">
             {DAYS.map((d) => {
-              const on = form.working_days.includes(d.value)
+              const h = form.hours.find((x) => x.day === d.value)
               return (
-                <button
-                  type="button"
-                  key={d.value}
-                  onClick={() => toggleDay(d.value)}
-                  className={`rounded-xl border px-3 py-2 text-sm font-bold transition ${
-                    on
-                      ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                      : 'border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-400'
-                  }`}
-                >
-                  {d[i18n.language === 'ar' ? 'ar' : 'en']}
-                </button>
+                <div key={d.value} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-bold">{d[isAr ? 'ar' : 'en']}</span>
+                    <label className="flex items-center gap-1.5 text-sm">
+                      <input type="checkbox" checked={h.closed} onChange={(e) => setHour(d.value, { closed: e.target.checked })} />
+                      {L.off}
+                    </label>
+                  </div>
+                  {!h.closed && (
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-8 text-xs font-bold text-slate-500">{L.open}</span>
+                        <TimeSelect value={h.open} isAr={isAr} label={`${d[isAr ? 'ar' : 'en']} ${L.open}`}
+                          onChange={(v) => setHour(d.value, { open: v })} />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-8 text-xs font-bold text-slate-500">{L.close}</span>
+                        <TimeSelect value={h.close} isAr={isAr} label={`${d[isAr ? 'ar' : 'en']} ${L.close}`}
+                          onChange={(v) => setHour(d.value, { close: v })} />
+                      </div>
+                    </div>
+                  )}
+                </div>
               )
             })}
           </div>
-          {fieldError('working_days') && <p className="mt-1 text-sm text-red-500">{fieldError('working_days')}</p>}
-          <p className="mt-1 text-xs text-slate-500">{L.note}</p>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="text-xs font-bold text-slate-500">{L.open}</label>
-            <input
-              type="time"
-              className={inputClass}
-              value={form.open_time}
-              onChange={(e) => setForm({ ...form, open_time: e.target.value })}
-            />
-            {fieldError('open_time') && <p className="mt-1 text-sm text-red-500">{fieldError('open_time')}</p>}
-          </div>
-          <div>
-            <label className="text-xs font-bold text-slate-500">{L.close}</label>
-            <input
-              type="time"
-              className={inputClass}
-              value={form.close_time}
-              onChange={(e) => setForm({ ...form, close_time: e.target.value })}
-            />
-            {fieldError('close_time') && <p className="mt-1 text-sm text-red-500">{fieldError('close_time')}</p>}
-          </div>
+          {fieldError('hours') && <p className="mt-1 text-sm text-red-500">{fieldError('hours')}</p>}
+          <p className="mt-2 text-xs text-slate-500">{L.note}</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">

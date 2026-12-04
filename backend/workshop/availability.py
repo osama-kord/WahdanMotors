@@ -17,14 +17,16 @@ def slots_for(day, settings=None):
     s = settings or WorkshopSettings.get_solo()
     step = s.slot_minutes if s.slot_minutes and s.slot_minutes > 0 else 60
     today = timezone.localdate()
-    if day < today or str(day.weekday()) not in s.day_list:
+    span = s.hours_for(day.weekday())
+    if day < today or span is None:
         return []
+    open_at, close_at = span
 
     day_booked = _bookings().filter(preferred_date=day).count()
     now_time = timezone.localtime().time()
     out = []
-    cur = datetime.combine(day, s.open_time)
-    end = datetime.combine(day, s.close_time)
+    cur = datetime.combine(day, open_at)
+    end = datetime.combine(day, close_at)
     while cur < end:
         slot_time = cur.time()
         booked = _bookings().filter(preferred_date=day, preferred_time=slot_time).count()
@@ -49,10 +51,12 @@ def check_slot(day, slot_time):
     today = timezone.localdate()
     if day < today:
         return False, 'لا يمكن الحجز في تاريخ سابق'
-    if str(day.weekday()) not in s.day_list:
+    span = s.hours_for(day.weekday())
+    if span is None:
         return False, 'الورشة مغلقة في اليوم ده، اختار يوم تاني'
-    if not (s.open_time <= slot_time < s.close_time):
-        return False, f'مواعيد العمل من {s.open_time.strftime("%H:%M")} إلى {s.close_time.strftime("%H:%M")}'
+    open_at, close_at = span
+    if not (open_at <= slot_time < close_at):
+        return False, f'مواعيد العمل من {open_at.strftime("%H:%M")} إلى {close_at.strftime("%H:%M")}'
     if day == today and slot_time <= timezone.localtime().time():
         return False, 'الميعاد ده عدّى، اختار وقت لاحق'
     if _bookings().filter(preferred_date=day, preferred_time=slot_time).count() >= s.max_per_slot:

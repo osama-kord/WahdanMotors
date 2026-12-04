@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
@@ -30,11 +31,13 @@ class AvailabilityView(views.APIView):
         except (TypeError, ValueError):
             return Response({'detail': 'تاريخ غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
         s = WorkshopSettings.get_solo()
+        span = s.hours_for(day.weekday())
+        row = s.get_hours()[day.weekday()]
         return Response({
             'date': day.isoformat(),
-            'open_time': s.open_time.strftime('%H:%M'),
-            'close_time': s.close_time.strftime('%H:%M'),
-            'is_working_day': str(day.weekday()) in s.day_list,
+            'open_time': row['open'],
+            'close_time': row['close'],
+            'is_working_day': span is not None,
             'slots': slots_for(day, s),
         })
 
@@ -456,6 +459,7 @@ class SiteInfoView(views.APIView):
                 'name': location.name_en if lang == 'en' and location.name_en else location.name_ar,
                 'address': location.address_en if lang == 'en' and location.address_en else location.address_ar,
                 'phone': location.phone or '',
+                'whatsapp': location.whatsapp or '',
                 'latitude': str(location.latitude) if location.latitude is not None else None,
                 'longitude': str(location.longitude) if location.longitude is not None else None,
                 'google_maps_url': location.google_maps_url or '',
@@ -465,17 +469,17 @@ class SiteInfoView(views.APIView):
         data = SiteContentSerializer(content).data
         data.pop('updated_at', None)
         data.pop('is_published', None)
-        phone = content.phone or (location_data or {}).get('phone', '')
+        phone = (location_data or {}).get('phone', '')
         return Response({
             'location': location_data,
             'phone': phone,
-            'whatsapp': content.whatsapp or phone,
+            'whatsapp': (location_data or {}).get('whatsapp') or phone,
             'hours': {
                 'open_time': str(settings_row.open_time)[:5],
                 'close_time': str(settings_row.close_time)[:5],
                 'working_days': [int(d) for d in settings_row.day_list],
             },
-            'opening_hours': data.pop('hours'),
+            'opening_hours': settings_row.get_hours(),
             'published': content.is_published,
             'content': data,
         })
@@ -602,6 +606,9 @@ class WorkshopStatsView(views.APIView):
         }
 
 
+TIME_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
+
+
 class WorkshopSettingsView(views.APIView):
     permission_classes = [IsAdminUser]
 
@@ -609,15 +616,13 @@ class WorkshopSettingsView(views.APIView):
         return {
             'daily_capacity': s.daily_capacity, 'max_per_slot': s.max_per_slot,
             'slot_minutes': s.slot_minutes,
-            'open_time': s.open_time.strftime('%H:%M'), 'close_time': s.close_time.strftime('%H:%M'),
-            'working_days': s.day_list,
+            'hours': s.get_hours(),
         }
 
     def get(self, request):
         return Response(self._payload(WorkshopSettings.get_solo()))
 
     def patch(self, request):
-        from datetime import time as clock
 
         s = WorkshopSettings.get_solo()
         data = request.data
@@ -641,51 +646,59 @@ class WorkshopSettingsView(views.APIView):
                 else:
                     numbers[field] = value
 
-        def parse_clock(value):
-            parts = str(value).split(':')
-            return clock(int(parts[0]), int(parts[1]))
-
-        times = {}
-        for field in ('open_time', 'close_time'):
-            if field in data:
-                try:
-                    times[field] = parse_clock(data[field])
-                except (ValueError, IndexError, TypeError):
-                    errors[field] = 'صيغة الوقت غلط، استخدم HH:MM'
-
-        days = None
-        if 'working_days' in data:
-            raw = data['working_days']
-            if isinstance(raw, str):
-                raw = [d for d in raw.split(',') if d.strip()]
-            try:
-                days = sorted({int(d) for d in raw})
-            except (TypeError, ValueError):
-                errors['working_days'] = 'أيام العمل لازم تكون أرقام من 0 لـ 6'
+        hours = None
+        if 'hours' in data:
+            raw = data['hours']
+            rows = {}
+            if isinstance(raw, list):
+                for r in raw:
+                    if isinstance(r, dict) and isinstance(r.get('day'), int) and 0 <= r['day'] <= 6:
+                        rows[r['day']] = r
+            if len(rows) != 7:
+                errors['hours'] = 'مواعيد العمل لازم تغطي الأيام السبعة'
             else:
-                if not days:
-                    errors['working_days'] = 'اختار يوم عمل واحد على الأقل'
-                elif any(d < 0 or d > 6 for d in days):
-                    errors['working_days'] = 'أيام العمل لازم تكون من 0 (الاثنين) لـ 6 (الأحد)'
-
-        open_at = times.get('open_time', s.open_time)
-        close_at = times.get('close_time', s.close_time)
-        if close_at <= open_at:
-            errors['close_time'] = 'نهاية العمل لازم تكون بعد بدايتها'
-        else:
-            span = (close_at.hour * 60 + close_at.minute) - (open_at.hour * 60 + open_at.minute)
-            if span < numbers.get('slot_minutes', s.slot_minutes):
-                errors['slot_minutes'] = 'مدة الميعاد أطول من يوم العمل كله'
+                hours = []
+                for d in range(7):
+                    closed = bool(rows[d].get('closed'))
+                    open_, close = str(rows[d].get('open') or ''), str(rows[d].get('close') or '')
+                    if not closed:
+                        if not (TIME_RE.match(open_) and TIME_RE.match(close)):
+                            errors['hours'] = 'صيغة الوقت غلط، استخدم HH:MM'
+                            break
+                        if open_ >= close:
+                            errors['hours'] = 'وقت الفتح لازم يكون قبل وقت الإغلاق'
+                            break
+                    hours.append({'day': d, 'closed': closed, 'open': open_ or '09:00', 'close': close or '18:00'})
+                if hours is not None and 'hours' not in errors:
+                    if all(r['closed'] for r in hours):
+                        errors['hours'] = 'اختار يوم عمل واحد على الأقل'
+                    else:
+                        slot = numbers.get('slot_minutes', s.slot_minutes)
+                        for r in hours:
+                            if r['closed']:
+                                continue
+                            h1, m1 = r['open'].split(':')
+                            h2, m2 = r['close'].split(':')
+                            if (int(h2) * 60 + int(m2)) - (int(h1) * 60 + int(m1)) < slot:
+                                errors['slot_minutes'] = 'مدة الميعاد أطول من يوم العمل كله'
+                                break
+        if hours is None and 'slot_minutes' in numbers:
+            for r in s.get_hours():
+                if r['closed']:
+                    continue
+                h1, m1 = r['open'].split(':')
+                h2, m2 = r['close'].split(':')
+                if (int(h2) * 60 + int(m2)) - (int(h1) * 60 + int(m1)) < numbers['slot_minutes']:
+                    errors['slot_minutes'] = 'مدة الميعاد أطول من يوم العمل كله'
+                    break
 
         if errors:
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
 
         for field, value in numbers.items():
             setattr(s, field, value)
-        for field, value in times.items():
-            setattr(s, field, value)
-        if days is not None:
-            s.working_days = ','.join(str(d) for d in days)
+        if hours is not None:
+            s.hours = hours
         s.save()
         return Response(self._payload(s))
 

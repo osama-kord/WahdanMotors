@@ -388,6 +388,9 @@ class WorkshopSettings(models.Model):
     open_time = models.TimeField('بداية العمل', default='09:00')
     close_time = models.TimeField('نهاية العمل', default='18:00')
     working_days = models.CharField('أيام العمل (0=الاثنين ... 6=الأحد)', max_length=20, default='0,1,2,3,4,6')
+    # مصدر الحقيقة الوحيد لمواعيد العمل: كل يوم (0=الاثنين ... 6=الأحد) إجازة أو من/إلى.
+    # الأعمدة القديمة (working_days / open_time / close_time) بتتحدّث تلقائيًا منه وماحدش بيقرا منها.
+    hours = models.JSONField('مواعيد العمل لكل يوم', default=list, blank=True)
 
     class Meta:
         verbose_name = 'إعدادات الورشة'
@@ -398,6 +401,13 @@ class WorkshopSettings(models.Model):
 
     def save(self, *args, **kwargs):
         self.pk = 1
+        rows = self.get_hours()
+        self.hours = rows
+        open_rows = [r for r in rows if not r['closed']]
+        if open_rows:
+            self.working_days = ','.join(str(r['day']) for r in open_rows)
+            self.open_time = min(r['open'] for r in open_rows)
+            self.close_time = max(r['close'] for r in open_rows)
         super().save(*args, **kwargs)
 
     @classmethod
@@ -405,6 +415,31 @@ class WorkshopSettings(models.Model):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
+    def get_hours(self):
+        """سبعة صفوف {day, closed, open, close} (الأوقات HH:MM). لو hours لسه فاضية بتتبني من الأعمدة القديمة."""
+        stored = self.hours if isinstance(self.hours, list) else []
+        by_day = {}
+        for r in stored:
+            if isinstance(r, dict) and isinstance(r.get('day'), int) and 0 <= r['day'] <= 6:
+                by_day[r['day']] = r
+        if len(by_day) == 7:
+            return [{'day': d, 'closed': bool(by_day[d].get('closed')),
+                     'open': str(by_day[d].get('open') or '09:00')[:5],
+                     'close': str(by_day[d].get('close') or '18:00')[:5]} for d in range(7)]
+        legacy_days = {int(d) for d in (self.working_days or '').split(',') if d.strip().isdigit()}
+        open_, close = str(self.open_time)[:5], str(self.close_time)[:5]
+        return [{'day': d, 'closed': d not in legacy_days, 'open': open_, 'close': close} for d in range(7)]
+
+    def hours_for(self, weekday):
+        """(open_time, close_time) كـ time، أو None لو اليوم إجازة."""
+        from datetime import time as clock
+        row = self.get_hours()[weekday]
+        if row['closed']:
+            return None
+        h1, m1 = row['open'].split(':')
+        h2, m2 = row['close'].split(':')
+        return clock(int(h1), int(m1)), clock(int(h2), int(m2))
+
     @property
     def day_list(self):
-        return [d.strip() for d in (self.working_days or '').split(',') if d.strip()]
+        return [str(r['day']) for r in self.get_hours() if not r['closed']]

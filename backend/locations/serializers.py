@@ -14,7 +14,7 @@ class LocationSerializer(serializers.ModelSerializer):
         model = Location
         fields = [
             'id', 'name', 'name_ar', 'name_en', 'address', 'address_ar', 'address_en',
-            'phone', 'latitude', 'longitude', 'google_maps_url', 'embed_url',
+            'phone', 'whatsapp', 'latitude', 'longitude', 'google_maps_url', 'embed_url',
             'is_active', 'sort_order', 'created_at',
         ]
         read_only_fields = ['id', 'created_at']
@@ -35,3 +35,6 @@ class LocationSerializer(serializers.ModelSerializer):
             return clean_phone(value, allow_blank=True)
         except InvalidPhone as exc:
             raise serializers.ValidationError(str(exc))
+
+    def validate_whatsapp(self, value):
+        return self.validate_phone(value)

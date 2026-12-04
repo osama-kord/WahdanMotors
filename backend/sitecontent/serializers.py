@@ -38,24 +38,9 @@ def _clean_list(value, keys, required, max_items, label):
 class SiteContentSerializer(serializers.ModelSerializer):
     class Meta:
         model = SiteContent
-        fields = ['phone', 'whatsapp', *TEXT_FIELDS, 'trust_items', 'strip_items', 'why_cards',
-                  'steps', 'spotlight_bullets', 'hours', 'is_published', 'updated_at']
+        fields = [*TEXT_FIELDS, 'trust_items', 'strip_items', 'why_cards',
+                  'steps', 'spotlight_bullets', 'is_published', 'updated_at']
         read_only_fields = ['updated_at']
-
-    def _phone(self, value):
-        value = (value or '').strip()
-        if not value:
-            return ''
-        canonical = normalize_phone(value)
-        if not canonical:
-            raise serializers.ValidationError(INVALID_MESSAGE)
-        return canonical
-
-    def validate_phone(self, value):
-        return self._phone(value)
-
-    def validate_whatsapp(self, value):
-        return self._phone(value)
 
     def validate_hero_title_ar(self, value):
         if not value.strip():
@@ -77,20 +62,3 @@ class SiteContentSerializer(serializers.ModelSerializer):
     def validate_why_cards(self, value):
         return _clean_list(value, ['title_ar', 'title_en', 'desc_ar', 'desc_en'], 'title_ar', 6, 'كروت المميزات')
 
-    def validate_hours(self, value):
-        if not isinstance(value, list) or len(value) != 7:
-            raise serializers.ValidationError('مواعيد العمل لازم تغطي الأيام السبعة')
-        out = []
-        for d in range(7):
-            row = next((r for r in value if isinstance(r, dict) and r.get('day') == d), None)
-            if row is None:
-                raise serializers.ValidationError('مواعيد العمل لازم تغطي الأيام السبعة')
-            closed = bool(row.get('closed'))
-            open_, close = str(row.get('open') or ''), str(row.get('close') or '')
-            if not closed:
-                if not (TIME_RE.match(open_) and TIME_RE.match(close)):
-                    raise serializers.ValidationError('اكتب الساعات بشكل صحيح (مثال 09:00)')
-                if open_ >= close:
-                    raise serializers.ValidationError('وقت الفتح لازم يكون قبل وقت الإغلاق')
-            out.append({'day': d, 'closed': closed, 'open': open_, 'close': close})
-        return out

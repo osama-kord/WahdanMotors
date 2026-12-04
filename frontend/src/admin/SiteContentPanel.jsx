@@ -8,10 +8,6 @@ const inputClass =
 const cardClass =
   'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900'
 
-const DAYS = [
-  [5, 'السبت'], [6, 'الأحد'], [0, 'الاثنين'], [1, 'الثلاثاء'], [2, 'الأربعاء'], [3, 'الخميس'], [4, 'الجمعة'],
-]
-
 function Field({ label, hint, children }) {
   return (
     <label className="block">
@@ -105,8 +101,6 @@ export default function SiteContentPanel() {
       />
     </Field>
   )
-  const setHour = (day, patch) =>
-    setData({ ...data, hours: data.hours.map((h) => (h.day === day ? { ...h, ...patch } : h)) })
 
   const save = async (e) => {
     e.preventDefault()
@@ -130,47 +124,9 @@ export default function SiteContentPanel() {
   return (
     <form onSubmit={save} className="mt-6 grid gap-6">
       <p className="text-sm text-slate-500 dark:text-slate-400">
-        كل النصوص اللي العميل بيشوفها في الصفحة الرئيسية والفوتر بتتعدّل من هنا. العنوان والخريطة من تبويب «الموقع»،
+        كل النصوص اللي العميل بيشوفها في الصفحة الرئيسية والفوتر بتتعدّل من هنا. العنوان والخريطة والتليفون والواتساب من تبويب «الموقع»، ومواعيد العمل من «الإعدادات»،
         والصور من «المعرض». الإنجليزي اختياري: لو سبته فاضي هيظهر العربي.
       </p>
-
-      <div className={cardClass}>
-        <h3 className="font-black">أرقام التواصل</h3>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {text('phone', 'رقم التليفون العام', { ltr: true, placeholder: '01012345678' })}
-          {text('whatsapp', 'رقم الواتساب', { ltr: true, placeholder: '01012345678', hint: 'لو فاضي هنستخدم رقم التليفون' })}
-        </div>
-      </div>
-
-      <div className={cardClass}>
-        <h3 className="font-black">مواعيد العمل اللي بتظهر للعميل</h3>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          دي المواعيد المكتوبة في الموقع. مواعيد الحجز نفسها بتتظبط من «الإعدادات».
-        </p>
-        <div className="mt-4 grid gap-2">
-          {DAYS.map(([day, name]) => {
-            const h = data.hours.find((x) => x.day === day)
-            return (
-              <div key={day} className="flex flex-wrap items-center gap-3">
-                <span className="w-20 text-sm font-bold">{name}</span>
-                <label className="flex items-center gap-1.5 text-sm">
-                  <input type="checkbox" checked={h.closed} onChange={(e) => setHour(day, { closed: e.target.checked })} />
-                  إجازة
-                </label>
-                {!h.closed && (
-                  <div className="flex w-full items-center gap-2 sm:w-auto">
-                    <input type="time" dir="ltr" className={`${inputClass} !w-32`} value={h.open}
-                      onChange={(e) => setHour(day, { open: e.target.value })} aria-label={`${name} من`} />
-                    <span className="text-sm text-slate-500">إلى</span>
-                    <input type="time" dir="ltr" className={`${inputClass} !w-32`} value={h.close}
-                      onChange={(e) => setHour(day, { close: e.target.value })} aria-label={`${name} إلى`} />
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
 
       <div className={cardClass}>
         <h3 className="font-black">أول الصفحة الرئيسية</h3>
