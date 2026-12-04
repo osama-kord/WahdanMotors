@@ -603,3 +603,72 @@ class CancelledWorkOrderInvoiceTests(APITestCase):
         self.wo.save()
         res = self._create_invoice()
         self.assertEqual(res.status_code, 201)
+
+
+class WorkOrderStateMachineTests(APITestCase):
+    ALLOWED = [('draft', 'open'), ('draft', 'cancelled'), ('open', 'in_progress'),
+               ('open', 'cancelled'), ('in_progress', 'waiting_parts'), ('in_progress', 'done'),
+               ('in_progress', 'cancelled'), ('waiting_parts', 'in_progress'),
+               ('waiting_parts', 'cancelled'), ('done', 'delivered'), ('done', 'in_progress')]
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user('sm', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل', phone='+201012345670')
+
+    def make(self, status):
+        wo = WorkOrder.objects.create(customer=self.customer, complaint='x')
+        WorkOrder.objects.filter(pk=wo.pk).update(status=status)
+        return wo
+
+    def move(self, wo, status):
+        return self.client.patch(f'/api/admin/work-orders/{wo.id}/', {'status': status}, format='json')
+
+    def test_every_allowed_move_works(self):
+        for src, dst in self.ALLOWED:
+            wo = self.make(src)
+            res = self.move(wo, dst)
+            self.assertEqual(res.status_code, 200, (src, dst, res.data))
+            self.assertEqual(res.data['status'], dst)
+
+    def test_every_other_move_is_refused_with_arabic_message(self):
+        statuses = [c[0] for c in WorkOrder.Status.choices]
+        for src in statuses:
+            for dst in statuses:
+                if src == dst or (src, dst) in self.ALLOWED:
+                    continue
+                wo = self.make(src)
+                res = self.move(wo, dst)
+                self.assertEqual(res.status_code, 400, (src, dst))
+                self.assertTrue(res.data['status'][0], (src, dst))
+                wo.refresh_from_db()
+                self.assertEqual(wo.status, src)
+
+    def test_skipping_open_to_done_is_refused(self):
+        res = self.move(self.make('open'), 'done')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('الخطوة الجاية المسموحة', res.data['status'][0])
+
+    def test_cancelled_and_delivered_are_final(self):
+        for final in ('cancelled', 'delivered'):
+            res = self.move(self.make(final), 'open')
+            self.assertEqual(res.status_code, 400)
+            self.assertIn('اعمل أمر شغل جديد', res.data['status'][0])
+
+    def test_same_status_and_other_fields_still_save(self):
+        wo = self.make('delivered')
+        res = self.client.patch(f'/api/admin/work-orders/{wo.id}/',
+                                {'status': 'delivered', 'notes': 'ملاحظة'}, format='json')
+        self.assertEqual(res.status_code, 200)
+
+    def test_new_order_can_only_start_draft_or_open(self):
+        base = {'customer': self.customer.id, 'complaint': 'x'}
+        self.assertEqual(self.client.post('/api/admin/work-orders/', {**base, 'status': 'delivered'},
+                                          format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/admin/work-orders/', {**base, 'status': 'open'},
+                                          format='json').status_code, 201)
+
+    def test_allowed_next_is_exposed(self):
+        wo = self.make('in_progress')
+        res = self.client.get(f'/api/admin/work-orders/{wo.id}/')
+        self.assertEqual(res.data['allowed_next'], ['waiting_parts', 'done', 'cancelled'])

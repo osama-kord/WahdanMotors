@@ -187,13 +187,31 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     invoice_count = serializers.IntegerField(source='invoices.count', read_only=True)
 
+    allowed_next = serializers.ListField(child=serializers.CharField(), read_only=True)
+
     def validate_status(self, value):
-        """أمر الشغل الملغي نهائي: القطع رجعت للمخزن، فمينفعش يتفتح تاني."""
-        if self.instance is not None and self.instance.status == WorkOrder.Status.CANCELLED \
-                and value != WorkOrder.Status.CANCELLED:
+        """مسار الحالات: مفتوح ← جاري ← تم ← تسليم. الملغي والمسلّم نهائيين ومفيش قفز."""
+        labels = dict(WorkOrder.Status.choices)
+        if self.instance is None:
+            if value not in WorkOrder.INITIAL_STATUSES:
+                raise serializers.ValidationError(
+                    'أمر الشغل الجديد لازم يبدأ «مسودة» أو «مفتوح».')
+            return value
+        current = self.instance.status
+        if value == current:
+            return value
+        if current == WorkOrder.Status.CANCELLED:
             raise serializers.ValidationError(
-                'أمر الشغل ده ملغي والقطع رجعت للمخزن، فمينفعش يتفتح تاني. اعمل أمر شغل جديد.'
-            )
+                'أمر الشغل ده ملغي والقطع رجعت للمخزن، فمينفعش يتفتح تاني. اعمل أمر شغل جديد.')
+        if current == WorkOrder.Status.DELIVERED:
+            raise serializers.ValidationError(
+                'أمر الشغل ده اتسلّم للعميل، فمينفعش تغيّر حالته. اعمل أمر شغل جديد.')
+        allowed = WorkOrder.TRANSITIONS.get(current, ())
+        if value not in allowed:
+            nxt = '، '.join(labels[s] for s in allowed)
+            raise serializers.ValidationError(
+                f'مينفعش تنقل أمر الشغل من «{labels[current]}» إلى «{labels[value]}». '
+                f'الخطوة الجاية المسموحة: {nxt}.')
         return value
 
     class Meta:
@@ -202,7 +220,7 @@ class WorkOrderSerializer(serializers.ModelSerializer):
                   'vehicle_label', 'booking', 'status', 'status_label', 'technician', 'mileage_in',
                   'complaint', 'diagnosis', 'notes', 'discount', 'tax_rate', 'opened_at',
                   'closed_at', 'items', 'part_usages', 'labor_total', 'parts_total', 'subtotal',
-                  'tax_amount', 'total', 'invoice_count']
+                  'tax_amount', 'total', 'invoice_count', 'allowed_next']
         read_only_fields = ['id', 'number', 'opened_at', 'closed_at']
 
 
