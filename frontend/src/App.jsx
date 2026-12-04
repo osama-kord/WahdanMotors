@@ -26,8 +26,13 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
-    loadSiteInfo(i18n.language === 'ar' ? 'ar' : 'en').then((d) => alive && setSite(d))
-    return () => { alive = false }
+    const load = () => loadSiteInfo(i18n.language === 'ar' ? 'ar' : 'en').then((d) => alive && setSite(d))
+    load()
+    window.addEventListener('site-info-change', load)
+    return () => {
+      alive = false
+      window.removeEventListener('site-info-change', load)
+    }
   }, [i18n.language])
 
   // البانر التجريبي ظاهر ومحركات البحث ممنوعة لحد ما "الموقع جاهز للنشر" يتشغّل
