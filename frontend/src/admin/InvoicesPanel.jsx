@@ -38,7 +38,7 @@ const T = {
     reverseConfirm: 'هتتسجل دفعة عكسية بنفس المبلغ بالسالب والدفعة الأصلية هتفضل ظاهرة. كمل؟',
     reverseReason: 'سبب العكس (اختياري)',
     help: {
-      draft: 'مسودة: لسه بتتجهّز. تقدر تعدّل بنودها، ومش محسوبة في المتبقي، ولينك العميل مقفول. «مرسلة» مجرد علامة منك، مش بتبعت حاجة للعميل.',
+      draft: 'مسودة: لسه بتتجهّز. تقدر تعدّل بنودها، ومش محسوبة في المتبقي، ولينك العميل مقفول، ومينفعش يتسجل عليها دفع لحد ما تعلّمها مرسلة. «مرسلة» مجرد علامة منك، مش بتبعت حاجة للعميل.',
       sent: 'مرسلة: علامة إنك بعتّها للعميل (مفيش إرسال تلقائي). بنودها مقفولة والمتبقي محسوب.',
       paid: 'مدفوعة: الدفعات المسجلة غطّت الإجمالي. بنودها مقفولة.',
       void: 'ملغية: مش محسوبة في أي رقم، ومينفعش يتسجل عليها دفع.',
@@ -98,7 +98,7 @@ const T = {
     reverseConfirm: 'A reversal entry with the same amount (negative) will be recorded and the original payment stays visible. Continue?',
     reverseReason: 'Reason (optional)',
     help: {
-      draft: 'Draft: still being prepared. Lines can be edited, it is not counted in Balance, and the customer link is closed. "Sent" is only a mark you set, nothing is sent to the customer.',
+      draft: 'Draft: still being prepared. Lines can be edited, it is not counted in Balance, the customer link is closed, and no payment can be recorded until it is marked sent. "Sent" is only a mark you set, nothing is sent to the customer.',
       sent: 'Sent: a mark that you gave it to the customer (nothing is sent automatically). Lines are locked and the balance counts.',
       paid: 'Paid: recorded payments cover the total. Lines are locked.',
       void: 'Void: not counted anywhere, no payment can be recorded.',
@@ -321,8 +321,12 @@ export default function InvoicesPanel() {
               <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{selected.status === 'draft' ? '—' : Number(selected.balance).toLocaleString()}</b></span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
-              <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
+              {selected.status !== 'draft' && selected.status !== 'void' && (
+                <>
+                  <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+                  <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
+                </>
+              )}
               {selected.status === 'draft' && (
                 <button onClick={() => setStatus('sent')} className="min-h-9 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
               )}

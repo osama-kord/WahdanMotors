@@ -32,7 +32,7 @@ function PublishCard() {
     }
   }
   return (
-    <div className="mt-6 max-w-3xl rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+    <div className="mt-6 max-w-3xl rounded-2xl lg:max-w-none border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h3 className="font-black">الموقع جاهز للنشر</h3>
@@ -175,7 +175,7 @@ export default function SettingsPanel() {
   const fieldError = (key) => (Array.isArray(errors[key]) ? errors[key][0] : errors[key])
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl lg:max-w-none">
       <PublishCard />
       <p className="mt-6 text-sm text-slate-500">{L.subtitle}</p>
 
@@ -186,8 +186,8 @@ export default function SettingsPanel() {
             {DAYS.map((d) => {
               const h = form.hours.find((x) => x.day === d.value)
               return (
-                <div key={d.value} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                  <div className="flex items-center justify-between gap-3">
+                <div key={d.value} className="rounded-xl border border-slate-200 p-3 lg:flex lg:items-center lg:gap-8 lg:py-2 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-3 lg:w-56 lg:shrink-0">
                     <span className="text-sm font-bold">{d[isAr ? 'ar' : 'en']}</span>
                     <label className="flex items-center gap-1.5 text-sm">
                       <input type="checkbox" checked={h.closed} onChange={(e) => setHour(d.value, { closed: e.target.checked })} />
@@ -195,7 +195,7 @@ export default function SettingsPanel() {
                     </label>
                   </div>
                   {!h.closed && (
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:mt-0 lg:flex lg:gap-8">
                       <div className="flex items-center gap-2">
                         <span className="w-8 text-xs font-bold text-slate-500">{L.open}</span>
                         <TimeSelect value={h.open} isAr={isAr} label={`${d[isAr ? 'ar' : 'en']} ${L.open}`}
