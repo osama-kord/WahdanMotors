@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faStar } from '@fortawesome/free-solid-svg-icons'
 import { apiErrorMessage } from '../utils/apiErrors'
+import { invoiceStatusText, workOrderStatusText } from '../utils/statusLabels'
 import api from '../api/client'
 import IntervalFields, { DEFAULT_INTERVAL, parseInterval } from './IntervalFields'
 import { isMobilePhone, normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
@@ -459,7 +460,7 @@ export default function CustomersPanel() {
                                   {block.work_orders.map((o) => (
                                     <div key={o.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
                                       <span><b>{o.number}</b> — {o.complaint || '—'}</span>
-                                      <span className="text-xs text-slate-500 dark:text-slate-400">{o.status_label} · {Number(o.total).toLocaleString()} EGP · {o.opened_at?.slice(0, 10)}</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{workOrderStatusText(o, i18n.language)} · {Number(o.total).toLocaleString()} EGP · {o.opened_at?.slice(0, 10)}</span>
                                     </div>
                                   ))}
                                   <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.invoices}</h5>
@@ -467,7 +468,7 @@ export default function CustomersPanel() {
                                   {block.invoices.map((i) => (
                                     <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
                                       <span><b>{i.number}</b> — {i.issued_at}</span>
-                                      <span className="text-xs text-slate-500 dark:text-slate-400">{i.status_label} · {Number(i.total).toLocaleString()} EGP</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{invoiceStatusText(i, i18n.language)} · {Number(i.total).toLocaleString()} EGP</span>
                                     </div>
                                   ))}
                                 </div>
