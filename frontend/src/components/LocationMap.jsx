@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLocationDot, faMapLocationDot } from '@fortawesome/free-solid-svg-icons'
-import api from '../api/client'
+import { loadSiteInfo, openingHoursLines } from '../utils/siteInfo'
 
 const cardClass =
   'rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900'
@@ -13,16 +13,18 @@ export default function LocationMap() {
   const [location, setLocation] = useState(null)
   const [loading, setLoading] = useState(true)
 
+  const [site, setSite] = useState(null)
+
   useEffect(() => {
-    api
-      .get('/locations/')
-      .then((res) => {
-        const items = Array.isArray(res.data) ? res.data : res.data.results ?? []
-        setLocation(items[0] || null)
-        setLoading(false)
-      })
-      .catch(() => setLoading(false))
-  }, [])
+    let alive = true
+    loadSiteInfo(isAr ? 'ar' : 'en').then((data) => {
+      if (!alive) return
+      setSite(data)
+      setLocation(data?.location || null)
+      setLoading(false)
+    })
+    return () => { alive = false }
+  }, [isAr])
 
   if (loading) {
     return (
@@ -41,8 +43,10 @@ export default function LocationMap() {
     )
   }
 
-  const name = isAr ? location.name_ar : (location.name_en || location.name_ar)
-  const address = isAr ? location.address_ar : (location.address_en || location.address_ar)
+  const name = location.name
+  const address = location.address
+  const phone = site?.phone || location.phone
+  const hoursLines = openingHoursLines(site?.opening_hours, isAr)
   const embedSrc = location.embed_url
 
   return (
@@ -56,9 +60,14 @@ export default function LocationMap() {
           <div>
             <div className="font-semibold">{name}</div>
             <div className="text-slate-600 dark:text-slate-300 text-sm">{address}</div>
-            {location.phone && (
+            {phone && (
               <div className="mt-1 text-slate-600 dark:text-slate-300 text-sm dir-ltr">
-                {location.phone}
+                {phone}
+              </div>
+            )}
+            {hoursLines.length > 0 && (
+              <div className="mt-2 text-slate-600 dark:text-slate-300 text-sm">
+                {hoursLines.map((l) => <div key={l}>{l}</div>)}
               </div>
             )}
           </div>

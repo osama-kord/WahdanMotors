@@ -3,6 +3,7 @@ from urllib.parse import quote
 
 from rest_framework import serializers
 
+from . import storage
 from .models import GalleryItem, Service
 
 
@@ -24,12 +25,50 @@ def video_embed_url(url):
 
 class GalleryItemSerializer(serializers.ModelSerializer):
     embed_url = serializers.SerializerMethodField()
+    image = serializers.ImageField(write_only=True, required=False)
 
     class Meta:
         model = GalleryItem
-        fields = ['id', 'kind', 'title_ar', 'title_en', 'image', 'video_url', 'embed_url']
+        fields = ['id', 'kind', 'title_ar', 'title_en', 'image', 'url', 'thumb_url', 'width', 'height',
+                  'video_url', 'embed_url', 'is_active', 'sort_order']
+        read_only_fields = ['url', 'thumb_url', 'width', 'height']
 
     def get_embed_url(self, obj):
         if obj.kind == GalleryItem.Kind.VIDEO:
             return video_embed_url(obj.video_url)
         return ''
+
+    def _store(self, validated):
+        """يرفع الصورة (لو اتبعتت) عبر دالة التخزين الوحيدة ويحط بياناتها."""
+        file = validated.pop('image', None)
+        if file is None:
+            return None
+        try:
+            return storage.upload_image(file)
+        except storage.StorageNotConfigured:
+            raise serializers.ValidationError({'image': 'رفع الصور لسه مش متفعّل. لازم نوصّل خدمة تخزين الصور الأول.'})
+        except storage.StorageError as exc:
+            raise serializers.ValidationError({'image': str(exc)})
+
+    def validate(self, attrs):
+        if not self.instance and attrs.get('kind', 'photo') == GalleryItem.Kind.PHOTO and 'image' not in attrs:
+            raise serializers.ValidationError({'image': 'اختار صورة'})
+        return attrs
+
+    def create(self, validated):
+        stored = self._store(validated)
+        if stored:
+            validated.update(stored)
+        if 'is_active' not in self.initial_data:  # فورم multipart بيعتبر الناقص False
+            validated['is_active'] = True
+        return super().create(validated)
+
+    def update(self, instance, validated):
+        old = instance.public_id
+        stored = self._store(validated)
+        if stored:
+            validated.update(stored)
+        obj = super().update(instance, validated)
+        if stored and old and old != stored.get('public_id'):
+            storage.delete_image(old)
+        return obj

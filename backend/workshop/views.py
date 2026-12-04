@@ -407,6 +407,8 @@ class SiteInfoView(views.APIView):
 
     def get(self, request):
         from locations.models import Location
+        from sitecontent.models import SiteContent
+        from sitecontent.serializers import SiteContentSerializer
 
         lang = (request.query_params.get('lang') or 'ar').lower()
         location = Location.objects.filter(is_active=True).order_by('sort_order', '-created_at').first()
@@ -423,13 +425,21 @@ class SiteInfoView(views.APIView):
                 'google_maps_url': location.google_maps_url or '',
                 'embed_url': location.embed_url,
             }
+        content = SiteContent.get_solo()
+        data = SiteContentSerializer(content).data
+        data.pop('updated_at', None)
+        phone = content.phone or (location_data or {}).get('phone', '')
         return Response({
             'location': location_data,
+            'phone': phone,
+            'whatsapp': content.whatsapp or phone,
             'hours': {
-                'open_time': settings_row.open_time.strftime('%H:%M'),
-                'close_time': settings_row.close_time.strftime('%H:%M'),
+                'open_time': str(settings_row.open_time)[:5],
+                'close_time': str(settings_row.close_time)[:5],
                 'working_days': [int(d) for d in settings_row.day_list],
             },
+            'opening_hours': data.pop('hours'),
+            'content': data,
         })
 
 

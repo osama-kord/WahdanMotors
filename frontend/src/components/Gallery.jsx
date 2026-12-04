@@ -64,7 +64,7 @@ function Lightbox({ item, onClose, isAr }) {
         onClick={(e) => e.stopPropagation()}
       >
         <img
-          src={item.image}
+          src={item.url}
           alt={title}
           className="max-h-[85vh] w-auto rounded-xl object-contain"
         />
@@ -81,7 +81,7 @@ function Lightbox({ item, onClose, isAr }) {
   )
 }
 
-export default function Gallery() {
+export default function Gallery({ framed = false }) {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [items, setItems] = useState([])
@@ -93,13 +93,13 @@ export default function Gallery() {
 
   if (items.length === 0) return null
 
-  const photos = items.filter((x) => x.kind === 'photo')
+  const photos = items.filter((x) => x.kind === 'photo' && x.url)
   const videos = items.filter((x) => x.kind === 'video' && x.embed_url)
 
   if (photos.length === 0 && videos.length === 0) return null
 
-  return (
-    <div className="mt-16 space-y-14">
+  const body = (
+    <div className={framed ? 'space-y-14' : 'mt-16 space-y-14'}>
       {photos.length > 0 && (
         <section>
           <div className="mb-6 flex items-center gap-3">
@@ -117,7 +117,9 @@ export default function Gallery() {
               >
                 <div className="aspect-video overflow-hidden">
                   <img
-                    src={p.image}
+                    src={p.thumb_url || p.url}
+                    width={p.width || undefined}
+                    height={p.height || undefined}
                     alt={isAr ? p.title_ar : p.title_en || p.title_ar}
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-110"
                     loading="lazy"
@@ -152,5 +154,22 @@ export default function Gallery() {
         <Lightbox item={lightbox} isAr={isAr} onClose={() => setLightbox(null)} />
       )}
     </div>
+  )
+
+  if (!framed) return body
+  return (
+    <section className="bg-slate-50 dark:bg-slate-900/50 py-16">
+      <div className="mx-auto max-w-6xl px-4">
+        <div className="mb-2 text-center">
+          <span className="inline-block rounded-full bg-amber-100 px-4 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 mb-3">
+            {isAr ? 'أعمالنا' : 'Our Work'}
+          </span>
+          <h2 className="text-3xl font-black text-slate-900 dark:text-white">
+            {isAr ? 'من داخل الورشة' : 'From Inside the Workshop'}
+          </h2>
+        </div>
+        {body}
+      </div>
+    </section>
   )
 }

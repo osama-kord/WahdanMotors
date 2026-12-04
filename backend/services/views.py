@@ -1,6 +1,8 @@
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
 
+from django.db.models import Q
+
 from common.permissions import IsAdminUser
 from .models import GalleryItem, Service
 from .serializers import GalleryItemSerializer, ServiceSerializer
@@ -16,7 +18,8 @@ class ServiceListView(generics.ListAPIView):
 class GalleryListView(generics.ListAPIView):
     permission_classes = [AllowAny]
     serializer_class = GalleryItemSerializer
-    queryset = GalleryItem.objects.filter(is_active=True)
+    queryset = GalleryItem.objects.filter(is_active=True).filter(
+        Q(kind=GalleryItem.Kind.VIDEO) | ~Q(url=''))
     pagination_class = None
 
 
@@ -44,3 +47,8 @@ class GalleryItemDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminUser]
     serializer_class = GalleryItemSerializer
     queryset = GalleryItem.objects.all()
+
+    def perform_destroy(self, instance):
+        from . import storage
+        storage.delete_image(instance.public_id)
+        instance.delete()

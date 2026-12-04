@@ -72,7 +72,7 @@ export default function GalleryPanel() {
       is_active: item.is_active,
       sort_order: item.sort_order,
     })
-    setImagePreview(item.image || null)
+    setImagePreview(item.thumb_url || item.url || null)
     setEditingId(item.id)
     setFormError('')
     setShowForm(true)
@@ -112,8 +112,9 @@ export default function GalleryPanel() {
       }
       setShowForm(false)
       load()
-    } catch {
-      setFormError(t('gallery.saveError'))
+    } catch (err) {
+      const imgErr = err?.response?.data?.image
+      setFormError((Array.isArray(imgErr) ? imgErr[0] : imgErr) || t('gallery.saveError'))
     } finally {
       setSaving(false)
     }
@@ -288,9 +289,9 @@ export default function GalleryPanel() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    {item.kind === 'photo' && item.image ? (
+                    {item.kind === 'photo' && item.url ? (
                       <img
-                        src={item.image}
+                        src={item.thumb_url || item.url}
                         alt="preview"
                         className="h-12 w-16 rounded object-cover"
                       />

@@ -26,7 +26,12 @@ class GalleryItem(models.Model):
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.PHOTO)
     title_ar = models.CharField(max_length=150)
     title_en = models.CharField(max_length=150, blank=True)
-    image = models.ImageField(upload_to='gallery/', null=True, blank=True)
+    # الصورة بتتخزن عند مزوّد خارجي (services/storage.py)، مش على السيرفر
+    public_id = models.CharField(max_length=255, blank=True)
+    url = models.URLField(max_length=500, blank=True)
+    thumb_url = models.URLField(max_length=500, blank=True)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
     video_url = models.URLField(blank=True)
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)

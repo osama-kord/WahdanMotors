@@ -22,6 +22,8 @@ from workshop.views import (AvailabilityView, CustomerHistoryView, InvoiceDetail
                            WorkshopSettingsView, WorkshopStatsView, SiteInfoView)
 from services.views import GalleryItemDetailView, GalleryItemListCreateView, GalleryListView, ServiceDetailView, ServiceListCreateView, ServiceListView
 
+from sitecontent.views import SiteContentAdminView
+
 from . import auth_views
 
 
@@ -38,6 +40,7 @@ urlpatterns = [
     path('api/admin/services/<int:pk>/', ServiceDetailView.as_view()),
     path('api/admin/gallery/', GalleryItemListCreateView.as_view()),
     path('api/admin/gallery/<int:pk>/', GalleryItemDetailView.as_view()),
+    path('api/admin/site-content/', SiteContentAdminView.as_view()),
     path('api/site-info/', SiteInfoView.as_view()),
     path('api/locations/', LocationListView.as_view()),
     path('api/admin/locations/', LocationListCreateView.as_view()),

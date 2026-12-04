@@ -7,6 +7,7 @@ import RemindersPanel from './RemindersPanel'
 import LocationPanel from './LocationPanel'
 import ServicesPanel from './ServicesPanel'
 import GalleryPanel from './GalleryPanel'
+import SiteContentPanel from './SiteContentPanel'
 import WorkOrdersPanel from './WorkOrdersPanel'
 import VehiclesPanel from './VehiclesPanel'
 import PartsPanel from './PartsPanel'
@@ -113,6 +114,7 @@ export default function AdminDashboard() {
     { key: 'reminders', label: t('admin.tabReminders') },
     ...(isAdmin
       ? [
+          { key: 'content', label: t('admin.tabContent') },
           { key: 'location', label: t('admin.tabLocation') },
           { key: 'services', label: t('admin.tabServices') },
           { key: 'gallery', label: t('admin.tabGallery') },
@@ -160,6 +162,7 @@ export default function AdminDashboard() {
       {tab === 'bookings' && <BookingsPanel />}
       {tab === 'customers' && <CustomersPanel />}
       {tab === 'reminders' && <RemindersPanel />}
+      {tab === 'content' && <SiteContentPanel />}
       {tab === 'location' && <LocationPanel />}
       {tab === 'services' && <ServicesPanel />}
       {tab === 'gallery' && <GalleryPanel />}
