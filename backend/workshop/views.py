@@ -428,6 +428,7 @@ class SiteInfoView(views.APIView):
         content = SiteContent.get_solo()
         data = SiteContentSerializer(content).data
         data.pop('updated_at', None)
+        data.pop('is_published', None)
         phone = content.phone or (location_data or {}).get('phone', '')
         return Response({
             'location': location_data,
@@ -439,6 +440,7 @@ class SiteInfoView(views.APIView):
                 'working_days': [int(d) for d in settings_row.day_list],
             },
             'opening_hours': data.pop('hours'),
+            'published': content.is_published,
             'content': data,
         })
 

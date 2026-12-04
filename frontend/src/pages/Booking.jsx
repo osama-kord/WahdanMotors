@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import api from '../api/client'
-import { normalizePhone, phoneKind } from '../utils/whatsapp'
+import { loadSiteInfo } from '../utils/siteInfo'
+import { normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-amber-900'
@@ -40,6 +41,12 @@ export default function Booking() {
   const [state, setState] = useState('idle')
   const [submitError, setSubmitError] = useState('')
   const [bookingId, setBookingId] = useState(null)
+  const [confirmed, setConfirmed] = useState(null)
+  const [waNumber, setWaNumber] = useState('')
+
+  useEffect(() => {
+    loadSiteInfo('ar').then((d) => setWaNumber(d?.whatsapp || ''))
+  }, [])
   const [slots, setSlots] = useState(null)
   const [slotsState, setSlotsState] = useState('idle')
 
@@ -109,6 +116,14 @@ export default function Booking() {
     try {
       const res = await api.post('/bookings/', { ...form, ...utm })
       setBookingId(res.data.id)
+      const svc = services.find((x) => String(x.id) === String(form.service))
+      setConfirmed({
+        service: svc ? (svc.name_ar || svc.name_en) : '',
+        date: form.preferred_date,
+        time: form.preferred_time,
+        name: form.customer_name,
+        car: [form.car_type, form.car_model, form.plate_number].filter(Boolean).join(' '),
+      })
       setState('success')
     } catch (err) {
       if (err.response) {
@@ -139,6 +154,16 @@ export default function Booking() {
     }
   }
 
+  const waText = confirmed
+    ? [
+        `أهلاً، أنا ${confirmed.name}. حجزت موعد صيانة رقم ${bookingId}.`,
+        confirmed.service && `الخدمة: ${confirmed.service}`,
+        confirmed.date && `الميعاد: ${confirmed.date} ${confirmed.time}`.trim(),
+        confirmed.car && `العربية: ${confirmed.car}`,
+      ].filter(Boolean).join('\n')
+    : ''
+  const waHref = waLink(waNumber, waText)
+
   if (state === 'success') {
     return (
       <section className="mx-auto max-w-xl px-4 py-24 text-center">
@@ -146,9 +171,26 @@ export default function Booking() {
           <h1 className="text-2xl font-black text-green-700 dark:text-green-400">
             {t('booking.successTitle')}
           </h1>
-          <p className="mt-3 text-green-800 dark:text-green-300">
-            {t('booking.successBody', { id: bookingId })}
-          </p>
+          <p className="mt-4 text-sm text-green-800 dark:text-green-300">{t('booking.successNumber')}</p>
+          <p className="text-4xl font-black text-green-700 dark:text-green-400" dir="ltr">#{bookingId}</p>
+          {confirmed && (
+            <dl className="mx-auto mt-4 max-w-xs space-y-1 text-start text-sm text-green-900 dark:text-green-200">
+              {confirmed.service && <div><dt className="inline font-bold">{t('booking.confService')}: </dt><dd className="inline">{confirmed.service}</dd></div>}
+              {confirmed.date && <div><dt className="inline font-bold">{t('booking.confWhen')}: </dt><dd className="inline" dir="ltr">{confirmed.date} {confirmed.time}</dd></div>}
+              {confirmed.car && <div><dt className="inline font-bold">{t('booking.confCar')}: </dt><dd className="inline">{confirmed.car}</dd></div>}
+            </dl>
+          )}
+          <p className="mt-4 text-green-800 dark:text-green-300">{t('booking.successNext')}</p>
+          {waHref && (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-2.5 font-bold text-white hover:bg-green-700"
+            >
+              {t('booking.sendWhatsapp')}
+            </a>
+          )}
           <button
             onClick={() => {
               setState('idle')

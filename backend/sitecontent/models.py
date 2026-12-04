@@ -52,6 +52,8 @@ class SiteContent(models.Model):
     footer_text_en = models.CharField(max_length=300, blank=True, default=defaults.FOOTER['footer_text_en'])
 
     hours = models.JSONField(default=list)
+    # الموقع جاهز للنشر: لحد ما يتشغّل، البانر التجريبي ظاهر والموقع مش بيتفهرس
+    is_published = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

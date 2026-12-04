@@ -170,3 +170,28 @@ class CloudinaryBackendTests(APITestCase):
                 mock.patch.object(storage.requests, 'post', return_value=resp):
             with self.assertRaises(storage.StorageError):
                 storage._cloudinary_upload(F(b'x'))
+
+
+class PublishSwitchTests(APITestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser('boss', password='x')
+
+    def test_default_off_blocks_indexing_and_reports_unpublished(self):
+        res = self.client.get('/api/site-info/')
+        self.assertIs(res.data['published'], False)
+        self.assertEqual(res['X-Robots-Tag'], 'noindex, nofollow')
+        self.assertNotIn('is_published', res.data['content'])
+
+    def test_turning_on_allows_indexing(self):
+        self.client.force_authenticate(self.admin)
+        r = self.client.patch('/api/admin/site-content/', {'is_published': True}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.client.force_authenticate(None)
+        res = self.client.get('/api/site-info/')
+        self.assertIs(res.data['published'], True)
+        self.assertNotIn('X-Robots-Tag', res)
+
+    def test_staff_cannot_toggle(self):
+        staff = get_user_model().objects.create_user('s', password='x', is_staff=True)
+        self.client.force_authenticate(staff)
+        self.assertEqual(self.client.patch('/api/admin/site-content/', {'is_published': True}, format='json').status_code, 403)
