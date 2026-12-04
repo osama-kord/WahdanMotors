@@ -9,6 +9,8 @@ class AuditLog(models.Model):
         PAYMENT_CREATE = 'payment_create', 'تسجيل دفعة'
         WORK_ORDER_STATUS = 'work_order_status', 'تغيير حالة أمر شغل'
         STOCK_CHANGE = 'stock_change', 'تغيير في المخزن'
+        DELETE = 'delete', 'حذف'
+        PAYMENT_REVERSE = 'payment_reverse', 'عكس دفعة'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')

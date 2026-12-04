@@ -266,6 +266,7 @@ export default function WorkOrdersPanel({ openId = null }) {
   }
 
   const removeItem = async (itemId) => {
+    if (!window.confirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تحذف البند ده؟ هيتحذف نهائي وهيتسجل في سجل المراجعة.' : 'Delete this line? It is permanent and is written to the audit log.')) return
     await api.delete(`/admin/work-orders/${selected.id}/items/${itemId}/`).catch(() => {})
     refreshSelected(selected.id)
   }
@@ -288,6 +289,7 @@ export default function WorkOrdersPanel({ openId = null }) {
   }
 
   const removePart = async (usageId) => {
+    if (!window.confirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تشيل القطعة دي من أمر الشغل؟ هترجع للمخزن.' : 'Remove this part from the work order? It goes back to stock.')) return
     await api.delete(`/admin/work-orders/${selected.id}/parts/${usageId}/`).catch(() => {})
     refreshSelected(selected.id)
     api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})

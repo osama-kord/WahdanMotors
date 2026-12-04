@@ -26,6 +26,23 @@ const T = {
     pay: 'تسجيل دفع',
     payAmount: 'المبلغ',
     markSent: 'تحديد كمرسلة',
+    backToDraft: 'رجوع لمسودة',
+    voidInv: 'إلغاء الفاتورة',
+    voidConfirm: 'متأكد إنك عاوز تلغي الفاتورة دي؟ مش هتتحسب في أي رقم ومينفعش يتسجل عليها دفع.',
+    lineConfirm: 'متأكد إنك عاوز تحذف البند ده؟ هيتحذف نهائي وهيتسجل في سجل المراجعة.',
+    locked: 'البنود مقفولة بعد الإرسال. لو محتاج تعدّل رجّعها مسودة (لو مفيش دفعات).',
+    paymentsTitle: 'الدفعات',
+    reverse: 'عكس الدفعة',
+    reversed: 'اتعكست',
+    reversal: 'قيد عكسي',
+    reverseConfirm: 'هتتسجل دفعة عكسية بنفس المبلغ بالسالب والدفعة الأصلية هتفضل ظاهرة. كمل؟',
+    reverseReason: 'سبب العكس (اختياري)',
+    help: {
+      draft: 'مسودة: لسه بتتجهّز. تقدر تعدّل بنودها، ومش محسوبة في المتبقي، ولينك العميل مقفول. «مرسلة» مجرد علامة منك، مش بتبعت حاجة للعميل.',
+      sent: 'مرسلة: علامة إنك بعتّها للعميل (مفيش إرسال تلقائي). بنودها مقفولة والمتبقي محسوب.',
+      paid: 'مدفوعة: الدفعات المسجلة غطّت الإجمالي. بنودها مقفولة.',
+      void: 'ملغية: مش محسوبة في أي رقم، ومينفعش يتسجل عليها دفع.',
+    },
     close: 'إغلاق',
     details: 'تفاصيل',
     empty: 'مفيش فواتير',
@@ -69,6 +86,23 @@ const T = {
     pay: 'Record payment',
     payAmount: 'Amount',
     markSent: 'Mark as sent',
+    backToDraft: 'Back to draft',
+    voidInv: 'Void invoice',
+    voidConfirm: 'Void this invoice? It will not count in any total and no payment can be recorded.',
+    lineConfirm: 'Delete this line? It is permanent and is written to the audit log.',
+    locked: 'Lines are locked once sent. Move it back to draft to edit (only if there are no payments).',
+    paymentsTitle: 'Payments',
+    reverse: 'Reverse payment',
+    reversed: 'Reversed',
+    reversal: 'Reversal entry',
+    reverseConfirm: 'A reversal entry with the same amount (negative) will be recorded and the original payment stays visible. Continue?',
+    reverseReason: 'Reason (optional)',
+    help: {
+      draft: 'Draft: still being prepared. Lines can be edited, it is not counted in Balance, and the customer link is closed. "Sent" is only a mark you set, nothing is sent to the customer.',
+      sent: 'Sent: a mark that you gave it to the customer (nothing is sent automatically). Lines are locked and the balance counts.',
+      paid: 'Paid: recorded payments cover the total. Lines are locked.',
+      void: 'Void: not counted anywhere, no payment can be recorded.',
+    },
     close: 'Close',
     details: 'Details',
     empty: 'No invoices',
@@ -203,6 +237,7 @@ export default function InvoicesPanel() {
   }
 
   const removeLine = async (id) => {
+    if (!window.confirm(L.lineConfirm)) return
     await api.delete(`/admin/invoices/${selected.id}/lines/${id}/`).catch(() => {})
     refresh()
   }
@@ -217,6 +252,23 @@ export default function InvoicesPanel() {
     } catch (err) {
       setNotice(err?.response?.data?.detail || L.error)
     }
+  }
+
+  const reversePayment = async (p) => {
+    if (!window.confirm(L.reverseConfirm)) return
+    const note = window.prompt(L.reverseReason, '') ?? ''
+    try {
+      const res = await api.post(`/admin/invoices/${selected.id}/payments/${p.id}/reverse/`, { note })
+      setSelected(res.data)
+      load()
+    } catch (err) {
+      setNotice(err?.response?.data?.detail || L.error)
+    }
+  }
+
+  const voidInvoice = async () => {
+    if (!window.confirm(L.voidConfirm)) return
+    await setStatus('void')
   }
 
   const setStatus = async (status) => {
@@ -235,6 +287,7 @@ export default function InvoicesPanel() {
   const renderDetail = (inv) => (
       selected?.id === inv.id && (
         <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700 dark:bg-slate-900 dark:text-slate-300">{L.help[selected.status]}</p>
           <h4 className="text-sm font-black">{L.lines}</h4>
           <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
             <tbody>
@@ -245,13 +298,14 @@ export default function InvoicesPanel() {
                   <td className="py-1.5 text-end">{Number(l.unit_price).toLocaleString()}</td>
                   <td className="py-1.5 text-end font-bold">{Number(l.total).toLocaleString()}</td>
                   <td className="py-1.5 text-end">
-                    <button onClick={() => removeLine(l.id)} className="text-xs text-red-500">{L.delete}</button>
+                    {selected.status === 'draft' && <button onClick={() => removeLine(l.id)} className="text-xs text-red-500">{L.delete}</button>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table></div>
-          <div className="mt-2 flex flex-wrap gap-2">
+          {selected.status !== 'draft' && <p className="mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">{L.locked}</p>}
+          <div className={`mt-2 flex flex-wrap gap-2 ${selected.status !== 'draft' ? 'hidden' : ''}`}>
             <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
             <input className={`${inputClass} w-24`} type="number" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
             <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={lineForm.unit_price} onChange={(e) => setLineForm({ ...lineForm, unit_price: e.target.value })} />
@@ -264,16 +318,43 @@ export default function InvoicesPanel() {
               <span>{L.tax}: <b>{Number(selected.tax_amount).toLocaleString()}</b></span>
               <span className="text-base">{L.total}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
               <span>{L.paid}: <b>{Number(selected.amount_paid).toLocaleString()}</b></span>
-              <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{Number(selected.balance).toLocaleString()}</b></span>
+              <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{selected.status === 'draft' ? '—' : Number(selected.balance).toLocaleString()}</b></span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
               <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
               {selected.status === 'draft' && (
-                <button onClick={() => setStatus('sent')} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
+                <button onClick={() => setStatus('sent')} className="min-h-9 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
+              )}
+              {selected.status === 'sent' && Number(selected.amount_paid) === 0 && (
+                <button onClick={() => setStatus('draft')} className="min-h-9 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.backToDraft}</button>
+              )}
+              {(selected.status === 'draft' || selected.status === 'sent') && Number(selected.amount_paid) === 0 && (
+                <button onClick={voidInvoice} className="min-h-9 rounded-xl border border-red-300 px-4 py-2 text-xs font-bold text-red-700 dark:border-red-900 dark:text-red-400">{L.voidInv}</button>
               )}
             </div>
           </div>
+          {(selected.payments || []).length > 0 && (
+            <div className="mt-4">
+              <h4 className="text-sm font-black">{L.paymentsTitle}</h4>
+              <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                {selected.payments.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>
+                      <b dir="ltr">{Number(p.amount).toLocaleString()} EGP</b>
+                      <bdi dir="ltr" className="ms-2 text-xs text-slate-500">{String(p.paid_at || '').slice(0, 10)}</bdi>
+                      {p.reversal_of && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{L.reversal}</span>}
+                      {p.reversed && <span className="ms-2 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{L.reversed}</span>}
+                      {p.note && <span className="ms-2 text-xs text-slate-500">{p.note}</span>}
+                    </span>
+                    {Number(p.amount) > 0 && !p.reversed && selected.status !== 'void' && (
+                      <button onClick={() => reversePayment(p)} className="min-h-9 rounded-lg border border-red-300 px-3 py-1 text-xs font-bold text-red-700 dark:border-red-900 dark:text-red-400">{L.reverse}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
         </div>
       )
@@ -335,11 +416,11 @@ export default function InvoicesPanel() {
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span>
                 <span className="text-sm font-bold">{Number(inv.total).toLocaleString()} EGP</span>
-                {Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-700 dark:text-red-400">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
+                {inv.status !== 'draft' && Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-700 dark:text-red-400">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
                 <button onClick={() => open(inv)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
                   {selected?.id === inv.id ? L.close : L.details}
                 </button>
-                {inv.public_token && (
+                {inv.public_token && inv.status !== 'draft' && inv.status !== 'void' && (
                   <a
                     href={`/invoice/${inv.public_token}`}
                     target="_blank"
@@ -349,7 +430,7 @@ export default function InvoicesPanel() {
                     {L.print}
                   </a>
                 )}
-                {inv.public_token && (
+                {inv.public_token && inv.status !== 'draft' && inv.status !== 'void' && (
                   <button
                     onClick={() => shareWhatsApp(inv)}
                     className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
@@ -387,18 +468,18 @@ export default function InvoicesPanel() {
                   <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
                   <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{inv.status_label}</span></td>
                   <td className="px-3 py-3 font-bold whitespace-nowrap">{Number(inv.total).toLocaleString()} EGP</td>
-                  <td className="px-3 py-3 whitespace-nowrap">{Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-400">—</span>}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{inv.status !== 'draft' && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-400">—</span>}</td>
                   <td className="px-3 py-3 text-end">
                     <div className="flex flex-nowrap items-center justify-end gap-1.5">
                       <button onClick={() => open(inv)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold dark:border-slate-700">
                         {selected?.id === inv.id ? L.close : L.details}
                       </button>
-                      {inv.public_token && (
+                      {inv.public_token && inv.status !== 'draft' && inv.status !== 'void' && (
                         <a href={`/invoice/${inv.public_token}`} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
                           {L.print}
                         </a>
                       )}
-                      {inv.public_token && (
+                      {inv.public_token && inv.status !== 'draft' && inv.status !== 'void' && (
                         <button onClick={() => shareWhatsApp(inv)} className="min-h-9 whitespace-nowrap rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">
                           {L.share}
                         </button>

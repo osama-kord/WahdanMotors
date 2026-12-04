@@ -234,10 +234,15 @@ class InvoiceLineSerializer(serializers.ModelSerializer):
 
 
 class InvoicePaymentSerializer(serializers.ModelSerializer):
+    reversed = serializers.SerializerMethodField()
+
+    def get_reversed(self, obj):
+        return hasattr(obj, 'reversed_by')
+
     class Meta:
         model = InvoicePayment
-        fields = ['id', 'amount', 'paid_at', 'note', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'amount', 'paid_at', 'note', 'reversal_of', 'reversed', 'created_at']
+        read_only_fields = ['id', 'created_at', 'reversal_of']
 
 
 class InvoiceSerializer(serializers.ModelSerializer):

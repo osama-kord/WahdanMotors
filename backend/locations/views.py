@@ -1,6 +1,7 @@
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
 
+from audit.mixins import AuditDeleteMixin
 from common.permissions import IsAdminUser
 from .models import Location
 from .serializers import LocationSerializer
@@ -30,7 +31,7 @@ class LocationListCreateView(generics.ListCreateAPIView):
         return ctx
 
 
-class LocationDetailView(generics.RetrieveUpdateDestroyAPIView):
+class LocationDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminUser]
     serializer_class = LocationSerializer
     queryset = Location.objects.all()

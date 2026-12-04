@@ -1,4 +1,7 @@
-from rest_framework import generics
+from rest_framework import generics, status
+from rest_framework.response import Response
+from django.db.models import ProtectedError
+from audit.mixins import AuditDeleteMixin
 from rest_framework.permissions import AllowAny
 
 from django.db.models import Q
@@ -30,10 +33,21 @@ class ServiceListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
 
-class ServiceDetailView(generics.RetrieveUpdateDestroyAPIView):
+class ServiceDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminUser]
     serializer_class = ServiceSerializer
     queryset = Service.objects.all()
+
+    def audit_label(self, obj):
+        return obj.name_ar
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response({'detail': 'مش ممكن نحذف الخدمة دي لأن عليها حجوزات. '
+                                       'اخفيها بدل ما تحذفها، فتفضل الحجوزات القديمة سليمة.'},
+                            status=status.HTTP_400_BAD_REQUEST)
 
 
 class GalleryItemListCreateView(generics.ListCreateAPIView):
@@ -43,7 +57,7 @@ class GalleryItemListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
 
-class GalleryItemDetailView(generics.RetrieveUpdateDestroyAPIView):
+class GalleryItemDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminUser]
     serializer_class = GalleryItemSerializer
     queryset = GalleryItem.objects.all()

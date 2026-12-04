@@ -893,3 +893,111 @@ class StatsAnalyticsTests(APITestCase):
             self.assertNotIn(key, d)
         self.assertIn('low_stock', d)
         self.assertIn('open_work_orders', d)
+
+
+class InvoiceDraftRulesTests(APITestCase):
+    def setUp(self):
+        from customers.models import Customer
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user('draftstaff', password='x', is_staff=True)
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل', phone='+201012345699')
+        self.invoice = Invoice.objects.create(customer=self.customer, status='draft')
+        InvoiceLine.objects.create(invoice=self.invoice, description='شغل', quantity=1, unit_price=500)
+
+    def _line(self, invoice=None):
+        inv = invoice or self.invoice
+        return self.client.post(f'/api/admin/invoices/{inv.id}/lines/',
+                                {'invoice': inv.id, 'description': 'بند', 'quantity': 1, 'unit_price': 10}, format='json')
+
+    def test_draft_is_not_unpaid_or_spend(self):
+        res = self.client.get('/api/admin/workshop/stats/')
+        self.assertEqual(res.data['unpaid_invoices'], 0)
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        res = self.client.get('/api/admin/workshop/stats/')
+        self.assertEqual(res.data['unpaid_invoices'], 1)
+
+    def test_lines_locked_after_sent(self):
+        self.assertEqual(self._line().status_code, 201)
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        self.assertEqual(self._line().status_code, 400)
+        line = self.invoice.lines.first()
+        res = self.client.delete(f'/api/admin/invoices/{self.invoice.id}/lines/{line.id}/')
+        self.assertEqual(res.status_code, 400)
+        res = self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'discount': 5}, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_back_to_draft_unlocks_when_no_payments(self):
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        res = self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'draft'}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self._line().status_code, 201)
+
+    def test_void_blocked_with_payments_allowed_without(self):
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        self.client.post(f'/api/admin/invoices/{self.invoice.id}/pay/', {'amount': 100}, format='json')
+        res = self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'void'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        other = Invoice.objects.create(customer=self.customer, status='sent')
+        res = self.client.patch(f'/api/admin/invoices/{other.id}/', {'status': 'void'}, format='json')
+        self.assertEqual(res.status_code, 200)
+
+    def test_public_link_closed_on_draft_open_on_sent(self):
+        tok = self.invoice.public_token
+        self.assertEqual(self.client.get(f'/api/invoices/{tok}/').status_code, 404)
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        self.assertEqual(self.client.get(f'/api/invoices/{tok}/').status_code, 200)
+
+
+class DeleteAuditAndReversalTests(APITestCase):
+    def setUp(self):
+        from customers.models import Customer
+        from django.contrib.auth import get_user_model
+        from audit.models import AuditLog
+        self.AuditLog = AuditLog
+        self.user = get_user_model().objects.create_superuser('delsuper', password='x')
+        self.client.force_authenticate(self.user)
+        self.customer = Customer.objects.create(name='عميل حذف', phone='+201012345677')
+        self.invoice = Invoice.objects.create(customer=self.customer, status='draft')
+        self.line = InvoiceLine.objects.create(invoice=self.invoice, description='شغل', quantity=1, unit_price=500)
+
+    def test_line_delete_is_audited(self):
+        res = self.client.delete(f'/api/admin/invoices/{self.invoice.id}/lines/{self.line.id}/')
+        self.assertEqual(res.status_code, 204)
+        row = self.AuditLog.objects.get(action='delete')
+        self.assertIn('شغل', row.object_label)
+        self.assertEqual(row.object_type, 'invoiceline')
+
+    def test_refused_delete_is_not_audited(self):
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        res = self.client.delete(f'/api/admin/invoices/{self.invoice.id}/lines/{self.line.id}/')
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(self.AuditLog.objects.filter(action='delete').exists())
+
+    def test_service_with_bookings_gives_clear_message(self):
+        from bookings.models import Booking
+        from services.models import Service
+        svc = Service.objects.create(name_ar='خدمة', name_en='Svc', description_ar='x', description_en='x', price=100, duration_minutes=30)
+        import datetime
+        Booking.objects.create(service=svc, customer_name='ع', phone='01000000000', preferred_date=datetime.date.today(), preferred_time=datetime.time(10, 0))
+        res = self.client.delete(f'/api/admin/services/{svc.id}/')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('حجوزات', res.data['detail'])
+
+    def test_payment_reversal_is_a_logged_entry(self):
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        self.client.post(f'/api/admin/invoices/{self.invoice.id}/pay/', {'amount': 500}, format='json')
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, 'paid')
+        pay = InvoicePayment.objects.get(amount=500)
+        res = self.client.post(f'/api/admin/invoices/{self.invoice.id}/payments/{pay.id}/reverse/', {'note': 'غلط'}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, 'sent')
+        self.assertEqual(self.invoice.amount_paid, Decimal('0'))
+        self.assertEqual(InvoicePayment.objects.count(), 2)
+        self.assertTrue(self.AuditLog.objects.filter(action='payment_reverse').exists())
+        again = self.client.post(f'/api/admin/invoices/{self.invoice.id}/payments/{pay.id}/reverse/', {}, format='json')
+        self.assertEqual(again.status_code, 400)
+        rev = InvoicePayment.objects.get(amount=-500)
+        self.assertEqual(self.client.post(f'/api/admin/invoices/{self.invoice.id}/payments/{rev.id}/reverse/', {}, format='json').status_code, 400)

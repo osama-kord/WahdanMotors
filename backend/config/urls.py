@@ -14,7 +14,7 @@ from locations.views import LocationDetailView, LocationListView, LocationListCr
 from reminders.views import SendWhatsAppView
 from audit.views import AuditLogListView
 from workshop.views import (AvailabilityView, CustomerHistoryView, InvoiceDetailView, InvoiceLineDetailView,
-                           InvoiceLineListCreateView, InvoiceListCreateView, InvoicePayView,
+                           InvoiceLineListCreateView, InvoiceListCreateView, InvoicePayView, InvoicePaymentReverseView,
                            PartAdjustView, PartDetailView, PartListCreateView, PartMovementsView,
                            VehicleDetailView, VehicleHistoryView, VehicleListCreateView,
                            WorkOrderDetailView, WorkOrderInvoiceView, WorkOrderItemDetailView,
@@ -78,6 +78,7 @@ urlpatterns = [
     path('api/admin/invoices/<int:pk>/lines/', InvoiceLineListCreateView.as_view()),
     path('api/admin/invoices/<int:pk>/lines/<int:line_id>/', InvoiceLineDetailView.as_view()),
     path('api/admin/invoices/<int:pk>/pay/', InvoicePayView.as_view()),
+    path('api/admin/invoices/<int:pk>/payments/<int:payment_id>/reverse/', InvoicePaymentReverseView.as_view()),
     path('api/admin/workshop/stats/', WorkshopStatsView.as_view()),
     path('api/admin/workshop/settings/', WorkshopSettingsView.as_view()),
     path('api/auth/csrf/', auth_views.csrf),
