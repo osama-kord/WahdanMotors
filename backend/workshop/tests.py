@@ -784,3 +784,112 @@ class BookingConvertTests(APITestCase):
     def test_staff_only(self):
         self.client.force_authenticate(None)
         self.assertIn(self.convert().status_code, (401, 403))
+
+
+class StatsAnalyticsTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user('st', password='x', is_staff=True, is_superuser=True)
+        self.client.force_authenticate(self.user)
+        self.c1 = Customer.objects.create(name='أول', phone='+201012345673')
+        self.c2 = Customer.objects.create(name='تاني', phone='+201012345674')
+        self.oil = Part.objects.create(code='O1', name_ar='زيت', stock_qty=2, reorder_level=3,
+                                       cost_price=60, sale_price=100)
+        self.filter = Part.objects.create(code='F1', name_ar='فلتر', stock_qty=20, reorder_level=3,
+                                          cost_price=30, sale_price=50)
+
+    def closed_order(self, customer, tech, labor, part=None, qty=1, status='done'):
+        wo = WorkOrder.objects.create(customer=customer, technician=tech, complaint='x')
+        WorkOrderItem.objects.create(work_order=wo, description='تغيير زيت', quantity=1, unit_price=labor)
+        if part:
+            PartUsage.objects.create(work_order=wo, part=part, quantity=qty)
+        wo.status = status
+        wo.save()
+        return wo
+
+    def stats(self, **q):
+        return self.client.get('/api/admin/workshop/stats/', q).data
+
+    def test_revenue_cost_and_profit_come_from_closed_orders_only(self):
+        self.closed_order(self.c1, 'أحمد', 200, self.oil, 2)      # revenue 200 + 200 = 400, cost 120
+        self.closed_order(self.c2, 'كريم', 100, self.filter, 1)   # revenue 100 + 50 = 150, cost 30
+        WorkOrder.objects.create(customer=self.c1, complaint='لسه مفتوح')  # must not count
+        d = self.stats()
+        self.assertEqual(d['closed_orders'], 2)
+        self.assertEqual(d['revenue'], '550.00')
+        self.assertEqual(d['parts_cost'], '150.00')
+        self.assertEqual(d['profit'], '400.00')
+        self.assertEqual(d['labor_revenue'], '300.00')
+        self.assertEqual(d['parts_revenue'], '250.00')
+        self.assertEqual(d['average_order'], '275.00')
+
+    def test_cancelled_orders_and_returned_parts_do_not_count(self):
+        wo = self.closed_order(self.c1, 'أحمد', 100, self.oil, 1)
+        PartUsage.objects.filter(work_order=wo).update(returned_at=timezone.now())
+        wo2 = WorkOrder.objects.create(customer=self.c1, complaint='x')
+        WorkOrderItem.objects.create(work_order=wo2, description='x', quantity=1, unit_price=999)
+        wo2.status = 'cancelled'
+        wo2.save()
+        d = self.stats()
+        self.assertEqual(d['revenue'], '100.00')
+        self.assertEqual(d['parts_cost'], '0.00')
+
+    def test_period_filter_excludes_old_orders(self):
+        wo = self.closed_order(self.c1, 'أحمد', 100)
+        WorkOrder.objects.filter(pk=wo.pk).update(closed_at=timezone.now() - timedelta(days=45))
+        self.assertEqual(self.stats(days=30)['closed_orders'], 0)
+        self.assertEqual(self.stats(days=60)['closed_orders'], 1)
+
+    def test_top_services_parts_and_technicians(self):
+        self.closed_order(self.c1, 'أحمد', 200, self.oil, 3)
+        self.closed_order(self.c2, 'أحمد', 100, self.filter, 1)
+        self.closed_order(self.c2, 'كريم', 50)
+        d = self.stats()
+        self.assertEqual(d['top_services'][0]['name'], 'تغيير زيت')
+        self.assertEqual(d['top_services'][0]['orders'], 3)
+        self.assertEqual(d['top_parts'][0], {'name': 'زيت', 'quantity': 3, 'revenue': '300.00'})
+        tech = {t['name']: t for t in d['technicians']}
+        self.assertEqual(tech['أحمد']['orders'], 2)
+        self.assertEqual(tech['كريم']['orders'], 1)
+        self.assertEqual(d['technicians'][0]['name'], 'أحمد')
+
+    def test_low_stock_lists_every_part_at_or_below_reorder_level(self):
+        names = [p['name'] for p in self.stats()['low_stock']]
+        self.assertEqual(names, ['زيت'])
+        self.assertEqual(self.stats()['low_stock_parts'], 1)
+
+    def test_repeat_customers_need_two_closed_orders(self):
+        self.closed_order(self.c1, 'أحمد', 100)
+        self.closed_order(self.c1, 'أحمد', 50, status='delivered')
+        self.closed_order(self.c2, 'أحمد', 70)
+        d = self.stats()
+        self.assertEqual([r['name'] for r in d['repeat_customers']], ['أول'])
+        self.assertEqual(d['repeat_customers'][0]['orders'], 2)
+        self.assertEqual(d['repeat_customers'][0]['spent'], '150.00')
+        self.assertEqual(d['repeat_customer_count'], 1)
+        self.assertEqual(d['customers_with_closed_orders'], 2)
+
+    def test_collected_counts_real_payments_in_period(self):
+        wo = self.closed_order(self.c1, 'أحمد', 100)
+        inv = Invoice.objects.create(customer=self.c1, work_order=wo, status='sent')
+        InvoiceLine.objects.create(invoice=inv, description='x', quantity=1, unit_price=100)
+        InvoicePayment.objects.create(invoice=inv, amount=40)
+        old = InvoicePayment.objects.create(invoice=inv, amount=15)
+        InvoicePayment.objects.filter(pk=old.pk).update(paid_at=timezone.now() - timedelta(days=90))
+        self.assertEqual(self.stats()['collected'], '40.00')
+
+    def test_empty_workshop_returns_zeros_and_staff_only(self):
+        d = self.stats()
+        self.assertEqual((d['revenue'], d['profit'], d['average_order']), ('0.00', '0.00', '0.00'))
+        self.assertEqual(d['technicians'], [])
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.get('/api/admin/workshop/stats/').status_code, (401, 403))
+
+    def test_regular_staff_do_not_get_revenue_or_profit(self):
+        self.closed_order(self.c1, 'أحمد', 100)
+        staff = get_user_model().objects.create_user('plain', password='x', is_staff=True)
+        self.client.force_authenticate(staff)
+        d = self.stats()
+        for key in ('revenue', 'profit', 'parts_cost', 'technicians', 'collected', 'repeat_customers'):
+            self.assertNotIn(key, d)
+        self.assertIn('low_stock', d)
+        self.assertIn('open_work_orders', d)

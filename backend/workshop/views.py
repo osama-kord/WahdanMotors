@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import F, ProtectedError, Q
@@ -465,7 +465,105 @@ class WorkshopStatsView(views.APIView):
             'low_stock_names': [p.name_ar for p in low[:5]],
             'unpaid_invoices': len(unpaid),
             'unpaid_total': sum((i.balance for i in unpaid), Decimal('0')),
+            'low_stock': [{'id': p.id, 'name': p.name_ar, 'stock_qty': p.stock_qty,
+                           'reorder_level': p.reorder_level}
+                          for p in low.order_by('stock_qty', 'name_ar')],
+            **(self.analytics(request) if request.user.is_superuser else {}),
         })
+
+    def analytics(self, request):
+        """أرقام الفترة (للمدير بس: فيها الإيراد والربح): كلها بتتحسب من أوامر الشغل المقفولة (تم العمل / تم التسليم) والدفعات الفعلية."""
+        from collections import defaultdict
+        from datetime import timedelta
+
+        from django.db.models import Count, Sum
+        from django.utils import timezone
+
+        try:
+            days = int(request.query_params.get('days', 30))
+        except (TypeError, ValueError):
+            days = 30
+        days = max(1, min(days, 365))
+        start = timezone.localdate() - timedelta(days=days - 1)
+        start_dt = timezone.make_aware(datetime.combine(start, datetime.min.time()))
+        closed = WorkOrder.objects.filter(
+            status__in=WorkOrder.CLOSED_STATUSES, closed_at__gte=start_dt,
+        ).select_related('customer').prefetch_related('items__service', 'part_usages__part')
+
+        revenue = Decimal('0')
+        parts_cost = Decimal('0')
+        labor_rev = Decimal('0')
+        parts_rev = Decimal('0')
+        by_day = defaultdict(lambda: Decimal('0'))
+        services = defaultdict(lambda: {'orders': set(), 'revenue': Decimal('0')})
+        parts = defaultdict(lambda: {'quantity': 0, 'revenue': Decimal('0')})
+        techs = defaultdict(lambda: {'orders': 0, 'revenue': Decimal('0'), 'seconds': 0.0})
+        for wo in closed:
+            rev = wo.subtotal
+            revenue += rev
+            labor_rev += wo.labor_total
+            parts_rev += wo.parts_total
+            day = timezone.localtime(wo.closed_at).date().isoformat()
+            by_day[day] += rev
+            for it in wo.items.all():
+                name = it.service.name_ar if it.service_id else it.description
+                services[name]['orders'].add(wo.id)
+                services[name]['revenue'] += it.total
+            for u in wo.part_usages.all():
+                if u.returned_at is not None:
+                    continue
+                parts_cost += Decimal(u.quantity) * (u.part.cost_price or Decimal('0'))
+                parts[u.part.name_ar]['quantity'] += u.quantity
+                parts[u.part.name_ar]['revenue'] += u.total
+            tech = (wo.technician or '').strip() or 'من غير فني'
+            techs[tech]['orders'] += 1
+            techs[tech]['revenue'] += rev
+            techs[tech]['seconds'] += (wo.closed_at - wo.opened_at).total_seconds()
+
+        payments = InvoicePayment.objects.filter(paid_at__gte=start_dt).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+        money = lambda v: str(Decimal(v).quantize(Decimal('0.01')))
+
+        repeat = (WorkOrder.objects.filter(status__in=WorkOrder.CLOSED_STATUSES)
+                  .values('customer_id', 'customer__name', 'customer__phone')
+                  .annotate(orders=Count('id')).filter(orders__gte=2).order_by('-orders', 'customer__name')[:10])
+        customers_total = WorkOrder.objects.filter(status__in=WorkOrder.CLOSED_STATUSES) \
+            .values('customer_id').distinct().count()
+        spent = {}
+        for row in repeat:
+            spent[row['customer_id']] = sum(
+                (w.subtotal for w in WorkOrder.objects.filter(
+                    customer_id=row['customer_id'], status__in=WorkOrder.CLOSED_STATUSES)
+                 .prefetch_related('items', 'part_usages')), Decimal('0'))
+        closed_count = len(closed)
+        return {
+            'period_days': days,
+            'period_start': start.isoformat(),
+            'closed_orders': closed_count,
+            'revenue': money(revenue),
+            'labor_revenue': money(labor_rev),
+            'parts_revenue': money(parts_rev),
+            'parts_cost': money(parts_cost),
+            'profit': money(revenue - parts_cost),
+            'average_order': money(revenue / closed_count) if closed_count else '0.00',
+            'collected': money(payments),
+            'revenue_by_day': [{'date': d, 'revenue': money(v)} for d, v in sorted(by_day.items())],
+            'top_services': [
+                {'name': n, 'orders': len(v['orders']), 'revenue': money(v['revenue'])}
+                for n, v in sorted(services.items(), key=lambda kv: (-len(kv[1]['orders']), -kv[1]['revenue']))[:5]],
+            'top_parts': [
+                {'name': n, 'quantity': v['quantity'], 'revenue': money(v['revenue'])}
+                for n, v in sorted(parts.items(), key=lambda kv: (-kv[1]['quantity'], -kv[1]['revenue']))[:5]],
+            'technicians': [
+                {'name': n, 'orders': v['orders'], 'revenue': money(v['revenue']),
+                 'avg_days': round(v['seconds'] / v['orders'] / 86400, 1)}
+                for n, v in sorted(techs.items(), key=lambda kv: (-kv[1]['orders'], kv[0]))],
+            'repeat_customers': [
+                {'id': r['customer_id'], 'name': r['customer__name'], 'phone': r['customer__phone'],
+                 'orders': r['orders'], 'spent': money(spent[r['customer_id']])} for r in repeat],
+            'repeat_customer_count': sum(1 for _ in WorkOrder.objects.filter(status__in=WorkOrder.CLOSED_STATUSES)
+                                         .values('customer_id').annotate(n=Count('id')).filter(n__gte=2)),
+            'customers_with_closed_orders': customers_total,
+        }
 
 
 class WorkshopSettingsView(views.APIView):
