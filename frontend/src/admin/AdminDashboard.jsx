@@ -9,6 +9,7 @@ import ServicesPanel from './ServicesPanel'
 import GalleryPanel from './GalleryPanel'
 import SiteContentPanel from './SiteContentPanel'
 import WorkOrdersPanel from './WorkOrdersPanel'
+import StatsPanel from './StatsPanel'
 import PartsPanel from './PartsPanel'
 import InvoicesPanel from './InvoicesPanel'
 import SettingsPanel from './SettingsPanel'
@@ -109,6 +110,7 @@ export default function AdminDashboard() {
 
   const isAdmin = role === 'admin'
   const tabs = [
+    ...(isAdmin ? [{ key: 'stats', label: t('admin.tabStats') }] : []),
     { key: 'workOrders', label: t('admin.tabWorkOrders') },
     { key: 'bookings', label: t('admin.tabBookings') },
     { key: 'customers', label: t('admin.tabCustomers') },
@@ -158,6 +160,7 @@ export default function AdminDashboard() {
         ))}
       </div>
 
+      {tab === 'stats' && <StatsPanel />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}
