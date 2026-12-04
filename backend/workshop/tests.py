@@ -3,6 +3,9 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
 from rest_framework.test import APITestCase
 
 from customers.models import Customer
@@ -148,9 +151,9 @@ class ServiceIntervalTests(APITestCase):
         self.assertEqual(add_months(date(2026, 12, 15), 2), date(2027, 2, 15))
         self.assertEqual(add_months(date(2026, 3, 10), 12), date(2027, 3, 10))
 
-    def test_closing_a_work_order_sets_the_next_date_from_the_settings(self):
-        self.settings_obj.service_interval_months = 4
-        self.settings_obj.save()
+    def test_closing_a_work_order_sets_the_next_date_from_the_vehicle_interval(self):
+        self.car.service_interval_months = 4
+        self.car.save()
         wo = self._order(status='in_progress')
         wo.status = 'done'
         wo.save()
@@ -186,8 +189,6 @@ class ServiceIntervalTests(APITestCase):
         self.assertEqual(self.car.next_maintenance_date, typed)
 
     def test_a_closed_order_does_not_move_the_date_again_on_later_saves(self):
-        self.settings_obj.service_interval_months = 6
-        self.settings_obj.save()
         wo = self._order(status='in_progress')
         wo.status = 'done'
         wo.save()
@@ -204,8 +205,7 @@ class ServiceIntervalTests(APITestCase):
         self.assertNotEqual(first, self.car.next_maintenance_date)
 
     def test_vehicle_payload_says_why_the_service_is_due(self):
-        self.settings_obj.service_interval_km = 10000
-        self.settings_obj.save()
+        self.car.service_interval_km = 10000
         self.car.last_service_mileage = 75000
         self.car.mileage = 86000  # عدّى 10 آلاف
         self.car.next_maintenance_date = date(2026, 11, 11)
@@ -226,57 +226,47 @@ class ServiceIntervalTests(APITestCase):
         self.assertFalse(row['service_due']['km_due'])
         self.assertIsNone(row['service_due']['km_left'])
 
-    def test_vehicle_interval_overrides_the_workshop_default_on_close(self):
-        self.settings_obj.service_interval_months = 6
-        self.settings_obj.save()
+    def test_new_vehicle_starts_with_6_months_and_10000_km(self):
+        fresh = Vehicle.objects.create(customer=self.customer, make='كيا', model='ريو')
+        self.assertEqual((fresh.service_interval_months, fresh.service_interval_km), (6, 10000))
+
+    def test_closing_uses_each_vehicles_own_months(self):
+        other = Vehicle.objects.create(customer=self.customer, make='هيونداي', model='أكسنت',
+                                       service_interval_months=9, service_interval_km=8000)
         self.car.service_interval_months = 3
         self.car.save()
-        wo = self._order(status='in_progress')
-        wo.status = 'done'
-        wo.save()
-        self.car.refresh_from_db()
-        self.assertEqual(self.car.next_maintenance_date,
-                         add_months(timezone.localdate(wo.closed_at), 3))
-
-    def test_vehicle_without_an_interval_falls_back_to_the_workshop_default_on_close(self):
-        self.settings_obj.service_interval_months = 5
-        self.settings_obj.save()
-        self.assertIsNone(self.car.service_interval_months)
-        wo = self._order(status='in_progress')
-        wo.status = 'done'
-        wo.save()
-        self.car.refresh_from_db()
-        self.assertEqual(self.car.next_maintenance_date,
-                         add_months(timezone.localdate(wo.closed_at), 5))
+        for car, months in ((self.car, 3), (other, 9)):
+            wo = WorkOrder.objects.create(customer=self.customer, vehicle=car, status='in_progress',
+                                          mileage_in=50000)
+            wo.status = 'done'
+            wo.save()
+            car.refresh_from_db()
+            self.assertEqual(car.next_maintenance_date,
+                             add_months(timezone.localdate(wo.closed_at), months))
 
     def _due(self):
         res = self.client.get('/api/admin/vehicles/')
         return next(v for v in res.data if v['id'] == self.car.id)['service_due']
 
-    def test_km_rule_uses_the_vehicle_interval_when_set(self):
-        self.settings_obj.service_interval_km = 10000
-        self.settings_obj.save()
+    def test_km_rule_uses_the_vehicles_own_km(self):
         self.car.last_service_mileage = 80000
-        self.car.mileage = 85000  # 5000 كم بس: الافتراضي (10000) مش مستحق
+        self.car.mileage = 85000  # 5000 كم
+        self.car.service_interval_km = 10000
         self.car.save()
         due = self._due()
         self.assertFalse(due['km_due'])
-        self.assertEqual(due['interval_km'], 10000)
-        self.assertEqual(due['interval_km_source'], 'workshop')
+        self.assertEqual((due['interval_km'], due['km_left']), (10000, 5000))
 
-        self.car.service_interval_km = 4000  # فاصل العربية دي أقصر
+        self.car.service_interval_km = 4000
         self.car.save()
         due = self._due()
         self.assertTrue(due['km_due'])
-        self.assertEqual(due['km_left'], -1000)
-        self.assertEqual(due['interval_km'], 4000)
-        self.assertEqual(due['interval_km_source'], 'vehicle')
+        self.assertEqual((due['interval_km'], due['km_left']), (4000, -1000))
 
     def test_km_rule_with_a_longer_vehicle_interval_is_not_due(self):
-        self.settings_obj.service_interval_km = 10000
-        self.settings_obj.save()
         self.car.last_service_mileage = 70000
-        self.car.mileage = 82000  # عدّى الافتراضي
+        self.car.mileage = 82000
+        self.car.service_interval_km = 10000
         self.car.save()
         self.assertTrue(self._due()['km_due'])
         self.car.service_interval_km = 15000
@@ -285,30 +275,32 @@ class ServiceIntervalTests(APITestCase):
         self.assertFalse(due['km_due'])
         self.assertEqual(due['km_left'], 3000)
 
-    def test_due_payload_reports_the_months_interval_and_its_source(self):
-        self.settings_obj.service_interval_months = 6
-        self.settings_obj.save()
-        due = self._due()
-        self.assertEqual((due['interval_months'], due['interval_months_source']), (6, 'workshop'))
+    def test_due_payload_carries_the_intervals_without_a_source(self):
         self.car.service_interval_months = 9
         self.car.save()
         due = self._due()
-        self.assertEqual((due['interval_months'], due['interval_months_source']), (9, 'vehicle'))
+        self.assertEqual(due['interval_months'], 9)
+        self.assertNotIn('interval_months_source', due)
+        self.assertNotIn('interval_km_source', due)
 
-    def test_vehicle_api_saves_and_clears_its_own_interval(self):
+    def test_vehicle_api_saves_its_own_interval(self):
         url = f'/api/admin/vehicles/{self.car.id}/'
         res = self.client.patch(url, {'service_interval_months': 4, 'service_interval_km': 7500},
                                 format='json')
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.data['service_interval_months'], 4)
-        self.assertEqual(res.data['service_interval_km'], 7500)
-        # فاضي (نص فاضي أو null) = ارجع للافتراضي
-        res = self.client.patch(url, {'service_interval_months': '', 'service_interval_km': None},
-                                format='json')
-        self.assertEqual(res.status_code, 200)
+        self.assertEqual((res.data['service_interval_months'], res.data['service_interval_km']),
+                         (4, 7500))
+
+    def test_vehicle_api_refuses_blank_or_missing_values_in_arabic(self):
+        url = f'/api/admin/vehicles/{self.car.id}/'
+        for body in ({'service_interval_months': ''}, {'service_interval_months': None},
+                     {'service_interval_km': ''}, {'service_interval_km': None}):
+            res = self.client.patch(url, body, format='json')
+            self.assertEqual(res.status_code, 400, body)
+            field = next(iter(body))
+            self.assertIn('فاصل الصيانة', str(res.data[field][0]), body)
         self.car.refresh_from_db()
-        self.assertIsNone(self.car.service_interval_months)
-        self.assertIsNone(self.car.service_interval_km)
+        self.assertEqual((self.car.service_interval_months, self.car.service_interval_km), (6, 10000))
 
     def test_vehicle_api_rejects_impossible_intervals_in_arabic(self):
         url = f'/api/admin/vehicles/{self.car.id}/'
@@ -319,42 +311,64 @@ class ServiceIntervalTests(APITestCase):
             res = self.client.patch(url, body, format='json')
             self.assertEqual(res.status_code, 400, body)
             field = next(iter(body))
-            message = str(res.data[field][0])
-            self.assertIn('فاصل الصيانة', message, body)
-        self.car.refresh_from_db()
-        self.assertIsNone(self.car.service_interval_months)
-        self.assertIsNone(self.car.service_interval_km)
+            self.assertIn('فاصل الصيانة', str(res.data[field][0]), body)
 
-    def test_vehicle_can_be_created_with_an_interval(self):
+    def test_vehicle_can_be_created_with_an_interval_or_the_defaults(self):
         res = self.client.post('/api/admin/vehicles/', {
             'customer': self.customer.id, 'make': 'نيسان', 'model': 'صني',
             'service_interval_months': 12, 'service_interval_km': 20000}, format='json')
         self.assertEqual(res.status_code, 201, res.data)
         self.assertEqual(res.data['service_interval_km'], 20000)
+        res = self.client.post('/api/admin/vehicles/', {
+            'customer': self.customer.id, 'make': 'كيا', 'model': 'سيراتو'}, format='json')
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual((res.data['service_interval_months'], res.data['service_interval_km']),
+                         (6, 10000))
+        res = self.client.post('/api/admin/vehicles/', {
+            'customer': self.customer.id, 'make': 'كيا', 'model': 'ريو',
+            'service_interval_months': None}, format='json')
+        self.assertEqual(res.status_code, 400)
 
-
-    def test_settings_api_reads_and_writes_the_interval(self):
+    def test_settings_api_no_longer_has_an_interval(self):
         res = self.client.get('/api/admin/workshop/settings/')
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.data['service_interval_months'], 6)
-        self.assertEqual(res.data['service_interval_km'], 10000)
-
-        res = self.client.patch('/api/admin/workshop/settings/',
-                                {'service_interval_months': 8, 'service_interval_km': 15000},
-                                format='json')
+        self.assertNotIn('service_interval_months', res.data)
+        self.assertNotIn('service_interval_km', res.data)
+        res = self.client.patch('/api/admin/workshop/settings/', {'daily_capacity': 9}, format='json')
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.data['service_interval_months'], 8)
-        self.assertEqual(res.data['service_interval_km'], 15000)
-        self.settings_obj.refresh_from_db()
-        self.assertEqual(self.settings_obj.service_interval_km, 15000)
 
-    def test_settings_api_rejects_impossible_intervals(self):
-        res = self.client.patch('/api/admin/workshop/settings/',
-                                {'service_interval_months': 0, 'service_interval_km': 'كثير'},
-                                format='json')
-        self.assertEqual(res.status_code, 400)
-        self.assertIn('service_interval_months', res.data)
-        self.assertIn('service_interval_km', res.data)
+
+class IntervalMigrationTests(TransactionTestCase):
+    """المايجريشن بينسخ فاصل الورشة على كل عربية ملهاش فاصل، فمفيش موعد بيتغير."""
+
+    def test_vehicles_without_an_override_get_the_workshop_values(self):
+        def targets(workshop_node):
+            nodes = [n for n in MigrationExecutor(connection).loader.graph.leaf_nodes()
+                     if n[0] != 'workshop']
+            return nodes + [('workshop', workshop_node)]
+
+        old_targets = targets('0010_vehicle_service_interval')
+        executor = MigrationExecutor(connection)
+        executor.migrate(old_targets)
+        old_apps = executor.loader.project_state(old_targets).apps
+        Customer_ = old_apps.get_model('customers', 'Customer')
+        Vehicle_ = old_apps.get_model('workshop', 'Vehicle')
+        Settings_ = old_apps.get_model('workshop', 'WorkshopSettings')
+        Settings_.objects.all().delete()
+        Settings_.objects.create(service_interval_months=4, service_interval_km=7000)
+        cust = Customer_.objects.create(name='م', phone='+201012345699')
+        plain = Vehicle_.objects.create(customer=cust, make='أ', model='ب')
+        own = Vehicle_.objects.create(customer=cust, make='ج', model='د',
+                                      service_interval_months=9, service_interval_km=20000)
+
+        new_targets = targets('0011_vehicle_interval_required')
+        executor = MigrationExecutor(connection)
+        executor.migrate(new_targets)
+        new_apps = executor.loader.project_state(new_targets).apps
+        V = new_apps.get_model('workshop', 'Vehicle')
+        a, b = V.objects.get(pk=plain.pk), V.objects.get(pk=own.pk)
+        self.assertEqual((a.service_interval_months, a.service_interval_km), (4, 7000))
+        self.assertEqual((b.service_interval_months, b.service_interval_km), (9, 20000))
 
 
 class DeadEndpointTests(APITestCase):
