@@ -128,7 +128,7 @@ export default function LocationPanel() {
   }
 
   return (
-    <section className="mx-auto max-w-4xl px-4 py-12">
+    <section className="mx-auto max-w-4xl px-4 py-12 lg:max-w-none lg:px-0 lg:py-0">
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('location.subtitle')}</p>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">

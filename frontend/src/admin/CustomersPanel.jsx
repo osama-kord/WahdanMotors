@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faStar } from '@fortawesome/free-solid-svg-icons'
@@ -347,206 +347,7 @@ export default function CustomersPanel() {
 
   const carBlocks = detail?.vehicles || []
 
-  return (
-    <div>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <input
-          className={`${inputClass} max-w-xs`}
-          placeholder={t('customers.search')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <button
-          onClick={() => setOnlyFavorites((v) => !v)}
-          className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
-            onlyFavorites
-              ? 'border-amber-500 bg-orange-700 text-white'
-              : 'border-slate-300 bg-white text-slate-700 hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
-          }`}
-        >
-          <FontAwesomeIcon icon={faStar} />
-          {isAr ? 'المفضلين' : 'Favorites'}
-        </button>
-        <button
-          onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
-        >
-          {t('customers.add')}
-        </button>
-      </div>
-
-      {showForm && (
-        <form
-          onSubmit={submit}
-          className="mt-5 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900"
-        >
-          <h3 className="font-bold sm:col-span-2">
-            {editingId ? t('customers.editTitle') : t('customers.addTitle')}
-          </h3>
-          <input className={inputClass} placeholder={t('customers.name')} value={form.name} onChange={set('name')} />
-          <div>
-            <input
-              className={inputClass}
-              placeholder={t('customers.phone')}
-              dir="ltr"
-              inputMode="tel"
-              value={form.phone}
-              onChange={(e) => { setForm({ ...form, phone: e.target.value }); setPhoneError('') }}
-            />
-            {phoneError
-              ? <p className="mt-1 text-xs font-semibold text-red-500">{phoneError}</p>
-              : <p className="mt-1 text-xs text-slate-500">{t('customers.phoneHint')}</p>}
-          </div>
-          <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={t('customers.notes')} value={form.notes} onChange={set('notes')} />
-
-          {!editingId && (
-            <>
-              <h4 className="text-sm font-bold text-slate-600 sm:col-span-2 dark:text-slate-300">{L.addCarTitle}</h4>
-              <input className={inputClass} placeholder={L.carMake} value={firstCar.make} onChange={(e) => setFirstCar({ ...firstCar, make: e.target.value })} />
-              <input className={inputClass} placeholder={L.carModel} value={firstCar.model} onChange={(e) => setFirstCar({ ...firstCar, model: e.target.value })} />
-              <input className={inputClass} placeholder={L.carPlate} value={firstCar.plate_number} onChange={(e) => setFirstCar({ ...firstCar, plate_number: e.target.value })} />
-              <input className={inputClass} type="number" placeholder={L.carYear} value={firstCar.year} onChange={(e) => setFirstCar({ ...firstCar, year: e.target.value })} />
-              <input className={inputClass} type="number" min="0" placeholder={L.carMileage} value={firstCar.mileage} onChange={(e) => setFirstCar({ ...firstCar, mileage: e.target.value })} />
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
-                <input className={inputClass} type="date" value={firstCar.next_maintenance_date} onChange={(e) => setFirstCar({ ...firstCar, next_maintenance_date: e.target.value })} />
-              </div>
-              <IntervalFields form={firstCar} setForm={setFirstCar} isAr={isAr} />
-            </>
-          )}
-
-          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
-            >
-              {saving ? t('customers.saving') : t('customers.save')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-xl border border-slate-300 px-6 py-2 text-sm font-semibold dark:border-slate-700"
-            >
-              {t('customers.cancel')}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && (
-        <div className="mt-8">
-          <p className="text-red-500">{t('admin.error')}{listError ? ` — ${listError}` : ''}</p>
-          <button
-            onClick={() => setReloadKey((k) => k + 1)}
-            className="mt-3 rounded-xl border border-slate-300 px-5 py-2 text-sm font-bold dark:border-slate-700"
-          >
-            {t('admin.retry')}
-          </button>
-        </div>
-      )}
-      {listState === 'ready' && customers.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('customers.empty')}</p>
-      )}
-
-      {listState === 'ready' && customers.length > 0 && (
-        <div className="mt-6 grid gap-3">
-          {customers.map((c) => {
-            const isOpen = openId === c.id
-            return (
-              <div
-                key={c.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-base font-black leading-tight">{c.name}</div>
-                    <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
-                      {c.phone}
-                    </div>
-                    {c.phone_needs_review && (
-                      <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-amber-400">
-                        {t('customers.phoneNeedsReview')}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleFavorite(c)}
-                    aria-label={isAr ? 'تمييز العميل كمفضل' : 'Mark customer as favorite'}
-                    aria-pressed={!!c.is_favorite}
-                    className={`shrink-0 rounded-full p-2 transition ${
-                      c.is_favorite
-                        ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-slate-800'
-                        : 'text-slate-300 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <FontAwesomeIcon icon={faStar} />
-                  </button>
-                </div>
-
-                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
-                  <div>
-                    <dt className={labelClass}>{L.carsCount}</dt>
-                    <dd className="mt-0.5">{c.vehicle_count ?? (c.vehicles?.length || 0)}</dd>
-                  </div>
-                  <div>
-                    <dt className={labelClass}>{L.nextService}</dt>
-                    <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
-                      {(c.vehicles || []).map((v) => v.next_maintenance_date).filter(Boolean).sort()[0] || '—'}
-                    </dd>
-                  </div>
-                </dl>
-
-                {(c.vehicles || []).length > 0 && (
-                  <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
-                    {(c.vehicles || []).map((v) => (
-                      <li key={v.id} className="flex flex-wrap items-center gap-x-2">
-                        <span>{v.make} {v.model}</span>
-                        <span dir="ltr" className="font-mono text-xs text-slate-500">{v.plate_number || '—'}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                  <button
-                    onClick={() => toggleCard(c)}
-                    className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
-                  >
-                    {isOpen ? L.closeCard : L.openCard}
-                  </button>
-                  {isMobilePhone(c.phone) ? (
-                    <a
-                      href={waLink(c.phone, welcomeMsg(c))}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg bg-emerald-700 px-3 py-2 text-center text-sm font-bold text-white hover:bg-emerald-800"
-                    >
-                      {t('customers.whatsapp')}
-                    </a>
-                  ) : (
-                    <span className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                      {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
-                    </span>
-                  )}
-                  <button
-                    onClick={() => openEdit(c)}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700"
-                  >
-                    {t('customers.edit')}
-                  </button>
-                  <button
-                    onClick={() => remove(c)}
-                    className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900"
-                  >
-                    {t('customers.delete')}
-                  </button>
-                </div>
-
-                {isOpen && (
+  const renderOpen = (c) => openId !== c.id ? null : (
                   <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
                     {detailFor === c.id && !detail && <p className="text-sm text-slate-500">...</p>}
                     {detailFor === c.id && detail && (
@@ -692,11 +493,289 @@ export default function CustomersPanel() {
                       </button>
                     )}
                   </div>
+  )
+
+  return (
+    <div>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <input
+          className={`${inputClass} max-w-xs`}
+          placeholder={t('customers.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <button
+          onClick={() => setOnlyFavorites((v) => !v)}
+          className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
+            onlyFavorites
+              ? 'border-amber-500 bg-orange-700 text-white'
+              : 'border-slate-300 bg-white text-slate-700 hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+          }`}
+        >
+          <FontAwesomeIcon icon={faStar} />
+          {isAr ? 'المفضلين' : 'Favorites'}
+        </button>
+        <button
+          onClick={openAdd}
+          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
+        >
+          {t('customers.add')}
+        </button>
+      </div>
+
+      {showForm && (
+        <form
+          onSubmit={submit}
+          className="mt-5 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900"
+        >
+          <h3 className="font-bold sm:col-span-2">
+            {editingId ? t('customers.editTitle') : t('customers.addTitle')}
+          </h3>
+          <input className={inputClass} placeholder={t('customers.name')} value={form.name} onChange={set('name')} />
+          <div>
+            <input
+              className={inputClass}
+              placeholder={t('customers.phone')}
+              dir="ltr"
+              inputMode="tel"
+              value={form.phone}
+              onChange={(e) => { setForm({ ...form, phone: e.target.value }); setPhoneError('') }}
+            />
+            {phoneError
+              ? <p className="mt-1 text-xs font-semibold text-red-500">{phoneError}</p>
+              : <p className="mt-1 text-xs text-slate-500">{t('customers.phoneHint')}</p>}
+          </div>
+          <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={t('customers.notes')} value={form.notes} onChange={set('notes')} />
+
+          {!editingId && (
+            <>
+              <h4 className="text-sm font-bold text-slate-600 sm:col-span-2 dark:text-slate-300">{L.addCarTitle}</h4>
+              <input className={inputClass} placeholder={L.carMake} value={firstCar.make} onChange={(e) => setFirstCar({ ...firstCar, make: e.target.value })} />
+              <input className={inputClass} placeholder={L.carModel} value={firstCar.model} onChange={(e) => setFirstCar({ ...firstCar, model: e.target.value })} />
+              <input className={inputClass} placeholder={L.carPlate} value={firstCar.plate_number} onChange={(e) => setFirstCar({ ...firstCar, plate_number: e.target.value })} />
+              <input className={inputClass} type="number" placeholder={L.carYear} value={firstCar.year} onChange={(e) => setFirstCar({ ...firstCar, year: e.target.value })} />
+              <input className={inputClass} type="number" min="0" placeholder={L.carMileage} value={firstCar.mileage} onChange={(e) => setFirstCar({ ...firstCar, mileage: e.target.value })} />
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
+                <input className={inputClass} type="date" value={firstCar.next_maintenance_date} onChange={(e) => setFirstCar({ ...firstCar, next_maintenance_date: e.target.value })} />
+              </div>
+              <IntervalFields form={firstCar} setForm={setFirstCar} isAr={isAr} />
+            </>
+          )}
+
+          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
+          <div className="flex gap-2 sm:col-span-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+            >
+              {saving ? t('customers.saving') : t('customers.save')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="rounded-xl border border-slate-300 px-6 py-2 text-sm font-semibold dark:border-slate-700"
+            >
+              {t('customers.cancel')}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
+      {listState === 'error' && (
+        <div className="mt-8">
+          <p className="text-red-500">{t('admin.error')}{listError ? ` — ${listError}` : ''}</p>
+          <button
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="mt-3 rounded-xl border border-slate-300 px-5 py-2 text-sm font-bold dark:border-slate-700"
+          >
+            {t('admin.retry')}
+          </button>
+        </div>
+      )}
+      {listState === 'ready' && customers.length === 0 && (
+        <p className="mt-8 text-slate-500">{t('customers.empty')}</p>
+      )}
+
+      {listState === 'ready' && customers.length > 0 && (
+        <>
+        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+              <tr>
+                <th className="px-3 py-2.5 text-start">{isAr ? 'العميل' : 'Customer'}</th>
+                <th className="px-3 py-2.5 text-start">{isAr ? 'العربيات' : 'Cars'}</th>
+                <th className="px-3 py-2.5 text-start">{L.nextService}</th>
+                <th className="px-3 py-2.5 text-end">{isAr ? 'إجراءات' : 'Actions'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {customers.map((c) => {
+                const isOpen = openId === c.id
+                return (
+                  <Fragment key={c.id}>
+                    <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleFavorite(c)}
+                            aria-label={isAr ? 'تمييز العميل كمفضل' : 'Mark customer as favorite'}
+                            aria-pressed={!!c.is_favorite}
+                            className={`shrink-0 rounded-full p-2 transition ${c.is_favorite ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-slate-800' : 'text-slate-300 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'}`}
+                          >
+                            <FontAwesomeIcon icon={faStar} />
+                          </button>
+                          <div>
+                            <div className="font-black">{c.name}</div>
+                            <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500">{c.phone}</div>
+                            {c.phone_needs_review && <p className="text-xs font-semibold text-orange-700 dark:text-amber-400">{t('customers.phoneNeedsReview')}</p>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-slate-600 dark:text-slate-300">
+                        {(c.vehicles || []).length === 0 ? '—' : (c.vehicles || []).map((v) => (
+                          <div key={v.id} className="flex flex-wrap items-center gap-x-2">
+                            <span>{v.make} {v.model}</span>
+                            <span dir="ltr" className="font-mono text-xs text-slate-500">{v.plate_number || '—'}</span>
+                          </div>
+                        ))}
+                      </td>
+                      <td className="px-3 py-3">
+                        <bdi dir="ltr" className="whitespace-nowrap">{(c.vehicles || []).map((v) => v.next_maintenance_date).filter(Boolean).sort()[0] || '—'}</bdi>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                          <button onClick={() => toggleCard(c)} className="min-h-9 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900">
+                            {isOpen ? L.closeCard : L.openCard}
+                          </button>
+                          {isMobilePhone(c.phone) ? (
+                            <a href={waLink(c.phone, welcomeMsg(c))} target="_blank" rel="noreferrer" className="min-h-9 whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-2 text-center text-xs font-bold text-white hover:bg-emerald-800">
+                              {t('customers.whatsapp')}
+                            </a>
+                          ) : (
+                            <span className="whitespace-nowrap rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                              {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
+                            </span>
+                          )}
+                          <button onClick={() => openEdit(c)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{t('customers.edit')}</button>
+                          <button onClick={() => remove(c)} className="min-h-9 whitespace-nowrap rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-400">{t('customers.delete')}</button>
+                        </div>
+                      </td>
+                    </tr>
+                    {isOpen && (
+                      <tr className="border-t border-slate-100 dark:border-slate-800">
+                        <td colSpan={4} className="bg-slate-50/60 px-4 pb-4 dark:bg-slate-900/40">{renderOpen(c)}</td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-6 grid gap-3 lg:hidden">
+          {customers.map((c) => {
+            const isOpen = openId === c.id
+            return (
+              <div
+                key={c.id}
+                className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-base font-black leading-tight">{c.name}</div>
+                    <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500">
+                      {c.phone}
+                    </div>
+                    {c.phone_needs_review && (
+                      <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-amber-400">
+                        {t('customers.phoneNeedsReview')}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(c)}
+                    aria-label={isAr ? 'تمييز العميل كمفضل' : 'Mark customer as favorite'}
+                    aria-pressed={!!c.is_favorite}
+                    className={`shrink-0 rounded-full p-2 transition ${
+                      c.is_favorite
+                        ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-slate-800'
+                        : 'text-slate-300 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <FontAwesomeIcon icon={faStar} />
+                  </button>
+                </div>
+
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                  <div>
+                    <dt className={labelClass}>{L.carsCount}</dt>
+                    <dd className="mt-0.5">{c.vehicle_count ?? (c.vehicles?.length || 0)}</dd>
+                  </div>
+                  <div>
+                    <dt className={labelClass}>{L.nextService}</dt>
+                    <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
+                      {(c.vehicles || []).map((v) => v.next_maintenance_date).filter(Boolean).sort()[0] || '—'}
+                    </dd>
+                  </div>
+                </dl>
+
+                {(c.vehicles || []).length > 0 && (
+                  <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+                    {(c.vehicles || []).map((v) => (
+                      <li key={v.id} className="flex flex-wrap items-center gap-x-2">
+                        <span>{v.make} {v.model}</span>
+                        <span dir="ltr" className="font-mono text-xs text-slate-500">{v.plate_number || '—'}</span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
+
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                  <button
+                    onClick={() => toggleCard(c)}
+                    className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                  >
+                    {isOpen ? L.closeCard : L.openCard}
+                  </button>
+                  {isMobilePhone(c.phone) ? (
+                    <a
+                      href={waLink(c.phone, welcomeMsg(c))}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg bg-emerald-700 px-3 py-2 text-center text-sm font-bold text-white hover:bg-emerald-800"
+                    >
+                      {t('customers.whatsapp')}
+                    </a>
+                  ) : (
+                    <span className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
+                    </span>
+                  )}
+                  <button
+                    onClick={() => openEdit(c)}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700"
+                  >
+                    {t('customers.edit')}
+                  </button>
+                  <button
+                    onClick={() => remove(c)}
+                    className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900"
+                  >
+                    {t('customers.delete')}
+                  </button>
+                </div>
+
+                {renderOpen(c)}
               </div>
             )
           })}
         </div>
+        </>
       )}
     </div>
   )

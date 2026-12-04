@@ -410,6 +410,16 @@ class InvoicePaymentTests(APITestCase):
         self.assertEqual(self.invoice.amount_paid, Decimal('0'))
         self.assertEqual(InvoicePayment.objects.count(), 0)
 
+    def test_payment_on_a_draft_is_refused(self):
+        self.invoice.status = 'draft'
+        self.invoice.save()
+        res = self._pay('100')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('مسودة', res.data['detail'])
+        self.assertEqual(InvoicePayment.objects.count(), 0)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, 'draft')
+
     def test_zero_payment_is_refused(self):
         res = self._pay('0')
         self.assertEqual(res.status_code, 400)

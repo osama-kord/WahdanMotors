@@ -457,6 +457,9 @@ class InvoicePayView(views.APIView):
         if invoice.status == Invoice.Status.VOID:
             return Response({'detail': 'الفاتورة دي ملغية، مينفعش يتسجل عليها دفع'},
                             status=status.HTTP_400_BAD_REQUEST)
+        if invoice.status == Invoice.Status.DRAFT:
+            return Response({'detail': 'الفاتورة لسه مسودة. علّمها مرسلة الأول وبعدها سجّل الدفع'},
+                            status=status.HTTP_400_BAD_REQUEST)
         balance = invoice.balance
         if balance <= 0:
             return Response({'detail': 'الفاتورة مدفوعة بالكامل بالفعل'}, status=status.HTTP_400_BAD_REQUEST)

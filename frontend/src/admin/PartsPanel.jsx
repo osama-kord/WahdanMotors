@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 
@@ -227,110 +227,8 @@ export default function PartsPanel() {
   const totalValue = parts.reduce((sum, p) => sum + Number(p.stock_value || 0), 0)
   const lowCount = parts.filter((p) => p.low_stock).length
 
-  return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-black">{L.title}</h2>
-          <p className="text-sm text-slate-500">{L.subtitle}</p>
-        </div>
-        <button onClick={openAdd} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-600">
-          {L.add}
-        </button>
-      </div>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-          <p className="text-xs font-bold text-slate-500">{L.totalValue}</p>
-          <p className="text-2xl font-black">{totalValue.toLocaleString()} EGP</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-          <p className="text-xs font-bold text-slate-500">{L.lowCount}</p>
-          <p className={`text-2xl font-black ${lowCount ? 'text-red-500' : ''}`}>{lowCount}</p>
-        </div>
-      </div>
-
-      {showForm && (
-        <form onSubmit={submit} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:grid-cols-3">
-          <input className={inputClass} placeholder={L.code} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-          <input className={inputClass} placeholder={L.name} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
-          <input className={inputClass} placeholder={L.unit} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
-          <input className={inputClass} type="number" step="0.01" placeholder={L.cost} value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
-          <input className={inputClass} type="number" step="0.01" placeholder={L.price} value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
-          {editingId ? (
-            <div className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
-              <span className="text-xs font-bold text-slate-500">{L.stock}: </span>
-              <b>{form.stock_qty}</b>
-              <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{L.stockLocked}</span>
-            </div>
-          ) : (
-            <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
-          )}
-          <input className={inputClass} type="number" placeholder={L.reorder} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
-          <input className={inputClass} placeholder={L.location} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
-          {formError && <p className="text-sm text-red-500 sm:col-span-3">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-3">
-            <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600">{L.save}</button>
-            <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
-          </div>
-        </form>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input className={`${inputClass} sm:w-72`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
-          {L.low}
-        </label>
-      </div>
-
-      {state === 'error' && <p className="mt-4 text-sm text-red-500">{L.error}</p>}
-      {state === 'ready' && parts.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
-
-            {state === 'ready' && parts.length > 0 && (
-        <div className="mt-4 grid gap-3">
-          {parts.map((p) => (
-            <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-base font-black leading-tight">{p.name_ar}</div>
-                  <div dir="ltr" className="mt-1 inline-block whitespace-nowrap font-mono text-sm text-slate-500">{p.code}</div>
-                </div>
-                {p.low_stock && (
-                  <span className="shrink-0 whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.low}</span>
-                )}
-              </div>
-
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
-                <div>
-                  <dt className={labelClass}>{L.stock}</dt>
-                  <dd className={`mt-0.5 font-bold ${p.low_stock ? 'text-red-500' : ''}`}>{p.stock_qty}</dd>
-                </div>
-                <div>
-                  <dt className={labelClass}>{L.reorder}</dt>
-                  <dd className="mt-0.5 text-slate-500">{p.reorder_level}</dd>
-                </div>
-                <div>
-                  <dt className={labelClass}>{L.price}</dt>
-                  <dd className="mt-0.5">{Number(p.sale_price).toLocaleString()}</dd>
-                </div>
-                <div>
-                  <dt className={labelClass}>{L.value}</dt>
-                  <dd className="mt-0.5">{Number(p.stock_value).toLocaleString()}</dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className={labelClass}>{L.location}</dt>
-                  <dd className="mt-0.5">{p.location || '—'}</dd>
-                </div>
-              </dl>
-
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                <button onClick={() => openMove(p)} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-orange-700 dark:text-amber-400 dark:border-amber-800">{L.adjust}</button>
-                <button onClick={() => openEdit(p)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{L.edit}</button>
-              </div>
-
-              {move?.id === p.id && (
-                <div ref={moveRef} className="mt-4 rounded-xl border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+  const renderMove = (p) => move?.id !== p.id ? null : (
+                <div ref={(el) => { if (el && el.offsetParent) moveRef.current = el }} className="mt-4 rounded-xl border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/30">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-black">{L.adjust} · {p.name_ar}</p>
                     <button onClick={() => setMove(null)} className="shrink-0 text-xs font-semibold text-slate-500">{L.cancel}</button>
@@ -406,10 +304,162 @@ export default function PartsPanel() {
                     )}
                   </div>
                 </div>
-              )}
+  )
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-black">{L.title}</h2>
+          <p className="text-sm text-slate-500">{L.subtitle}</p>
+        </div>
+        <button onClick={openAdd} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-600">
+          {L.add}
+        </button>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+          <p className="text-xs font-bold text-slate-500">{L.totalValue}</p>
+          <p className="text-2xl font-black">{totalValue.toLocaleString()} EGP</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+          <p className="text-xs font-bold text-slate-500">{L.lowCount}</p>
+          <p className={`text-2xl font-black ${lowCount ? 'text-red-500' : ''}`}>{lowCount}</p>
+        </div>
+      </div>
+
+      {showForm && (
+        <form onSubmit={submit} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:grid-cols-3">
+          <input className={inputClass} placeholder={L.code} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+          <input className={inputClass} placeholder={L.name} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
+          <input className={inputClass} placeholder={L.unit} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
+          <input className={inputClass} type="number" step="0.01" placeholder={L.cost} value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
+          <input className={inputClass} type="number" step="0.01" placeholder={L.price} value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
+          {editingId ? (
+            <div className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
+              <span className="text-xs font-bold text-slate-500">{L.stock}: </span>
+              <b>{form.stock_qty}</b>
+              <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{L.stockLocked}</span>
+            </div>
+          ) : (
+            <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
+          )}
+          <input className={inputClass} type="number" placeholder={L.reorder} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
+          <input className={inputClass} placeholder={L.location} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+          {formError && <p className="text-sm text-red-500 sm:col-span-3">{formError}</p>}
+          <div className="flex gap-2 sm:col-span-3">
+            <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600">{L.save}</button>
+            <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
+          </div>
+        </form>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <input className={`${inputClass} sm:w-72`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
+          {L.low}
+        </label>
+      </div>
+
+      {state === 'error' && <p className="mt-4 text-sm text-red-500">{L.error}</p>}
+      {state === 'ready' && parts.length === 0 && <p className="mt-4 text-sm text-slate-500">{L.empty}</p>}
+
+            {state === 'ready' && parts.length > 0 && (
+        <>
+        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+              <tr>
+                <th className="px-3 py-2.5 text-start">{L.name || 'Part'}</th>
+                <th className="px-3 py-2.5 text-start">{L.stock}</th>
+                <th className="px-3 py-2.5 text-start">{L.reorder}</th>
+                <th className="px-3 py-2.5 text-start">{L.price}</th>
+                <th className="px-3 py-2.5 text-start">{L.value}</th>
+                <th className="px-3 py-2.5 text-start">{L.location}</th>
+                <th className="px-3 py-2.5 text-end"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {parts.map((p) => (
+                <Fragment key={p.id}>
+                  <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
+                    <td className="px-3 py-3">
+                      <div className="font-black">{p.name_ar}</div>
+                      <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500">{p.code}</div>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <b className={p.low_stock ? 'text-red-700 dark:text-red-400' : ''}>{p.stock_qty}</b>
+                      {p.low_stock && <span className="ms-2 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.low}</span>}
+                    </td>
+                    <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{p.reorder_level}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{Number(p.sale_price).toLocaleString()}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{Number(p.stock_value).toLocaleString()}</td>
+                    <td className="px-3 py-3">{p.location || '—'}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                        <button onClick={() => openMove(p)} className="min-h-9 whitespace-nowrap rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-bold text-orange-700 dark:border-amber-800 dark:text-amber-400">{L.adjust}</button>
+                        <button onClick={() => openEdit(p)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{L.edit}</button>
+                      </div>
+                    </td>
+                  </tr>
+                  {move?.id === p.id && (
+                    <tr className="border-t border-slate-100 dark:border-slate-800">
+                      <td colSpan={7} className="px-4 pb-4">{renderMove(p)}</td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4 grid gap-3 lg:hidden">
+          {parts.map((p) => (
+            <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-base font-black leading-tight">{p.name_ar}</div>
+                  <div dir="ltr" className="mt-1 inline-block whitespace-nowrap font-mono text-sm text-slate-500">{p.code}</div>
+                </div>
+                {p.low_stock && (
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.low}</span>
+                )}
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div>
+                  <dt className={labelClass}>{L.stock}</dt>
+                  <dd className={`mt-0.5 font-bold ${p.low_stock ? 'text-red-500' : ''}`}>{p.stock_qty}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{L.reorder}</dt>
+                  <dd className="mt-0.5 text-slate-500">{p.reorder_level}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{L.price}</dt>
+                  <dd className="mt-0.5">{Number(p.sale_price).toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{L.value}</dt>
+                  <dd className="mt-0.5">{Number(p.stock_value).toLocaleString()}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{L.location}</dt>
+                  <dd className="mt-0.5">{p.location || '—'}</dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <button onClick={() => openMove(p)} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-orange-700 dark:text-amber-400 dark:border-amber-800">{L.adjust}</button>
+                <button onClick={() => openEdit(p)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{L.edit}</button>
+              </div>
+
+              {renderMove(p)}
             </div>
           ))}
         </div>
+        </>
       )}
 
     </div>

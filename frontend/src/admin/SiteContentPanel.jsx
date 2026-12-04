@@ -176,7 +176,7 @@ export default function SiteContentPanel() {
       </div>
 
       {error && <p className="text-sm font-bold text-red-500">{error}</p>}
-      <div className="sticky bottom-3 z-10">
+      <div className="sticky bottom-3 z-10 lg:bottom-0 lg:border-t lg:border-slate-200 lg:bg-white lg:py-3 dark:lg:border-slate-800 dark:lg:bg-slate-950">
         <button type="submit" disabled={saving}
           className="rounded-xl bg-amber-500 px-8 py-3 font-black text-white shadow-lg hover:bg-amber-600 disabled:opacity-60">
           {saving ? 'جاري الحفظ...' : 'حفظ التغييرات'}

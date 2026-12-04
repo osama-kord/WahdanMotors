@@ -135,7 +135,74 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
       )}
 
       {listState === 'ready' && bookings.length > 0 && (
-        <div className="mt-6 grid gap-3">
+        <>
+        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+              <tr>
+                <th className="px-3 py-2.5 text-start">{t('admin.customer', { defaultValue: isAr ? 'العميل' : 'Customer' })}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.car')}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.service')}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.appointment')}</th>
+                <th className="px-3 py-2.5 text-start">{isAr ? 'الحالة' : 'Status'}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.actions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bookings.map((b) => (
+                <tr key={b.id} className="border-t border-slate-100 align-middle dark:border-slate-800">
+                  <td className="px-3 py-3">
+                    <div className="font-black">{b.customer_name}</div>
+                    <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500">{b.phone}</div>
+                  </td>
+                  <td className="px-3 py-3 text-slate-700 dark:text-slate-300">{b.vehicle_label || '—'}</td>
+                  <td className="px-3 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
+                  <td className="px-3 py-3">
+                    <bdi dir="ltr" className="whitespace-nowrap">{b.preferred_date} <span className="text-slate-500">{b.preferred_time?.slice(0, 5)}</span></bdi>
+                  </td>
+                  <td className="px-3 py-3">
+                    <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}>{statusLabel(b.status)}</span>
+                    <div className="mt-1 whitespace-nowrap text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {sourceLabel(b.source, isAr)}{b.utm_campaign ? ` · ${b.utm_campaign}` : ''}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">
+                    {b.status === 'converted' ? (
+                      <button
+                        onClick={() => b.work_order_id && onOpenWorkOrder?.(b.work_order_id)}
+                        className="min-h-9 whitespace-nowrap rounded-lg border border-purple-300 px-3 py-1.5 text-xs font-bold text-purple-700 dark:border-purple-800 dark:text-purple-300"
+                      >
+                        {isAr ? `افتح ${b.work_order_number || 'أمر الشغل'}` : `Open ${b.work_order_number || 'work order'}`}
+                      </button>
+                    ) : (
+                      <div className="flex flex-nowrap items-center gap-2">
+                        <select
+                          className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          value={b.status}
+                          onChange={(e) => changeStatus(b.id, e.target.value)}
+                        >
+                          {STATUSES.map((st) => (
+                            <option key={st} value={st}>{t(`admin.${st}`)}</option>
+                          ))}
+                        </select>
+                        {b.status !== 'cancelled' && b.status !== 'completed' && (
+                          <button
+                            disabled={converting === b.id}
+                            onClick={() => convert(b)}
+                            className="min-h-9 whitespace-nowrap rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+                          >
+                            {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-6 grid gap-3 lg:hidden">
           {bookings.map((b) => (
             <div
               key={b.id}
@@ -217,6 +284,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
             </div>
           ))}
         </div>
+        </>
       )}
     </div>
   )

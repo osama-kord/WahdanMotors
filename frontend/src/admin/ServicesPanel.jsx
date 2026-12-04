@@ -124,7 +124,7 @@ export default function ServicesPanel() {
   }
 
   return (
-    <section className="mx-auto max-w-4xl px-4 py-12">
+    <section className="mx-auto max-w-4xl px-4 py-12 lg:max-w-none lg:px-0 lg:py-0">
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('service.subtitle')}</p>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -225,7 +225,44 @@ export default function ServicesPanel() {
       )}
 
             {listState === 'ready' && services.length > 0 && (
-        <div className="mt-6 grid gap-3">
+        <>
+        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+              <tr>
+                <th className="px-3 py-2.5 text-start">{isAr ? 'الخدمة' : 'Service'}</th>
+                <th className="px-3 py-2.5 text-start">{t('service.duration')}</th>
+                <th className="px-3 py-2.5 text-start">{t('service.price')}</th>
+                <th className="px-3 py-2.5 text-start">{isAr ? 'الحالة' : 'Status'}</th>
+                <th className="px-3 py-2.5 text-end">{isAr ? 'إجراءات' : 'Actions'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.map((s) => (
+                <tr key={s.id} className="border-t border-slate-100 align-middle dark:border-slate-800">
+                  <td className="px-3 py-3 font-black">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{s.duration_minutes} {t('service.minutes')}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{s.price ? money(s.price) + ' ج.م' : '—'}</td>
+                  <td className="px-3 py-3">
+                    <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${s.is_active ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                      {s.is_active ? (isAr ? 'شغالة' : 'Active') : (isAr ? 'متوقفة' : 'Paused')}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                      <button onClick={() => toggleActive(s)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">
+                        {s.is_active ? (isAr ? 'إيقاف' : 'Pause') : (isAr ? 'تشغيل' : 'Activate')}
+                      </button>
+                      <button onClick={() => openEdit(s)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{t('service.edit')}</button>
+                      <button onClick={() => remove(s)} className="min-h-9 whitespace-nowrap rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-400">{t('service.delete')}</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-6 grid gap-3 lg:hidden">
           {services.map((s) => (
             <div key={s.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
               <div className="min-w-0">
@@ -264,6 +301,7 @@ export default function ServicesPanel() {
             </div>
           ))}
         </div>
+        </>
       )}
 
     </section>
