@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import WorkOrderTasks from './WorkOrderTasks'
 import WorkOrderProfit from './WorkOrderProfit'
+import WorkOrderWarranty from './WorkOrderWarranty'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -173,7 +174,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const [techList, setTechList] = useState([])
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [itemForm, setItemForm] = useState({ description: '', quantity: 1, unit_price: '' })
+  const [itemForm, setItemForm] = useState({ description: '', quantity: 1, unit_price: '', warranty_days: '' })
   const [partForm, setPartForm] = useState({ part: '', quantity: 1, supplied: false })
   const [notice, setNotice] = useState('')
 
@@ -264,8 +265,9 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
         description: itemForm.description,
         quantity: itemForm.quantity,
         unit_price: itemForm.unit_price || 0,
+        warranty_days: itemForm.warranty_days || 0,
       })
-      setItemForm({ description: '', quantity: 1, unit_price: '' })
+      setItemForm({ description: '', quantity: 1, unit_price: '', warranty_days: '' })
       refreshSelected(selected.id)
     } catch (err) {
       setNotice(apiErrorMessage(err, L.error))
@@ -286,9 +288,10 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
         part: partForm.part,
         quantity: partForm.quantity,
         customer_supplied: partForm.supplied,
+        ...(partForm.warranty !== '' && partForm.warranty != null ? { warranty_days: partForm.warranty } : {}),
         ...(partForm.supplied ? { unit_price: partForm.price || 0 } : {}),
       })
-      setPartForm({ part: '', quantity: 1, supplied: false, price: '' })
+      setPartForm({ part: '', quantity: 1, supplied: false, price: '', warranty: '' })
       refreshSelected(selected.id)
       api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
     } catch (err) {
@@ -374,6 +377,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
             <input className={`${inputClass} w-24`} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
             <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
+            <input className={`${inputClass} w-28`} type="number" min="0" aria-label="warranty-days" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={itemForm.warranty_days} onChange={(e) => setItemForm({ ...itemForm, warranty_days: e.target.value })} />
             <button onClick={addItem} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addItem}</button>
           </div>
 
@@ -417,6 +421,9 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               <input type="checkbox" checked={partForm.supplied} onChange={(e) => setPartForm({ ...partForm, supplied: e.target.checked })} />
               {i18n.language === 'ar' ? 'القطعة من العميل (مش بتتخصم من المخزن)' : 'Customer-supplied (no stock deduction)'}
             </label>
+            {!partForm.supplied && (
+              <input className={`${inputClass} w-28`} type="number" min="0" aria-label="part-warranty" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={partForm.warranty ?? ''} onChange={(e) => setPartForm({ ...partForm, warranty: e.target.value })} />
+            )}
             {partForm.supplied && (
               <input className={`${inputClass} w-28`} type="number" min="0" placeholder={i18n.language === 'ar' ? 'سعر التركيب' : 'Fitting price'} value={partForm.price || ''} onChange={(e) => setPartForm({ ...partForm, price: e.target.value })} />
             )}
@@ -436,6 +443,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             </p>
           )}
           {isAdmin && <WorkOrderProfit order={selected} />}
+          <WorkOrderWarranty order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />
           <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">

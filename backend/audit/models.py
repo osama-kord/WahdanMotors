@@ -33,6 +33,11 @@ class AuditLog(models.Model):
         PURCHASE_RECEIVE = 'purchase_receive', 'استلام فاتورة شراء'
         SUPPLIER_PAYMENT = 'supplier_payment', 'دفعة لمورد'
         SUPPLIER_RETURN = 'supplier_return', 'مرتجع لمورد'
+        WARRANTY_CREATE = 'warranty_create', 'بدء ضمان'
+        WARRANTY_UPDATE = 'warranty_update', 'تعديل ضمان'
+        WARRANTY_LINK = 'warranty_link', 'ربط شكوى بأمر شغل سابق'
+        WARRANTY_CLAIM = 'warranty_claim', 'مطالبة ضمان'
+        WARRANTY_DECISION = 'warranty_decision', 'قرار مطالبة ضمان'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')
