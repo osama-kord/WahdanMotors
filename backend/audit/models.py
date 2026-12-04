@@ -17,6 +17,11 @@ class AuditLog(models.Model):
         QUOTATION_DECISION = 'quotation_decision', 'قرار العميل على بند مقايسة'
         QUOTATION_REVISE = 'quotation_revise', 'نسخة جديدة من مقايسة'
         QUOTATION_APPLY = 'quotation_apply', 'تنفيذ بنود المقايسة على أمر شغل'
+        INSPECTION_CREATE = 'inspection_create', 'بدء فحص'
+        INSPECTION_COMPLETE = 'inspection_complete', 'إنهاء فحص'
+        INSPECTION_REOPEN = 'inspection_reopen', 'إعادة فتح فحص'
+        INSPECTION_SHARE = 'inspection_share', 'مشاركة تقرير فحص'
+        INSPECTION_PHOTO = 'inspection_photo', 'صورة فحص'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')

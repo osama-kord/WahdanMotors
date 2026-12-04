@@ -14,9 +14,10 @@ import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import PublicInvoice from './pages/PublicInvoice'
 import PublicQuotation from './pages/PublicQuotation'
+import PublicInspection from './pages/PublicInspection'
 import Services from './pages/Services'
 
-const NO_FOOTER_PATHS = ['/login', '/admin', '/invoice', '/quote']
+const NO_FOOTER_PATHS = ['/login', '/admin', '/invoice', '/quote', '/inspection']
 const TITLES = {
   '/': 'وهدان موتورز | ورشة صيانة سيارات',
   '/services': 'خدمات الورشة | وهدان موتورز',
@@ -25,8 +26,8 @@ const TITLES = {
   '/admin': 'لوحة التحكم | وهدان موتورز',
   '/login': 'دخول | وهدان موتورز',
 }
-const NO_BAR_PATHS = ['/login', '/admin', '/invoice', '/quote']
-const NO_NAVBAR_PATHS = ['/login', '/invoice', '/quote']
+const NO_BAR_PATHS = ['/login', '/admin', '/invoice', '/quote', '/inspection']
+const NO_NAVBAR_PATHS = ['/login', '/invoice', '/quote', '/inspection']
 
 export default function App() {
   const { i18n } = useTranslation()
@@ -48,7 +49,7 @@ export default function App() {
   // العنوان بيتغيّر مع كل صفحة (السيرفر بيحطه في أول تحميل)
   useEffect(() => {
     const path = location.pathname.replace(/\/+$/, '') || '/'
-    const known = TITLES[path] || (path.startsWith('/invoice/') ? 'فاتورة | وهدان موتورز' : path.startsWith('/quote/') ? 'مقايسة | وهدان موتورز' : null)
+    const known = TITLES[path] || (path.startsWith('/invoice/') ? 'فاتورة | وهدان موتورز' : path.startsWith('/quote/') ? 'مقايسة | وهدان موتورز' : path.startsWith('/inspection/') ? 'تقرير فحص | وهدان موتورز' : null)
     document.title = known || 'الصفحة مش موجودة | وهدان موتورز'
   }, [location.pathname])
 
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="/login"     element={<Login />} />
           <Route path="/invoice/:token" element={<PublicInvoice />} />
           <Route path="/quote/:token" element={<PublicQuotation />} />
+          <Route path="/inspection/:token" element={<PublicInspection />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

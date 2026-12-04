@@ -420,6 +420,11 @@ export default function WorkOrdersPanel({ openId = null }) {
               {isArQ ? 'أي شغل أو قطع زيادة لازم يعدّي من المقايسة بموافقة العميل.' : 'Extra labour or parts must go through the quotation with customer approval.'}
             </p>
           )}
+          {selected.inspections?.length > 0 && (
+            <p className="mt-3 rounded-lg bg-violet-50 px-3 py-2 text-xs font-bold text-violet-900 dark:bg-violet-950 dark:text-violet-200">
+              {isArQ ? 'الفحوصات' : 'Inspections'}: {selected.inspections.map((i) => `${i.number} (${i.stage_label} · ${i.status_label})`).join(' · ')}
+            </p>
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
               <span>{L.labor}: <b>{Number(selected.labor_total).toLocaleString()}</b></span>

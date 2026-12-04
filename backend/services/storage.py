@@ -52,9 +52,9 @@ def delivery_url(cloud, public_id, transform):
     return f'https://res.cloudinary.com/{cloud}/image/upload/{transform}/{public_id}'
 
 
-def _cloudinary_upload(file):
+def _cloudinary_upload(file, folder=None):
     cloud, key, secret = _cfg()
-    params = {'folder': FOLDER, 'timestamp': int(time.time()), 'transformation': STORE_TRANSFORM}
+    params = {'folder': folder or FOLDER, 'timestamp': int(time.time()), 'transformation': STORE_TRANSFORM}
     data = {**params, 'api_key': key, 'signature': _sign(params, secret)}
     try:
         res = requests.post(f'https://api.cloudinary.com/v1_1/{cloud}/image/upload', data=data,
@@ -94,14 +94,14 @@ def _backend():
     return BACKENDS[name]
 
 
-def upload_image(file):
+def upload_image(file, folder=None):
     """يرفع الصورة للمزوّد ويرجّع بياناتها. بيتحقق من النوع والحجم الأول."""
     if getattr(file, 'content_type', '') not in ALLOWED_TYPES:
         raise StorageError('الصورة لازم تكون JPG أو PNG أو WebP')
     if file.size > MAX_BYTES:
         raise StorageError('الصورة أكبر من 10 ميجا')
     upload, _ = _backend()
-    return upload(file)
+    return upload(file, folder) if folder else upload(file)
 
 
 def delete_image(public_id):

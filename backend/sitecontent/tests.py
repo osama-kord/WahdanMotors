@@ -247,6 +247,11 @@ class SeoTests(APITestCase):
         body = self.client.get('/quote/abc').content.decode()
         self.assertIn('name="robots" content="noindex, nofollow"', body)
 
+    def test_inspection_link_page_is_noindex(self):
+        r = self.client.get('/inspection/abc')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('name="robots" content="noindex, nofollow"', r.content.decode())
+
     def test_admin_page_is_noindex_with_no_jsonld(self):
         body = self.client.get('/admin').content.decode()
         self.assertIn('name="robots" content="noindex, nofollow"', body)

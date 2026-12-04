@@ -17,7 +17,7 @@ class VehicleSerializer(serializers.ModelSerializer):
         fields = ['id', 'customer', 'customer_name', 'label', 'make', 'model', 'year',
                   'plate_number', 'vin', 'color', 'mileage', 'last_service_mileage',
                   'next_maintenance_date', 'service_interval_months', 'service_interval_km',
-                  'notes', 'open_work_order', 'service_due',
+                  'vehicle_type', 'notes', 'open_work_order', 'service_due',
                   'created_at']
         read_only_fields = ['id', 'created_at']
         extra_kwargs = {
@@ -219,6 +219,13 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     invoice_count = serializers.IntegerField(source='invoices.count', read_only=True)
 
     allowed_next = serializers.ListField(child=serializers.CharField(), read_only=True)
+    inspections = serializers.SerializerMethodField()
+
+    def get_inspections(self, obj):
+        return [{'id': i.id, 'number': i.number, 'stage': i.stage, 'stage_label': i.get_stage_display(),
+                 'status': i.status, 'status_label': i.get_status_display(), 'counts': i.fault_counts()}
+                for i in obj.inspections.all()]
+
     quotation = serializers.SerializerMethodField()
 
     def get_quotation(self, obj):
@@ -267,7 +274,7 @@ class WorkOrderSerializer(serializers.ModelSerializer):
                   'vehicle_label', 'booking', 'status', 'status_label', 'technician', 'mileage_in',
                   'complaint', 'diagnosis', 'notes', 'discount', 'tax_rate', 'opened_at',
                   'closed_at', 'items', 'part_usages', 'labor_total', 'parts_total', 'subtotal',
-                  'tax_amount', 'total', 'invoice_count', 'allowed_next', 'quotation']
+                  'tax_amount', 'total', 'invoice_count', 'allowed_next', 'quotation', 'inspections']
         read_only_fields = ['id', 'number', 'opened_at', 'closed_at']
 
 
