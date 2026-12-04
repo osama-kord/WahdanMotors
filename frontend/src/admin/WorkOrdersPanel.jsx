@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { workOrderStatusText } from '../utils/statusLabels'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
+import WorkOrderTasks from './WorkOrderTasks'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -155,7 +156,7 @@ const T = {
   },
 }
 
-export default function WorkOrdersPanel({ openId = null }) {
+export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
   const isArQ = i18n.language === 'ar'
@@ -167,7 +168,8 @@ export default function WorkOrdersPanel({ openId = null }) {
   const [parts, setParts] = useState([])
   const [selected, setSelected] = useState(null)
   const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState({ customer: '', vehicle: '', technician: '', mileage_in: '', complaint: '' })
+  const [form, setForm] = useState({ customer: '', vehicle: '', technician_ref: '', mileage_in: '', complaint: '' })
+  const [techList, setTechList] = useState([])
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const [itemForm, setItemForm] = useState({ description: '', quantity: 1, unit_price: '' })
@@ -194,6 +196,7 @@ export default function WorkOrdersPanel({ openId = null }) {
     api.get('/admin/customers/').then((r) => setCustomers(r.data)).catch(() => {})
     api.get('/admin/vehicles/').then((r) => setVehicles(r.data)).catch(() => {})
     api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
+    api.get('/admin/technicians/?status=active').then((r) => setTechList(r.data)).catch(() => {})
   }, [])
 
   const refreshSelected = (id) => {
@@ -222,14 +225,14 @@ export default function WorkOrdersPanel({ openId = null }) {
       const payload = {
         customer: form.customer,
         vehicle: form.vehicle || null,
-        technician: form.technician,
+        ...(form.technician_ref ? { technician_ref: Number(form.technician_ref) } : {}),
         mileage_in: form.mileage_in || null,
         complaint: form.complaint,
         status: 'open',
       }
       const res = await api.post('/admin/work-orders/', payload)
       setShowForm(false)
-      setForm({ customer: '', vehicle: '', technician: '', mileage_in: '', complaint: '' })
+      setForm({ customer: '', vehicle: '', technician_ref: '', mileage_in: '', complaint: '' })
       load()
       setSelected(res.data)
     } catch {
@@ -329,14 +332,6 @@ export default function WorkOrdersPanel({ openId = null }) {
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.technician}</label>
-              <input
-                className={inputClass}
-                defaultValue={selected.technician}
-                onBlur={(e) => e.target.value !== selected.technician && patch({ technician: e.target.value })}
-              />
-            </div>
-            <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.complaint}</label>
               <textarea
                 className={inputClass}
@@ -425,6 +420,7 @@ export default function WorkOrdersPanel({ openId = null }) {
               {isArQ ? 'الفحوصات' : 'Inspections'}: {selected.inspections.map((i) => `${i.number} (${i.stage_label} · ${i.status_label})`).join(' · ')}
             </p>
           )}
+          <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
               <span>{L.labor}: <b>{Number(selected.labor_total).toLocaleString()}</b></span>
@@ -470,7 +466,10 @@ export default function WorkOrdersPanel({ openId = null }) {
               <option key={v.id} value={v.id}>{v.label}</option>
             ))}
           </select>
-          <input className={inputClass} placeholder={L.technician} value={form.technician} onChange={(e) => setForm({ ...form, technician: e.target.value })} />
+          <select aria-label={L.technician} className={inputClass} value={form.technician_ref} onChange={(e) => setForm({ ...form, technician_ref: e.target.value })}>
+            <option value="">{L.technician}</option>
+            {techList.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
           <input className={inputClass} type="number" placeholder={L.mileage} value={form.mileage_in} onChange={(e) => setForm({ ...form, mileage_in: e.target.value })} />
           <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={L.complaint} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
           {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}

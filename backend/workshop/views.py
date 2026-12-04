@@ -80,7 +80,7 @@ class VehicleHistoryView(views.APIView):
 
     def get(self, request, pk):
         vehicle = get_object_or_404(Vehicle.objects.select_related('customer'), pk=pk)
-        orders = vehicle.work_orders.all().prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items')
+        orders = vehicle.work_orders.all().prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items', 'tasks', 'quality_reviews')
         invoices = vehicle.invoices.all()
         return Response({
             'vehicle': VehicleSerializer(vehicle).data,
@@ -247,7 +247,7 @@ class WorkOrderListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        qs = WorkOrder.objects.select_related('customer', 'vehicle', 'booking').prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items')
+        qs = WorkOrder.objects.select_related('customer', 'vehicle', 'booking').prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items', 'tasks', 'quality_reviews')
         st = self.request.query_params.get('status')
         if st in WorkOrder.Status.values:
             qs = qs.filter(status=st)
@@ -285,7 +285,7 @@ def work_order_is_delivered(pk):
 class WorkOrderDetailView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsStaffUser]
     serializer_class = WorkOrderSerializer
-    queryset = WorkOrder.objects.select_related('customer', 'vehicle').prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items')
+    queryset = WorkOrder.objects.select_related('customer', 'vehicle').prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items', 'tasks', 'quality_reviews')
 
     def update(self, request, *args, **kwargs):
         order = self.get_object()
@@ -700,7 +700,7 @@ class WorkshopStatsView(views.APIView):
             spent[row['customer_id']] = sum(
                 (w.subtotal for w in WorkOrder.objects.filter(
                     customer_id=row['customer_id'], status__in=WorkOrder.CLOSED_STATUSES)
-                 .prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items')), Decimal('0'))
+                 .prefetch_related('items', 'part_usages', 'quotations__lines', 'inspections__items', 'tasks', 'quality_reviews')), Decimal('0'))
         closed_count = len(closed)
         return {
             'period_days': days,

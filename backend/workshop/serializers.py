@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
@@ -220,6 +221,32 @@ class WorkOrderSerializer(serializers.ModelSerializer):
 
     allowed_next = serializers.ListField(child=serializers.CharField(), read_only=True)
     inspections = serializers.SerializerMethodField()
+    technician_name = serializers.CharField(source='technician_ref.name', read_only=True, default='')
+    tasks = serializers.SerializerMethodField()
+    quality = serializers.SerializerMethodField()
+
+    def get_tasks(self, obj):
+        rows = list(obj.tasks.all())
+        now = timezone.now()
+        open_rows = [t for t in rows if t.status in ('pending', 'in_progress')]
+        return {'total': len(rows), 'open': len(open_rows), 'done': sum(1 for t in rows if t.status == 'done'),
+                'overdue': sum(1 for t in open_rows if t.due_at and t.due_at < now)}
+
+    def get_quality(self, obj):
+        reviews = sorted(obj.quality_reviews.all(), key=lambda r: (r.reviewed_at, r.id), reverse=True)
+        if not reviews:
+            return None
+        r = reviews[0]
+        return {'result': r.result, 'result_label': r.get_result_display(), 'reviewed_at': r.reviewed_at,
+                'notes': r.notes}
+
+    def validate(self, attrs):
+        ref = attrs.get('technician_ref')
+        if ref is not None:
+            attrs['technician'] = ref.name
+        elif 'technician_ref' in attrs:
+            attrs['technician'] = ''
+        return attrs
 
     def get_inspections(self, obj):
         return [{'id': i.id, 'number': i.number, 'stage': i.stage, 'stage_label': i.get_stage_display(),
@@ -260,6 +287,16 @@ class WorkOrderSerializer(serializers.ModelSerializer):
             if invoices and all(s == 'void' for s in invoices):
                 raise serializers.ValidationError(
                     'فاتورة أمر الشغل ده ملغية. اعمل فاتورة جديدة الأول وبعدين سلّم العربية.')
+        if value in (WorkOrder.Status.DONE, WorkOrder.Status.DELIVERED) and current != value:
+            n = self.instance.tasks.filter(status__in=('pending', 'in_progress')).count()
+            if n:
+                raise serializers.ValidationError(
+                    f'فيه {n} مهمة لسه مخلصتش على أمر الشغل ده. اقفلها أو الغيها الأول.')
+        if value == WorkOrder.Status.DELIVERED:
+            last = self.instance.quality_reviews.order_by('-reviewed_at', '-id').first()
+            if last is None or last.result != 'pass':
+                raise serializers.ValidationError(
+                    'لازم مراجعة جودة «مقبول» قبل تسليم العربية. سجّل المراجعة الأول.')
         allowed = WorkOrder.TRANSITIONS.get(current, ())
         if value not in allowed:
             nxt = '، '.join(labels[s] for s in allowed)
@@ -274,7 +311,8 @@ class WorkOrderSerializer(serializers.ModelSerializer):
                   'vehicle_label', 'booking', 'status', 'status_label', 'technician', 'mileage_in',
                   'complaint', 'diagnosis', 'notes', 'discount', 'tax_rate', 'opened_at',
                   'closed_at', 'items', 'part_usages', 'labor_total', 'parts_total', 'subtotal',
-                  'tax_amount', 'total', 'invoice_count', 'allowed_next', 'quotation', 'inspections']
+                  'tax_amount', 'total', 'invoice_count', 'allowed_next', 'quotation', 'inspections', 'technician_ref',
+                  'technician_name', 'tasks', 'quality']
         read_only_fields = ['id', 'number', 'opened_at', 'closed_at']
 
 

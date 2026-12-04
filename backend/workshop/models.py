@@ -1,6 +1,7 @@
 import calendar
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -108,6 +109,8 @@ class WorkOrder(models.Model):
     booking = models.OneToOneField('bookings.Booking', on_delete=models.SET_NULL, null=True, blank=True, related_name='work_order')
     status = models.CharField('الحالة', max_length=20, choices=Status.choices, default=Status.OPEN)
     technician = models.CharField('الفني المسؤول', max_length=80, blank=True)
+    technician_ref = models.ForeignKey('Technician', on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='work_orders', verbose_name='الفني (سجل)')
     mileage_in = models.PositiveIntegerField('العداد عند الدخول (كم)', null=True, blank=True)
     complaint = models.TextField('شكوى العميل', blank=True)
     diagnosis = models.TextField('التشخيص', blank=True)
@@ -736,3 +739,97 @@ class InspectionPhoto(models.Model):
 
     class Meta:
         ordering = ['id']
+
+
+class Technician(models.Model):
+    """فني الورشة: اسمه وتليفونه وتخصصه وحالته. بيتسندله مهام وأوامر شغل."""
+    class Specialty(models.TextChoices):
+        GENERAL = 'general', 'عام'
+        MECHANIC = 'mechanic', 'ميكانيكا'
+        ELECTRIC = 'electric', 'كهرباء'
+        BODY = 'body', 'سمكرة ودهان'
+        AC = 'ac', 'تكييف'
+        DIAGNOSTIC = 'diagnostic', 'فحص وكمبيوتر'
+        TYRES = 'tyres', 'كاوتش وبطاريات'
+
+    class Status(models.TextChoices):
+        ACTIVE = 'active', 'شغال'
+        ON_LEAVE = 'on_leave', 'في أجازة'
+        INACTIVE = 'inactive', 'مش شغال'
+
+    name = models.CharField('الاسم', max_length=80, unique=True)
+    phone = models.CharField('التليفون', max_length=30, blank=True)
+    specialty = models.CharField('التخصص', max_length=20, choices=Specialty.choices,
+                                 default=Specialty.GENERAL)
+    status = models.CharField('الحالة', max_length=20, choices=Status.choices,
+                              default=Status.ACTIVE)
+    notes = models.TextField('ملاحظات', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'فني'
+        verbose_name_plural = 'الفنيون'
+
+    def __str__(self):
+        return self.name
+
+
+class WorkTask(models.Model):
+    """مهمة على أمر شغل: بتتسند لفني أو أكتر، وليها فني مسؤول ووقت بداية ونهاية."""
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'في الانتظار'
+        IN_PROGRESS = 'in_progress', 'شغالة'
+        DONE = 'done', 'خلصت'
+        CANCELLED = 'cancelled', 'اتلغت'
+
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='tasks')
+    title = models.CharField('المهمة', max_length=150)
+    notes = models.TextField('ملاحظات', blank=True)
+    assignees = models.ManyToManyField(Technician, related_name='tasks', blank=True)
+    responsible = models.ForeignKey(Technician, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='responsible_tasks')
+    status = models.CharField('الحالة', max_length=20, choices=Status.choices,
+                              default=Status.PENDING)
+    due_at = models.DateTimeField('موعد التسليم المطلوب', null=True, blank=True)
+    started_at = models.DateTimeField('بداية الشغل', null=True, blank=True)
+    finished_at = models.DateTimeField('نهاية الشغل', null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['status', 'due_at', 'id']
+        verbose_name = 'مهمة'
+        verbose_name_plural = 'المهام'
+
+    def __str__(self):
+        return f'{self.title} ({self.work_order.number})'
+
+    @property
+    def is_overdue(self):
+        return (self.status in (self.Status.PENDING, self.Status.IN_PROGRESS)
+                and self.due_at is not None and self.due_at < timezone.now())
+
+
+class QualityReview(models.Model):
+    """مراجعة جودة على أمر شغل قبل التسليم. التسليم ممنوع من غير مراجعة «مقبول»."""
+    class Result(models.TextChoices):
+        PASS = 'pass', 'مقبول'
+        FAIL = 'fail', 'مرفوض'
+
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE,
+                                   related_name='quality_reviews')
+    result = models.CharField('النتيجة', max_length=10, choices=Result.choices)
+    notes = models.TextField('ملاحظات', blank=True)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                 on_delete=models.SET_NULL, related_name='+')
+    reviewed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-reviewed_at', '-id']
+        verbose_name = 'مراجعة جودة'
+        verbose_name_plural = 'مراجعات الجودة'
+
+    def __str__(self):
+        return f'{self.work_order.number}: {self.get_result_display()}'
