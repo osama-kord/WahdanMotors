@@ -8,7 +8,7 @@ from django.db.models import Q
 
 from common.permissions import IsAdminUser
 from .models import GalleryItem, Service
-from .serializers import GalleryItemSerializer, ServiceSerializer
+from .serializers import AdminServiceSerializer, GalleryItemSerializer, ServiceSerializer
 
 
 class ServiceListView(generics.ListAPIView):
@@ -28,14 +28,14 @@ class GalleryListView(generics.ListAPIView):
 
 class ServiceListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsAdminUser]
-    serializer_class = ServiceSerializer
+    serializer_class = AdminServiceSerializer
     queryset = Service.objects.all()
     pagination_class = None
 
 
 class ServiceDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminUser]
-    serializer_class = ServiceSerializer
+    serializer_class = AdminServiceSerializer
     queryset = Service.objects.all()
 
     def audit_label(self, obj):

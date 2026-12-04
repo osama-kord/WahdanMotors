@@ -14,6 +14,11 @@ class ServiceSerializer(serializers.ModelSerializer):
                   'duration_minutes', 'price']
 
 
+class AdminServiceSerializer(ServiceSerializer):
+    class Meta(ServiceSerializer.Meta):
+        fields = ServiceSerializer.Meta.fields + ['is_active']
+
+
 def video_embed_url(url):
     yt = re.search(r'(?:youtube\.com/(?:watch\?v=|shorts/|embed/)|youtu\.be/)([\w-]{11})', url)
     if yt:
