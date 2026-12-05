@@ -41,6 +41,7 @@ const T = {
     newTemplate: 'قايمة جديدة', tplName: 'اسم القايمة', vtype: 'نوع العربية', anyType: 'أي نوع',
     types: { passenger: 'ملاكي', suv: 'دفع رباعي / SUV', pickup: 'نقل / ربع نقل', van: 'ميكروباص / فان', motorcycle: 'موتوسيكل' },
     active: 'شغال', back: 'رجوع للفحوصات', adminOnly: 'تعديل القوائم للمدير بس',
+    noItems: 'الفحص ده لسه من غير بنود. ضيف بند من تحت، أو حمّل القوائم الافتراضية من «قوائم الفحص» وابدأ فحص جديد عشان ياخد القايمة كلها.',
   },
   en: {
     subtitle: 'Vehicle inspection: a checklist per vehicle type, a condition and severity per item, photos and notes, a report you can share with the customer, and a record of the car at intake and handover.',
@@ -66,6 +67,7 @@ const T = {
     newTemplate: 'New checklist', tplName: 'Checklist name', vtype: 'Vehicle type', anyType: 'Any type',
     types: { passenger: 'Passenger car', suv: 'SUV', pickup: 'Pickup / truck', van: 'Van / minibus', motorcycle: 'Motorcycle' },
     active: 'Active', back: 'Back to inspections', adminOnly: 'Only the admin edits checklists',
+    noItems: 'This inspection has no items yet. Add one below, or load the default checklists from "Checklists" and start a new inspection to get the full list.',
   },
 }
 const CONDITIONS = ['ok', 'follow_up', 'repair']
@@ -386,6 +388,9 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
                 )}
                 <Photos photos={selected.photos} onRemove={delPhoto} locked={locked} L={L} />
 
+                {groups.length === 0 && (
+                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{L.noItems}</p>
+                )}
                 {groups.map(([sys, items]) => (
                   <div key={sys} className="mt-4">
                     <h4 className="text-sm font-black">{sysName(sys)}</h4>

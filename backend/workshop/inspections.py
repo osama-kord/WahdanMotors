@@ -246,6 +246,9 @@ class InspectionListCreateView(generics.ListCreateAPIView):
         tpl = serializer.validated_data.get('template')
         stage = serializer.validated_data.get('stage', Inspection.Stage.DIAGNOSIS)
         if tpl is None and stage == Inspection.Stage.DIAGNOSIS and not self.request.data.get('no_template'):
+            # قاعدة جديدة مفيهاش قوائم: نحمّل الافتراضية بدل ما الفحص يطلع من غير بنود
+            if not InspectionTemplate.objects.filter(is_active=True).exists():
+                seed_defaults()
             tpl = (InspectionTemplate.objects.filter(is_active=True, vehicle_type=v.vehicle_type).first()
                    or InspectionTemplate.objects.filter(is_active=True, vehicle_type='').first()
                    or InspectionTemplate.objects.filter(is_active=True, vehicle_type='passenger').first())

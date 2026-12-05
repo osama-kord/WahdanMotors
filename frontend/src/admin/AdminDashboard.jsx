@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
@@ -85,6 +85,8 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const [openOrderId, setOpenOrderId] = useState(null)
   const [role, setRole] = useState('staff')
   const [addons, setAddons] = useState(OFF)
+  const stripRef = useRef(null)
+  const activeTabRef = useRef(null)
   const reloadAddons = () =>
     api
       .get('/admin/addons/')
@@ -106,6 +108,17 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       })
       .catch(() => setAuth('out'))
   }, [])
+
+  // تاب الموبايل صف واحد بيتزح sideways؛ التاب النشط بيتظبط في النص من غير ما الصفحة تتنطط
+  // (من غير deps: بيقرا الـrefs بعد كل رندر عشان مايلمسش متغيرات لسه متعرّفة)
+  useEffect(() => {
+    const el = activeTabRef.current
+    const strip = stripRef.current
+    if (!el || !strip) return
+    const r = strip.getBoundingClientRect()
+    if (r.bottom < 0 || r.top > window.innerHeight) return
+    el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  })
 
   const logout = async () => {
     await api.post('/auth/logout/')
@@ -245,20 +258,35 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         </button>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-1 border-b lg:hidden border-slate-200 dark:border-slate-800">
-        {tabs.map((tb) => (
-          <button
-            key={tb.key}
-            onClick={() => setTab(tb.key)}
-            className={`min-h-11 whitespace-nowrap rounded-t-xl px-3 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${
-              tab === tb.key
-                ? 'border-b-2 border-amber-500 text-orange-700 dark:text-amber-400'
-                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
-          >
-            {tb.label}
-          </button>
-        ))}
+      <div className="relative mt-6 lg:hidden">
+        <div
+          ref={stripRef}
+          className="flex gap-1 overflow-x-auto overscroll-x-contain border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-slate-800"
+        >
+          {tabs.map((tb) => (
+            <button
+              key={tb.key}
+              ref={tab === tb.key ? activeTabRef : null}
+              onClick={() => setTab(tb.key)}
+              aria-current={tab === tb.key ? 'page' : undefined}
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-t-xl px-3 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${
+                tab === tb.key
+                  ? 'border-b-2 border-amber-500 text-orange-700 dark:text-amber-400'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {tb.label}
+            </button>
+          ))}
+        </div>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 w-8 ${
+            isAr
+              ? 'left-0 bg-gradient-to-l from-white to-transparent dark:from-slate-950'
+              : 'right-0 bg-gradient-to-r from-transparent to-white dark:to-slate-950'
+          }`}
+        />
       </div>
 
       {tab === 'stats' && <StatsPanel />}

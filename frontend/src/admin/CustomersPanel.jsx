@@ -226,6 +226,7 @@ export default function CustomersPanel() {
       setForm(emptyForm)
       setFirstCar(emptyCar)
       setPhoneError('')
+      showToast(editingId ? (isAr ? 'تم حفظ بيانات العميل' : 'Customer updated') : (isAr ? 'تمت إضافة العميل' : 'Customer added'))
       load()
     } catch (err) {
       const data = err?.response?.data
