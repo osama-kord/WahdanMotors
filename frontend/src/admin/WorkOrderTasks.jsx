@@ -4,6 +4,10 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { showToast } from '../components/Toast'
+import DateSelect from '../components/DateSelect'
+import TimeSelect from './TimeSelect'
+import { formatDateTime, dateSelectLabels } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -28,11 +32,12 @@ const T = {
   },
 }
 
-const fmt = (v) => (v ? new Date(v).toLocaleString() : '')
 
 export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const isAr = i18n.language === 'ar'
+  const fmt = (v) => (v ? formatDateTime(v, isAr) : '')
   const [techs, setTechs] = useState([])
   const [tasks, setTasks] = useState([])
   const [form, setForm] = useState({ title: '', assignees: [], responsible: '', due_at: '' })
@@ -116,10 +121,10 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               {L.responsible}: <b>{t.responsible_name || '—'}</b>
               {t.assignee_list.length > 1 && ` · ${t.assignee_list.map((a) => a.name).join('، ')}`}
-              {t.due_at && ` · ${L.due}: ${fmt(t.due_at)}`}
-              {t.started_at && ` · ${L.started}: ${fmt(t.started_at)}`}
-              {t.finished_at && ` · ${L.finished}: ${fmt(t.finished_at)}`}
-              {t.duration_minutes != null && ` (${t.duration_minutes} ${L.mins})`}
+              {t.due_at && <> · {L.due}: <span className="whitespace-nowrap">{fmt(t.due_at)}</span></>}
+              {t.started_at && <> · {L.started}: <span className="whitespace-nowrap">{fmt(t.started_at)}</span></>}
+              {t.finished_at && <> · {L.finished}: <span className="whitespace-nowrap">{fmt(t.finished_at)}</span></>}
+              {t.duration_minutes != null && <> (<Num>{t.duration_minutes}</Num> {L.mins})</>}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {t.status === 'pending' && <button className={btn} onClick={() => setStatus(t, 'in_progress')}>{L.start}</button>}
@@ -147,7 +152,19 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
               <option value="">{L.pickResp}</option>
               {activeTechs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
-            <input type="datetime-local" aria-label={L.due} className={`${inputClass} sm:w-56`} value={form.due_at} onChange={(e) => setForm({ ...form, due_at: e.target.value })} />
+            <div className="w-full sm:w-auto">
+              <DateSelect
+                value={form.due_at ? form.due_at.slice(0, 10) : ''}
+                onChange={(v) => setForm({ ...form, due_at: v ? `${v}T${form.due_at ? form.due_at.slice(11, 16) : '17:00'}` : '' })}
+                isAr={isAr}
+                labels={dateSelectLabels(isAr)}
+                minYear={new Date().getFullYear() - 1}
+                maxYear={new Date().getFullYear() + 2}
+                className="w-full sm:w-64"
+              />
+              <div className="mt-1"><TimeSelect value={form.due_at ? form.due_at.slice(11, 16) : '17:00'} isAr={isAr} label={L.due}
+                onChange={(v) => setForm({ ...form, due_at: `${form.due_at ? form.due_at.slice(0, 10) : new Date().toISOString().slice(0, 10)}T${v}` })} /></div>
+            </div>
             <FormActions><button className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.add}</button></FormActions>
           </div>
         </form>
@@ -156,7 +173,7 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
       <h4 className="mt-5 text-sm font-black">{L.quality}</h4>
       {order.quality ? (
         <p className={`mt-2 rounded-lg px-3 py-2 text-xs font-bold ${order.quality.result === 'pass' ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900'}`}>
-          {L.last}: {order.quality.result_label} · {fmt(order.quality.reviewed_at)}{order.quality.notes ? ` · ${order.quality.notes}` : ''}
+          {L.last}: {order.quality.result_label} · <span className="whitespace-nowrap">{fmt(order.quality.reviewed_at)}</span>{order.quality.notes ? ` · ${order.quality.notes}` : ''}
         </p>
       ) : (
         <p className="mt-2 text-xs text-slate-500">{L.noReview}</p>

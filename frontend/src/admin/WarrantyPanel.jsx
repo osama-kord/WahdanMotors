@@ -4,6 +4,8 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { askText } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import { formatDate } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700'
 
@@ -74,7 +76,7 @@ export default function WarrantyPanel({ isAdmin }) {
         {warr.map((w) => (
           <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span><b>{w.work_order_number}</b> · {w.customer_name} · {w.description}</span>
-            <span className="text-xs text-slate-500" dir="ltr">{w.start_date} → {w.end_date} · {w.active ? `${w.days_left} ${L.days} ${L.left}` : L.expired}</span>
+            <span className="text-xs text-slate-500">{formatDate(w.start_date, isAr)} → {formatDate(w.end_date, isAr)} · {w.active ? <><Num>{w.days_left}</Num> {L.days} {L.left}</> : L.expired}</span>
           </li>
         ))}
       </ul>

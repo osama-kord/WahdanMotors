@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAddons } from './addons'
 import api from '../api/client'
+import { formatDayMonth } from '../utils/dates'
 
 const T = {
   ar: {
@@ -95,7 +96,7 @@ function Card({ label, value, sub, tone = '' }) {
   return (
     <div className={`rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 ${tone}`}>
       <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</div>
-      <div className="mt-1 text-2xl font-black">{value}</div>
+      <div className="mt-1 text-2xl font-black"><bdi dir="ltr">{value}</bdi></div>
       {sub && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
     </div>
   )
@@ -118,7 +119,7 @@ function Row({ left, right, sub }) {
         <div className="font-bold">{left}</div>
         {sub && <div className="text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
       </div>
-      <div className="shrink-0 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">{right}</div>
+      <div className="shrink-0 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200"><bdi dir="ltr">{right}</bdi></div>
     </div>
   )
 }
@@ -193,7 +194,7 @@ export default function StatsPanel() {
                 {data.revenue_by_day.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noData}</p>}
                 {data.revenue_by_day.map((d) => (
                   <div key={d.date} className="flex items-center gap-2 text-xs">
-                    <span dir="ltr" className="w-20 shrink-0 font-mono text-slate-500 dark:text-slate-400">{d.date.slice(5)}</span>
+                    <span className="w-24 shrink-0 text-slate-500 dark:text-slate-400">{formatDayMonth(d.date, isAr)}</span>
                     <div className="h-3 flex-1 rounded-full bg-slate-100 dark:bg-slate-800">
                       <div className="h-3 rounded-full bg-amber-500" style={{ width: `${(Number(d.revenue) / maxDay) * 100}%` }} />
                     </div>

@@ -10,6 +10,9 @@ import { isMobilePhone, normalizePhone, phoneKind, waLink } from '../utils/whats
 import { showToast } from '../components/Toast'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
+import DateSelect from '../components/DateSelect'
+import { formatDate, dateSelectLabels } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -377,6 +380,12 @@ export default function CustomersPanel() {
 
   const carBlocks = detail?.vehicles || []
 
+  // أقرب صيانة جاية للعميل (أقدم تاريخ في عربياته)
+  const nextService = (c) => {
+    const d = (c.vehicles || []).map((v) => v.next_maintenance_date).filter(Boolean).sort()[0]
+    return d ? formatDate(d, isAr) : '—'
+  }
+
   const renderOpen = (c) => openId !== c.id ? null : (
                   <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
                     {detailFor === c.id && !detail && <p className="text-sm text-slate-500 dark:text-slate-400">...</p>}
@@ -385,7 +394,7 @@ export default function CustomersPanel() {
                         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
                           <span>
                             <span className="text-slate-500 dark:text-slate-400">{L.totalSpent}: </span>
-                            <b dir="ltr">{Number(detail.totals.total_spent).toLocaleString()} EGP</b>
+                            <b><Num>{Number(detail.totals.total_spent).toLocaleString()} EGP</Num></b>
                           </span>
                           <span>
                             <span className="text-slate-500 dark:text-slate-400">{L.openOrders}: </span>
@@ -394,7 +403,7 @@ export default function CustomersPanel() {
                           {Number(detail.totals.unpaid) > 0 && (
                             <span>
                               <span className="text-slate-500 dark:text-slate-400">{L.unpaid}: </span>
-                              <b dir="ltr">{Number(detail.totals.unpaid).toLocaleString()} EGP</b>
+                              <b><Num>{Number(detail.totals.unpaid).toLocaleString()} EGP</Num></b>
                             </span>
                           )}
                         </div>
@@ -415,14 +424,14 @@ export default function CustomersPanel() {
                                   {v.mileage != null && (
                                     <>
                                       <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
-                                      <span dir="ltr" className="text-xs text-slate-500 dark:text-slate-400">{Number(v.mileage).toLocaleString()} كم</span>
+                                      <Num className="text-xs text-slate-500 dark:text-slate-400">{Number(v.mileage).toLocaleString()} كم</Num>
                                     </>
                                   )}
                                   {v.next_maintenance_date && (
                                     <>
                                       <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                                       <span className="text-xs text-slate-500 dark:text-slate-400">{L.nextService}: </span>
-                                      <span dir="ltr" className="text-xs font-semibold">{v.next_maintenance_date}</span>
+                                      <span className="text-xs font-semibold">{formatDate(v.next_maintenance_date, isAr)}</span>
                                     </>
                                   )}
                                 </div>
@@ -459,21 +468,21 @@ export default function CustomersPanel() {
                               {carOpen && (
                                 <div className="mt-3 border-t border-slate-100 pt-2 dark:border-slate-800">
                                   <p className="text-sm font-bold">
-                                    {L.totalSpent}: <span dir="ltr">{Number(block.total_spent).toLocaleString()} EGP</span>
+                                    {L.totalSpent}: <Num>{Number(block.total_spent).toLocaleString()} EGP</Num>
                                   </p>
                                   <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.workOrders}</h5>
                                   {block.work_orders.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noOrders}</p>}
                                   {block.work_orders.map((o) => (
                                     <div key={o.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
                                       <span><b>{o.number}</b> — {o.complaint || '—'}</span>
-                                      <span className="text-xs text-slate-500 dark:text-slate-400">{workOrderStatusText(o, i18n.language)} · {Number(o.total).toLocaleString()} EGP · {o.opened_at?.slice(0, 10)}</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{workOrderStatusText(o, i18n.language)} · <Num>{Number(o.total).toLocaleString()} EGP</Num> · {formatDate(o.opened_at, isAr)}</span>
                                     </div>
                                   ))}
                                   <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.invoices}</h5>
                                   {block.invoices.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noInvoices}</p>}
                                   {block.invoices.map((i) => (
                                     <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
-                                      <span><b>{i.number}</b> — {i.issued_at}</span>
+                                      <span><b>{i.number}</b> — {formatDate(i.issued_at, isAr)}</span>
                                       <span className="text-xs text-slate-500 dark:text-slate-400">{invoiceStatusText(i, i18n.language)} · {Number(i.total).toLocaleString()} EGP</span>
                                     </div>
                                   ))}
@@ -495,7 +504,14 @@ export default function CustomersPanel() {
                         <input className={inputClass} type="number" min="0" placeholder={L.carMileage} value={carForm.mileage} onChange={(e) => setCarForm({ ...carForm, mileage: e.target.value })} />
                         <div className="sm:col-span-2">
                           <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
-                          <input className={inputClass} type="date" value={carForm.next_maintenance_date} onChange={(e) => setCarForm({ ...carForm, next_maintenance_date: e.target.value })} />
+                          <DateSelect
+                            value={carForm.next_maintenance_date}
+                            onChange={(v) => setCarForm({ ...carForm, next_maintenance_date: v })}
+                            isAr={isAr}
+                            labels={dateSelectLabels(isAr)}
+                            minYear={new Date().getFullYear() - 1}
+                            maxYear={new Date().getFullYear() + 5}
+                          />
                         </div>
                         <IntervalFields form={carForm} setForm={setCarForm} isAr={isAr} />
                         {carError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{carError}</p>}
@@ -588,7 +604,14 @@ export default function CustomersPanel() {
               <input className={inputClass} type="number" min="0" placeholder={L.carMileage} value={firstCar.mileage} onChange={(e) => setFirstCar({ ...firstCar, mileage: e.target.value })} />
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
-                <input className={inputClass} type="date" value={firstCar.next_maintenance_date} onChange={(e) => setFirstCar({ ...firstCar, next_maintenance_date: e.target.value })} />
+                <DateSelect
+                  value={firstCar.next_maintenance_date}
+                  onChange={(v) => setFirstCar({ ...firstCar, next_maintenance_date: v })}
+                  isAr={isAr}
+                  labels={dateSelectLabels(isAr)}
+                  minYear={new Date().getFullYear() - 1}
+                  maxYear={new Date().getFullYear() + 5}
+                />
               </div>
               <IntervalFields form={firstCar} setForm={setFirstCar} isAr={isAr} />
             </>
@@ -675,7 +698,7 @@ export default function CustomersPanel() {
                         ))}
                       </td>
                       <td className="px-3 py-3">
-                        <bdi dir="ltr" className="whitespace-nowrap">{(c.vehicles || []).map((v) => v.next_maintenance_date).filter(Boolean).sort()[0] || '—'}</bdi>
+                        <span className="whitespace-nowrap">{nextService(c)}</span>
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
@@ -749,9 +772,7 @@ export default function CustomersPanel() {
                   </div>
                   <div>
                     <dt className={labelClass}>{L.nextService}</dt>
-                    <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
-                      {(c.vehicles || []).map((v) => v.next_maintenance_date).filter(Boolean).sort()[0] || '—'}
-                    </dd>
+                    <dd className="mt-0.5 whitespace-nowrap">{nextService(c)}</dd>
                   </div>
                 </dl>
 

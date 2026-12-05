@@ -6,6 +6,8 @@ import api from '../api/client'
 import FormActions from '../components/FormActions'
 import { openSheet } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import { formatDateTime } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -117,6 +119,7 @@ export default function PartsPanel() {
   const { addons } = useAddons()
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
+  const isAr = i18n.language === 'ar'
   const [parts, setParts] = useState([])
   const [state, setState] = useState('loading')
   const [search, setSearch] = useState('')
@@ -252,19 +255,7 @@ export default function PartsPanel() {
     }
   }, [move])
 
-  const fmtWhen = (iso) => {
-    try {
-      return new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      })
-    } catch {
-      return ''
-    }
-  }
+  const fmtWhen = (iso) => formatDateTime(iso, isAr)
 
   const kindText = (kind) => (kind === 'in' ? L.kindIn : kind === 'out' ? L.kindOut : L.kindAdjust)
 
@@ -348,7 +339,7 @@ export default function PartsPanel() {
                       <ul className="mt-1 divide-y divide-amber-100 dark:divide-amber-900">
                         {history.rows.map((m) => (
                           <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-xs">
-                            <span dir="ltr" className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{fmtWhen(m.created_at)}</span>
+                            <span className="whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">{fmtWhen(m.created_at)}</span>
                             <span className={`rounded-full px-2 py-0.5 font-bold ${m.kind === 'in' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : m.kind === 'out' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
                               {kindText(m.kind)}
                             </span>
@@ -461,8 +452,8 @@ export default function PartsPanel() {
                       {p.low_stock && <span className="ms-2 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.low}</span>}
                     </td>
                     <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{p.reorder_level}</td>
-                    <td className="px-3 py-3 whitespace-nowrap">{Number(p.sale_price).toLocaleString()}</td>
-                    <td className="px-3 py-3 whitespace-nowrap">{Number(p.stock_value).toLocaleString()}</td>
+                    <td className="px-3 py-3 whitespace-nowrap"><Num>{Number(p.sale_price).toLocaleString()}</Num></td>
+                    <td className="px-3 py-3 whitespace-nowrap"><Num>{Number(p.stock_value).toLocaleString()}</Num></td>
                     <td className="px-3 py-3">{p.location || '—'}</td>
                     <td className="px-3 py-3">
                       <div className="flex flex-nowrap items-center justify-end gap-1.5">
@@ -505,11 +496,11 @@ export default function PartsPanel() {
                 </div>
                 <div>
                   <dt className={labelClass}>{L.price}</dt>
-                  <dd className="mt-0.5">{Number(p.sale_price).toLocaleString()}</dd>
+                  <dd className="mt-0.5"><Num>{Number(p.sale_price).toLocaleString()}</Num></dd>
                 </div>
                 <div>
                   <dt className={labelClass}>{L.value}</dt>
-                  <dd className="mt-0.5">{Number(p.stock_value).toLocaleString()}</dd>
+                  <dd className="mt-0.5"><Num>{Number(p.stock_value).toLocaleString()}</Num></dd>
                 </div>
                 <div className="col-span-2">
                   <dt className={labelClass}>{L.location}</dt>

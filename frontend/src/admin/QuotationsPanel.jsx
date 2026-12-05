@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import { formatDate } from '../utils/dates'
+import { Num } from '../utils/bidi'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
@@ -154,7 +156,6 @@ const DECISION_COLORS = {
   rejected: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
 }
 const fmt = (v) => Number(v || 0).toLocaleString()
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : '')
 
 export default function QuotationsPanel({ onOpenWorkOrder }) {
   const { i18n } = useTranslation()
@@ -342,16 +343,16 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
                     {l.details && <span className="block text-xs text-slate-500 dark:text-slate-400">{l.details}</span>}
                     {l.kind === 'part' && l.part_stock != null && <span className="block text-xs text-slate-500 dark:text-slate-400">{L.stock}: {l.part_stock}</span>}
                   </td>
-                  <td className="py-2 text-center">{Number(l.quantity)}</td>
-                  <td className="py-2 text-end">{fmt(l.unit_price)}</td>
-                  <td className="py-2 text-end font-bold">{fmt(l.total)}</td>
+                  <td className="py-2 text-center"><Num>{Number(l.quantity)}</Num></td>
+                  <td className="py-2 text-end"><Num>{fmt(l.unit_price)}</Num></td>
+                  <td className="py-2 text-end font-bold"><Num>{fmt(l.total)}</Num></td>
                   <td className="py-2 ps-3 text-start">
                     <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${DECISION_COLORS[l.decision]}`}>
                       {{ pending: L.pending, approved: L.approve, rejected: L.reject }[l.decision]}
                     </span>
                     {l.decided_at && (
                       <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                        {L.decidedOn} {fmtDate(l.decided_at)}
+                        {L.decidedOn} {formatDate(l.decided_at, isAr)}
                         {l.decided_via && ` · ${l.decided_via === 'link' ? (isAr ? 'من اللينك' : 'via link') : L.channels[l.decided_via]}`}
                       </span>
                     )}
@@ -411,10 +412,10 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
           <div className="flex flex-wrap gap-4">
-            <span>{L.labor}: <b>{fmt(q.labor_total)}</b></span>
-            <span>{L.parts}: <b>{fmt(q.parts_total)}</b></span>
-            <span className="text-base">{L.total}: <b>{fmt(q.total)} EGP</b></span>
-            <span>{L.approved}: <b className="text-emerald-700 dark:text-emerald-400">{fmt(q.approved_total)}</b></span>
+            <span>{L.labor}: <b><Num>{fmt(q.labor_total)}</Num></b></span>
+            <span>{L.parts}: <b><Num>{fmt(q.parts_total)}</Num></b></span>
+            <span className="text-base">{L.total}: <b><Num>{fmt(q.total)} EGP</Num></b></span>
+            <span>{L.approved}: <b className="text-emerald-700 dark:text-emerald-400"><Num>{fmt(q.approved_total)}</Num></b></span>
           </div>
           <div className="flex flex-wrap gap-2">
             {draft && <button onClick={send} className="min-h-10 rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white">{L.send}</button>}
@@ -474,7 +475,7 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
             <button onClick={() => open(q)} className="flex w-full flex-wrap items-center justify-between gap-2 text-start">
               <span className="font-black">{q.label}</span>
               <span className="text-sm text-slate-600 dark:text-slate-300">{q.customer_name}{q.vehicle_label ? ` · ${q.vehicle_label}` : ''}</span>
-              <span className="text-sm font-bold">{fmt(q.total)} EGP</span>
+              <span className="text-sm font-bold"><Num>{fmt(q.total)} EGP</Num></span>
               <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${STATUS_COLORS[q.status]}`}>{L.statuses[q.status]}</span>
             </button>
             {selected?.id === q.id && detail(selected)}

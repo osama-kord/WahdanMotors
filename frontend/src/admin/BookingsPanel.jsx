@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
+import { formatDate, formatClock } from '../utils/dates'
+import { Ltr } from '../utils/bidi'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
 const CONVERTED_AR = 'اتحوّل لأمر شغل'
@@ -158,12 +160,13 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                   <td className="px-3 py-3 text-slate-700 dark:text-slate-300">{b.vehicle_label || '—'}</td>
                   <td className="px-3 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
                   <td className="px-3 py-3">
-                    <bdi dir="ltr" className="whitespace-nowrap">{b.preferred_date} <span className="text-slate-500 dark:text-slate-400">{b.preferred_time?.slice(0, 5)}</span></bdi>
+                    <span className="whitespace-nowrap">{formatDate(b.preferred_date, isAr)}</span>{' '}
+                    <Ltr className="whitespace-nowrap text-slate-500 dark:text-slate-400">{formatClock(b.preferred_time, isAr)}</Ltr>
                   </td>
                   <td className="px-3 py-3">
                     <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}>{statusLabel(b.status)}</span>
                     <div className="mt-1 whitespace-nowrap text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                      {sourceLabel(b.source, isAr)}{b.utm_campaign ? ` · ${b.utm_campaign}` : ''}
+                      {sourceLabel(b.source, isAr)}{b.utm_campaign ? <> · <Ltr>{b.utm_campaign}</Ltr></> : ''}
                     </div>
                   </td>
                   <td className="px-3 py-3">
@@ -239,9 +242,9 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                 </div>
                 <div>
                   <dt className={labelClass}>{t('admin.appointment')}</dt>
-                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">
-                    {b.preferred_date}
-                    <span className="ms-1 text-slate-500 dark:text-slate-400">{b.preferred_time?.slice(0, 5)}</span>
+                  <dd className="mt-0.5 whitespace-nowrap">
+                    {formatDate(b.preferred_date, isAr)}
+                    <Ltr className="ms-1 text-slate-500 dark:text-slate-400">{formatClock(b.preferred_time, isAr)}</Ltr>
                   </dd>
                 </div>
                 <div>

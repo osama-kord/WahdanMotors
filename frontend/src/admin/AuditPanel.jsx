@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import DateSelect from '../components/DateSelect'
+import { formatDate, formatDateTime, dateSelectLabels } from '../utils/dates'
 
 const T = {
   ar: {
@@ -169,7 +171,7 @@ export default function AuditPanel() {
   }
   const show = (obj) =>
     Object.entries(obj || {})
-      .map(([k, v]) => `${L[k] || k}: ${k === 'decision' && v === 'pending' ? (isAr ? 'في الانتظار' : 'Waiting') : k === 'decided_at' && v ? new Date(v).toLocaleDateString('en-GB') : val(v)}`)
+      .map(([k, v]) => `${L[k] || k}: ${k === 'decision' && v === 'pending' ? (isAr ? 'في الانتظار' : 'Waiting') : k === 'decided_at' && v ? formatDate(v, isAr) : val(v)}`)
       .join(' · ')
 
   return (
@@ -196,11 +198,11 @@ export default function AuditPanel() {
         </label>
         <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
           {L.from}
-          <input type="date" className={field} value={filters.from} onChange={set('from')} />
+          <DateSelect className="mt-1" value={filters.from} onChange={(v) => setFilters((f) => ({ ...f, from: v }))} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
         <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
           {L.to}
-          <input type="date" className={field} value={filters.to} onChange={set('to')} />
+          <DateSelect className="mt-1" value={filters.to} onChange={(v) => setFilters((f) => ({ ...f, to: v }))} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
       </div>
 
@@ -215,8 +217,8 @@ export default function AuditPanel() {
               <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <b>{isAr ? r.action_label : ACTIONS_EN[r.action] || r.action_label}</b>
-                  <span className="text-xs text-slate-500 dark:text-slate-400" dir="ltr">
-                    {new Date(r.created_at).toLocaleString(isAr ? 'ar-EG' : 'en-GB')}
+                  <span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                    {formatDateTime(r.created_at, isAr)}
                   </span>
                 </div>
                 <p className="mt-1 text-slate-600 dark:text-slate-300">

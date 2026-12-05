@@ -92,11 +92,21 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       .get('/admin/addons/')
       .then((res) => setAddons({ ...OFF, ...res.data.addons }))
       .catch(() => {})
-  // رابط قديم لتاب العربيات (?tab=vehicles) بيودّي لملف العملاء بدل ما يبقى صفحة فاضية
+  // ?tab= بيفتح نفس التاب بعد الريلود وبيسهّل مشاركة اللينك،
+  // ورابط تابات قديمة (?tab=vehicles) بيفضل شغال ويودّي لملف العملاء
   const [tabRaw, setTab] = useState(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab')
-    return wanted === 'vehicles' ? 'customers' : 'workOrders'
+    if (!wanted) return 'workOrders'
+    return wanted === 'vehicles' ? 'customers' : wanted
   })
+
+  // التاب المفتوح بيفضل في اللينك، فالريلود بيرجّعك لنفس المكان
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('tab') === tabRaw) return
+    url.searchParams.set('tab', tabRaw)
+    window.history.replaceState({}, '', url)
+  }, [tabRaw])
 
   useEffect(() => {
     api

@@ -5,6 +5,9 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import DateSelect from '../components/DateSelect'
+import { formatDate, formatPeriod, dateSelectLabels } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -91,8 +94,12 @@ function ReportTab({ L, isAr }) {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-xs font-bold">{L.from}<input type="date" className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="text-xs font-bold">{L.to}<input type="date" className={inputClass} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="text-xs font-bold">{L.from}
+          <DateSelect className="mt-1 w-64" value={from} onChange={setFrom} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+        </label>
+        <label className="text-xs font-bold">{L.to}
+          <DateSelect className="mt-1 w-64" value={to} onChange={setTo} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+        </label>
         <div className="flex gap-1">
           {['day', 'month'].map((g) => (
             <button key={g} onClick={() => setGran(g)} className={`${btn} ${gran === g ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : ''}`}>{L[g]}</button>
@@ -146,7 +153,7 @@ function ReportTab({ L, isAr }) {
                 {d.rows.length === 0 && <tr><td colSpan="7" className="py-3 text-slate-500">{L.none}</td></tr>}
                 {d.rows.map((r) => (
                   <tr key={r.period} className="border-b border-slate-100 dark:border-slate-800">
-                    <td className="px-2 py-1.5" dir="ltr">{r.period}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap">{formatPeriod(r.period, isAr)}</td>
                     <td className="px-2 py-1.5">{n(r.revenue)}</td><td className="px-2 py-1.5">{n(r.invoiced)}</td>
                     <td className="px-2 py-1.5">{n(r.collected)}</td><td className="px-2 py-1.5">{n(r.parts_cost)}</td>
                     <td className="px-2 py-1.5">{n(r.expenses)}</td><td className="px-2 py-1.5 font-bold">{n(r.net_profit)}</td>
@@ -225,7 +232,7 @@ function ExpensesTab({ L, isAr }) {
     <div>
       <div>
       <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <input type="date" className={inputClass} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-label={L.date} />
+        <DateSelect className="sm:col-span-1" value={form.date} onChange={(v) => setForm({ ...form, date: v })} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         <select className={inputClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} aria-label={L.category}>
           <option value="">{L.pickCat}</option>
           {cats.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -246,8 +253,12 @@ function ExpensesTab({ L, isAr }) {
       </FormActions>
       </div>
       <div className="mt-5 flex flex-wrap items-end gap-2">
-        <label className="text-xs font-bold">{L.from}<input type="date" className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="text-xs font-bold">{L.to}<input type="date" className={inputClass} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="text-xs font-bold">{L.from}
+          <DateSelect className="mt-1 w-64" value={from} onChange={setFrom} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+        </label>
+        <label className="text-xs font-bold">{L.to}
+          <DateSelect className="mt-1 w-64" value={to} onChange={setTo} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+        </label>
         <p className="text-sm font-black">{L.total}: <span dir="ltr">{n(total)}</span></p>
       </div>
       <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
@@ -256,7 +267,7 @@ function ExpensesTab({ L, isAr }) {
           <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span>
               <b dir="ltr">{n(e.amount)}</b> · {e.category_name}
-              <bdi dir="ltr" className="ms-2 text-xs text-slate-500">{e.date}</bdi>
+              <span className="ms-2 text-xs text-slate-500">{formatDate(e.date, isAr)}</span>
               <span className="ms-2 text-xs text-slate-500">{(METHODS[e.method] || [e.method, e.method])[isAr ? 0 : 1]}</span>
               {e.work_order_number && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold dark:bg-slate-800">{e.work_order_number}</span>}
               {e.description && <span className="ms-2 text-xs text-slate-500">{e.description}</span>}
@@ -376,8 +387,8 @@ function SuppliersTab({ L, isAr }) {
                   </tbody>
                 </table>
                 <p className="mt-2">{L.paid}: <b dir="ltr">{n(p.paid)}</b> · {L.returned}: <b dir="ltr">{n(p.returned_total)}</b> · {L.remaining}: <b dir="ltr">{n(p.balance)}</b></p>
-                {p.payments.map((x) => <p key={x.id} className="text-slate-500">{L.payments}: {n(x.amount)} · {x.paid_at}</p>)}
-                {p.returns.map((x) => <p key={x.id} className="text-slate-500">{L.returns}: {x.part} × {x.quantity} · {x.returned_at}</p>)}
+                {p.payments.map((x) => <p key={x.id} className="text-slate-500">{L.payments}: <Num>{n(x.amount)}</Num> · {formatDate(x.paid_at, isAr)}</p>)}
+                {p.returns.map((x) => <p key={x.id} className="text-slate-500">{L.returns}: {x.part} × <Num>{x.quantity}</Num> · {formatDate(x.returned_at, isAr)}</p>)}
                 {p.status === 'draft' && (
                   <div className="mt-2 flex gap-2">
                     <button className={primary} onClick={async () => (await askConfirm(L.confirmReceive)) && act(`/admin/purchases/${p.id}/receive/`, null, L.received)}>{L.receive}</button>

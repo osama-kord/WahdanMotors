@@ -19,3 +19,13 @@ export function Bidi({ text }) {
   if (last < s.length) parts.push(s.slice(last))
   return <>{parts}</>
 }
+
+// رقم لوحده (فلوس، كمية، عداد) بيتعزل LTR جوه جملة عربية
+export function Num({ children, className }) {
+  return <bdi dir="ltr" className={className}>{children}</bdi>
+}
+
+// مبلغ بالجنيه: الرقم + EGP كوحدة واحدة ما تتقلبش
+export function Money({ value, currency = 'EGP', className }) {
+  return <bdi dir="ltr" className={className}>{Number(value || 0).toLocaleString()} {currency}</bdi>
+}

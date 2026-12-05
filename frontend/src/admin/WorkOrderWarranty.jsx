@@ -4,6 +4,7 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { askText } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import { formatDate } from '../utils/dates'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -95,7 +96,7 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
             {d.own_warranties.map((w) => (
               <li key={w.id} className="flex flex-wrap justify-between gap-2 py-1">
                 <b>{w.description}</b>
-                <span dir="ltr">{L.start} {w.start_date} · {L.end} {w.end_date} · {w.active ? L.active : L.expired}</span>
+                <span>{L.start} {formatDate(w.start_date, isAr)} · {L.end} {formatDate(w.end_date, isAr)} · {w.active ? L.active : L.expired}</span>
               </li>
             ))}
           </ul>
