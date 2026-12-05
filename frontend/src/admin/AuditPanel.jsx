@@ -127,6 +127,7 @@ const ACTIONS_EN = {
   warranty_claim: 'Warranty claim',
   warranty_decision: 'Warranty claim decision',
   addon_toggle: 'Add-on switched on or off',
+  account_update: 'Login details changed',
 }
 
 export default function AuditPanel() {
