@@ -49,6 +49,14 @@ const T = {
     historyLoading: 'بنجيب الحركات...',
     noHistory: 'مفيش حركات على القطعة دي لسه',
     saved: 'اتسجلت الحركة',
+    editTitle: 'تعديل القطعة',
+    newTitle: 'قطعة جديدة',
+    close: 'إغلاق',
+    del: 'حذف القطعة',
+    delConfirm: 'تحذف القطعة «{name}» نهائيًا؟ مش هتقدر ترجعها.',
+    deleted: 'اتحذفت القطعة',
+    savedPart: 'اتحفظت التعديلات',
+    addedPart: 'اتضافت القطعة',
   },
   en: {
     title: 'Parts stock',
@@ -89,6 +97,14 @@ const T = {
     historyLoading: 'Loading movements...',
     noHistory: 'No movements for this part yet',
     saved: 'Movement saved',
+    editTitle: 'Edit part',
+    newTitle: 'New part',
+    close: 'Close',
+    del: 'Delete part',
+    delConfirm: 'Delete "{name}" permanently? This cannot be undone.',
+    deleted: 'Part deleted',
+    savedPart: 'Changes saved',
+    addedPart: 'Part added',
   },
 }
 
@@ -111,6 +127,9 @@ export default function PartsPanel() {
   const [moveNote, setMoveNote] = useState('')
   const [history, setHistory] = useState({ state: 'idle', rows: [] })
   const moveRef = useRef(null)
+  const formRef = useRef(null)
+  const [partNote, setPartNote] = useState('')
+  const [busyDelete, setBusyDelete] = useState(false)
 
   const load = useCallback((quiet) => {
     if (!quiet) setState('loading')
@@ -135,6 +154,8 @@ export default function PartsPanel() {
     setForm(emptyForm)
     setEditingId(null)
     setFormError('')
+    setPartNote('')
+    setMove(null)
     setShowForm(true)
   }
 
@@ -146,7 +167,35 @@ export default function PartsPanel() {
     })
     setEditingId(p.id)
     setFormError('')
+    setPartNote('')
+    setMove(null)
     setShowForm(true)
+  }
+
+  const closeForm = () => setShowForm(false)
+
+  useEffect(() => {
+    if (showForm && formRef.current) {
+      formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const first = formRef.current.querySelector('input')
+      if (first && window.matchMedia('(min-width: 1024px)').matches) first.focus({ preventScroll: true })
+    }
+  }, [showForm, editingId])
+
+  const removePart = async () => {
+    if (!editingId) return
+    if (!window.confirm(L.delConfirm.replace('{name}', form.name_ar))) return
+    setBusyDelete(true)
+    try {
+      await api.delete(`/admin/parts/${editingId}/`)
+      setShowForm(false)
+      setPartNote(L.deleted)
+      load(true)
+    } catch (err) {
+      setFormError(apiErrorMessage(err, L.error))
+    } finally {
+      setBusyDelete(false)
+    }
   }
 
   const submit = async (e) => {
@@ -169,7 +218,8 @@ export default function PartsPanel() {
         await api.post('/admin/parts/', payload)
       }
       setShowForm(false)
-      load()
+      setPartNote(editingId ? L.savedPart : L.addedPart)
+      load(true)
     } catch (err) {
       setFormError(apiErrorMessage(err, L.error))
     }
@@ -333,7 +383,11 @@ export default function PartsPanel() {
       </div>
 
       {showForm && (
-        <form onSubmit={submit} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:grid-cols-3">
+        <form ref={formRef} onSubmit={submit} className="mt-4 grid scroll-mt-20 gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50/50 p-4 dark:border-amber-700 dark:bg-amber-950/20 sm:grid-cols-3">
+          <div className="flex items-center justify-between gap-2 sm:col-span-3">
+            <p className="text-base font-black">{editingId ? `${L.editTitle} · ${form.name_ar}` : L.newTitle}</p>
+            <button type="button" onClick={closeForm} aria-label={L.close} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-300 text-lg font-bold dark:border-slate-700">×</button>
+          </div>
           <input className={inputClass} placeholder={L.code} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           <input className={inputClass} placeholder={L.name} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
           <input className={inputClass} placeholder={L.unit} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
@@ -354,10 +408,13 @@ export default function PartsPanel() {
           {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-3">{formError}</p>}
           <div className="flex gap-2 sm:col-span-3">
             <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600">{L.save}</button>
-            <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
+            <button type="button" onClick={closeForm} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
+            {editingId && <button type="button" disabled={busyDelete} onClick={removePart} className="ms-auto rounded-xl border border-red-400 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50 dark:border-red-800 dark:text-red-400">{L.del}</button>}
           </div>
         </form>
       )}
+
+      {partNote && !showForm && <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{partNote}</p>}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input className={`${inputClass} sm:w-72`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />

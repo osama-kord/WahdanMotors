@@ -25,6 +25,32 @@ class MovementApiTests(APITestCase):
         self.customer = Customer.objects.create(name='عميل تجريبي', phone='+201012345678')
         self.wo = WorkOrder.objects.create(customer=self.customer, complaint='صيانة')
 
+    def test_part_with_no_history_can_be_deleted(self):
+        res = self.client.delete(f'/api/admin/parts/{self.part.id}/')
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(Part.objects.filter(pk=self.part.id).exists())
+
+    def test_part_added_by_mistake_with_only_opening_stock_can_be_deleted(self):
+        res = self.client.post('/api/admin/parts/', {'code': 'X-1', 'name_ar': 'غلط', 'stock_qty': 4}, format='json')
+        pid = res.data['id']
+        self.assertEqual(self.client.delete(f'/api/admin/parts/{pid}/').status_code, 204)
+        self.assertEqual(StockMovement.objects.count(), 0)
+
+    def test_part_with_stock_movements_cannot_be_deleted(self):
+        self.client.post(f'/api/admin/parts/{self.part.id}/adjust/',
+                         {'kind': 'in', 'quantity': 3, 'reason': 'توريد'}, format='json')
+        res = self.client.delete(f'/api/admin/parts/{self.part.id}/')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('حركات مخزن', res.data['detail'])
+        self.assertTrue(Part.objects.filter(pk=self.part.id).exists())
+        self.assertEqual(StockMovement.objects.count(), 1)
+
+    def test_part_used_on_a_work_order_cannot_be_deleted(self):
+        PartUsage.objects.create(work_order=self.wo, part=self.part, quantity=1, unit_price=150)
+        res = self.client.delete(f'/api/admin/parts/{self.part.id}/')
+        self.assertEqual(res.status_code, 400)
+        self.assertTrue(Part.objects.filter(pk=self.part.id).exists())
+
     def test_adjust_out_refuses_more_than_available(self):
         res = self.client.post(f'/api/admin/parts/{self.part.id}/adjust/',
                                {'kind': 'out', 'quantity': 9, 'reason': 'صرف'}, format='json')

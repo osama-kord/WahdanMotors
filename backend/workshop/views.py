@@ -195,6 +195,19 @@ class PartDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
+        part = self.get_object()
+        # Deleting a part would silently erase its stock history. Only the automatic opening
+        # balance entry (a part added by mistake) may go with it; any real movement blocks.
+        history = part.movements.exclude(reason='رصيد افتتاحي', work_order=None, purchase=None,
+                                         kind=StockMovement.Kind.IN)
+        if history.exists() or part.movements.count() > 1:
+            return Response({'detail': tr(
+                request,
+                'مش ممكن نحذف القطعة دي لأن عليها حركات مخزن (توريد أو صرف أو جرد). '
+                'الحذف هيمسح سجل الحركات.',
+                'This part has stock movements (receive, issue or count), so it cannot be '
+                'deleted. Deleting would erase that history.')},
+                            status=status.HTTP_400_BAD_REQUEST)
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
