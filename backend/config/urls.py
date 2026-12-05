@@ -47,6 +47,8 @@ from services.views import GalleryItemDetailView, GalleryItemListCreateView, Gal
 
 from sitecontent.views import SiteContentAdminView
 
+from recovery import views as recovery_views
+
 from . import auth_views
 
 
@@ -163,6 +165,10 @@ urlpatterns = [
     path('api/auth/login/', auth_views.login_view),
     path('api/auth/logout/', auth_views.logout_view),
     path('api/auth/me/', auth_views.me),
+    path('api/auth/account/', auth_views.account_view),
+    path('api/auth/recovery/', recovery_views.status_view),
+    path('api/auth/recovery/issue/', recovery_views.issue_view),
+    path('api/auth/recovery/reset/', recovery_views.reset_view),
     path('api/auth/register/', auth_views.register_view),
 ]
 

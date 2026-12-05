@@ -159,6 +159,12 @@ export default function Login() {
           </form>
 
 
+          <div className="mt-4 text-center">
+            <Link to="/forgot" className="text-sm font-semibold text-amber-400 hover:text-amber-300 transition-colors">
+              {isAr ? 'نسيت كلمة المرور؟' : 'Forgot your password?'}
+            </Link>
+          </div>
+
           <div className="mt-3 text-center">
             <Link to="/" className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-400 transition-colors">
               {isAr ? '← الرجوع للموقع' : '← Back to website'}

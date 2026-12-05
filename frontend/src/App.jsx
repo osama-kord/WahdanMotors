@@ -9,6 +9,7 @@ import { loadSiteInfo } from './utils/siteInfo'
 import ToastHost from './components/Toast'
 import Booking from './pages/Booking'
 import Contact from './pages/Contact'
+import ForgotPassword from './pages/ForgotPassword'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import NotFound from './pages/NotFound'
@@ -17,7 +18,7 @@ import PublicQuotation from './pages/PublicQuotation'
 import PublicInspection from './pages/PublicInspection'
 import Services from './pages/Services'
 
-const NO_FOOTER_PATHS = ['/login', '/admin', '/invoice', '/quote', '/inspection']
+const NO_FOOTER_PATHS = ['/login', '/forgot', '/admin', '/invoice', '/quote', '/inspection']
 const TITLES = {
   '/': 'وهدان موتورز | ورشة صيانة سيارات',
   '/services': 'خدمات الورشة | وهدان موتورز',
@@ -25,9 +26,10 @@ const TITLES = {
   '/contact': 'الموقع والتواصل | وهدان موتورز',
   '/admin': 'لوحة التحكم | وهدان موتورز',
   '/login': 'دخول | وهدان موتورز',
+  '/forgot': 'نسيت كلمة المرور | وهدان موتورز',
 }
-const NO_BAR_PATHS = ['/login', '/admin', '/invoice', '/quote', '/inspection']
-const NO_NAVBAR_PATHS = ['/login', '/invoice', '/quote', '/inspection']
+const NO_BAR_PATHS = ['/login', '/forgot', '/admin', '/invoice', '/quote', '/inspection']
+const NO_NAVBAR_PATHS = ['/login', '/forgot', '/invoice', '/quote', '/inspection']
 
 export default function App() {
   const { i18n } = useTranslation()
@@ -103,6 +105,7 @@ export default function App() {
           <Route path="/contact"   element={<Contact />} />
           <Route path="/admin"     element={<AdminDashboard theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />} />
           <Route path="/login"     element={<Login />} />
+          <Route path="/forgot"    element={<ForgotPassword />} />
           <Route path="/invoice/:token" element={<PublicInvoice />} />
           <Route path="/quote/:token" element={<PublicQuotation />} />
           <Route path="/inspection/:token" element={<PublicInspection />} />

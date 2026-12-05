@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'favorites',
     'workshop',
     'audit',
+    'recovery',
     'sitecontent',
 ]
 

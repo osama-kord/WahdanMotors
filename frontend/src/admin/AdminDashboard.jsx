@@ -20,6 +20,7 @@ import TechniciansPanel from './TechniciansPanel'
 import AccountingPanel from './AccountingPanel'
 import WarrantyPanel from './WarrantyPanel'
 import SettingsPanel from './SettingsPanel'
+import AccountPanel from './AccountPanel'
 import { AddonsContext, OFF } from './addons'
 
 const inputClass =
@@ -63,6 +64,9 @@ function LoginForm({ onLogin }) {
           autoComplete="current-password"
         />
         {state === 'error' && <p className="text-sm text-red-700 dark:text-red-400">{t('admin.loginError')}</p>}
+        <Link to="/forgot" className="text-sm font-semibold text-orange-700 hover:underline dark:text-amber-400">
+          {t('admin.forgotPassword')}
+        </Link>
         <button
           type="submit"
           disabled={state === 'loading'}
@@ -138,6 +142,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
     { key: 'parts', label: t('admin.tabParts') },
     { key: 'invoices', label: t('admin.tabInvoices') },
     { key: 'reminders', label: t('admin.tabReminders') },
+    { key: 'account', label: t('admin.tabAccount') },
     ...(isAdmin
       ? [
           { key: 'accounting', label: t('admin.tabAccounting') },
@@ -160,7 +165,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
     { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'accounting', 'stats'] },
     { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'content', 'services', 'gallery'] },
-    { label: isAr ? 'الإدارة' : 'Admin', keys: ['settings', 'audit'] },
+    { label: isAr ? 'الإدارة' : 'Admin', keys: ['account', 'settings', 'audit'] },
   ]
     .map((g) => ({ ...g, items: g.keys.map((k) => byKey[k]).filter(Boolean) }))
     .filter((g) => g.items.length > 0)
@@ -296,6 +301,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       {tab === 'services' && <ServicesPanel />}
       {tab === 'gallery' && <GalleryPanel />}
       {tab === 'settings' && <SettingsPanel />}
+      {tab === 'account' && <AccountPanel />}
       </div>
     </section>
     </AddonsContext.Provider>
