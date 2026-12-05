@@ -8,6 +8,7 @@ from django.http import FileResponse, HttpResponse, JsonResponse
 from django.urls import re_path, path
 import json
 
+from bookings.campaigns import AdminCampaignsView
 from bookings.views import (AdminBookingConvertView, AdminBookingListView, AdminBookingSourcesView,
                             AdminBookingUpdateView, BookingCreateView)
 from customers.views import CustomerDetailView, CustomerListCreateView, UpcomingMaintenanceView
@@ -73,6 +74,7 @@ urlpatterns = [
     path('api/bookings/', BookingCreateView.as_view()),
     path('api/admin/bookings/', AdminBookingListView.as_view()),
     path('api/admin/bookings/sources/', AdminBookingSourcesView.as_view()),
+    path('api/admin/campaigns/', AdminCampaignsView.as_view()),
     path('api/admin/bookings/<int:pk>/', AdminBookingUpdateView.as_view()),
     path('api/admin/bookings/<int:pk>/convert/', AdminBookingConvertView.as_view()),
     path('api/admin/customers/', CustomerListCreateView.as_view()),

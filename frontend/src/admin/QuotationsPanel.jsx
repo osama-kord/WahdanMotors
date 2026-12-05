@@ -7,6 +7,7 @@ import { Num } from '../utils/bidi'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import { fmtMoney } from '../utils/money'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -155,7 +156,7 @@ const DECISION_COLORS = {
   approved: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   rejected: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
 }
-const fmt = (v) => Number(v || 0).toLocaleString()
+const fmt = (v) => fmtMoney(v || 0)
 
 export default function QuotationsPanel({ onOpenWorkOrder }) {
   const { i18n } = useTranslation()

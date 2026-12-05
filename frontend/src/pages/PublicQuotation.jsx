@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
+import { fmtMoney } from '../utils/money'
 
 import { Ltr } from '../utils/bidi'
 import { formatDateTimeISO } from '../utils/dates'

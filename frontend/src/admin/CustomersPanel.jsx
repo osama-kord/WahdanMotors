@@ -13,6 +13,7 @@ import { askConfirm } from '../components/ActionSheet'
 import DateSelect from '../components/DateSelect'
 import { formatDate, dateSelectLabels } from '../utils/dates'
 import { Num } from '../utils/bidi'
+import { fmtMoney } from '../utils/money'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -394,7 +395,7 @@ export default function CustomersPanel() {
                         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
                           <span>
                             <span className="text-slate-500 dark:text-slate-400">{L.totalSpent}: </span>
-                            <b><Num>{Number(detail.totals.total_spent).toLocaleString()} EGP</Num></b>
+                            <b><Num>{fmtMoney(detail.totals.total_spent)} EGP</Num></b>
                           </span>
                           <span>
                             <span className="text-slate-500 dark:text-slate-400">{L.openOrders}: </span>
@@ -403,7 +404,7 @@ export default function CustomersPanel() {
                           {Number(detail.totals.unpaid) > 0 && (
                             <span>
                               <span className="text-slate-500 dark:text-slate-400">{L.unpaid}: </span>
-                              <b><Num>{Number(detail.totals.unpaid).toLocaleString()} EGP</Num></b>
+                              <b><Num>{fmtMoney(detail.totals.unpaid)} EGP</Num></b>
                             </span>
                           )}
                         </div>
@@ -468,14 +469,14 @@ export default function CustomersPanel() {
                               {carOpen && (
                                 <div className="mt-3 border-t border-slate-100 pt-2 dark:border-slate-800">
                                   <p className="text-sm font-bold">
-                                    {L.totalSpent}: <Num>{Number(block.total_spent).toLocaleString()} EGP</Num>
+                                    {L.totalSpent}: <Num>{fmtMoney(block.total_spent)} EGP</Num>
                                   </p>
                                   <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.workOrders}</h5>
                                   {block.work_orders.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noOrders}</p>}
                                   {block.work_orders.map((o) => (
                                     <div key={o.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
                                       <span><b>{o.number}</b> — {o.complaint || '—'}</span>
-                                      <span className="text-xs text-slate-500 dark:text-slate-400">{workOrderStatusText(o, i18n.language)} · <Num>{Number(o.total).toLocaleString()} EGP</Num> · {formatDate(o.opened_at, isAr)}</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{workOrderStatusText(o, i18n.language)} · <Num>{fmtMoney(o.total)} EGP</Num> · {formatDate(o.opened_at, isAr)}</span>
                                     </div>
                                   ))}
                                   <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.invoices}</h5>
@@ -483,7 +484,7 @@ export default function CustomersPanel() {
                                   {block.invoices.map((i) => (
                                     <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
                                       <span><b>{i.number}</b> — {formatDate(i.issued_at, isAr)}</span>
-                                      <span className="text-xs text-slate-500 dark:text-slate-400">{invoiceStatusText(i, i18n.language)} · {Number(i.total).toLocaleString()} EGP</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{invoiceStatusText(i, i18n.language)} · {fmtMoney(i.total)} EGP</span>
                                     </div>
                                   ))}
                                 </div>

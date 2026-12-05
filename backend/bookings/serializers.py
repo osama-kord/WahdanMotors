@@ -26,7 +26,8 @@ class BookingSerializer(serializers.ModelSerializer, BilingualMessages):
                   'vehicle', 'vehicle_label',
                   'notes', 'preferred_date', 'preferred_time', 'status',
                   'source', 'utm_medium', 'utm_campaign', 'created_at']
-        read_only_fields = ['id', 'status', 'created_at', 'vehicle']
+        # المصدر بيتسجّل من الـ view بعد تنضيفه وقصّه، فمش بيتراجع هنا (اسم حملة طويل ماينفعش يضيّع حجز)
+        read_only_fields = ['id', 'status', 'created_at', 'vehicle', 'source', 'utm_medium', 'utm_campaign']
 
     def create(self, validated_data):
         car = {key: validated_data.pop(key, '') for key in ('car_type', 'car_model', 'plate_number')}

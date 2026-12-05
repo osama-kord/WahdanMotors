@@ -3,8 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
 import { Ltr } from '../utils/bidi'
 import { formatDate } from '../utils/dates'
+import { fmtMoney } from '../utils/money'
 
-const money = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
+const money = fmtMoney
 
 export default function PublicInvoice() {
   const { token } = useParams()

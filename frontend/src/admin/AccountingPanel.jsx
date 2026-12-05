@@ -8,6 +8,7 @@ import { showToast } from '../components/Toast'
 import DateSelect from '../components/DateSelect'
 import { formatDate, formatPeriod, dateSelectLabels } from '../utils/dates'
 import { Num } from '../utils/bidi'
+import { fmtMoney } from '../utils/money'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -15,7 +16,7 @@ const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold d
 const primary = 'min-h-9 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900'
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const PSTATUS = { draft: ['مسودة', 'Draft'], received: ['اتستلمت', 'Received'], cancelled: ['ملغية', 'Cancelled'] }
-const n = (v) => Number(v || 0).toLocaleString()
+const n = fmtMoney
 const today = () => new Date().toISOString().slice(0, 10)
 const daysAgo = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10)
 

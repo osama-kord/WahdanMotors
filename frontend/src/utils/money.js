@@ -9,3 +9,9 @@ export function money(value) {
 }
 
 export default money
+
+// One format for every amount in the admin and on invoice/quotation pages: two decimals, thousands separators.
+export function fmtMoney(value) {
+  const n = Number(value ?? 0)
+  return (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}

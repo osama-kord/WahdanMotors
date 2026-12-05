@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAddons } from './addons'
 import api from '../api/client'
 import { formatDayMonth } from '../utils/dates'
+import { fmtMoney } from '../utils/money'
 
 const T = {
   ar: {
@@ -90,7 +91,7 @@ const T = {
 }
 
 const PERIODS = [7, 30, 90]
-const money = (v) => Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })
+const money = fmtMoney
 
 function Card({ label, value, sub, tone = '' }) {
   return (

@@ -11,6 +11,7 @@ import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 import { Num } from '../utils/bidi'
+import { fmtMoney } from '../utils/money'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -382,8 +383,8 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                 <tr key={it.id} className="border-b border-slate-100 dark:border-slate-800">
                   <td className="py-1.5">{it.description}</td>
                   <td className="py-1.5 text-center">{Number(it.quantity)}</td>
-                  <td className="py-1.5 text-end"><Num>{Number(it.unit_price).toLocaleString()}</Num></td>
-                  <td className="py-1.5 text-end font-bold"><Num>{Number(it.total).toLocaleString()}</Num></td>
+                  <td className="py-1.5 text-end"><Num>{fmtMoney(it.unit_price)}</Num></td>
+                  <td className="py-1.5 text-end font-bold"><Num>{fmtMoney(it.total)}</Num></td>
                   <td className="py-1.5 text-end">
                     <button onClick={() => removeItem(it.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>
                   </td>
@@ -420,8 +421,8 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                     )}
                   </td>
                   <td className="py-1.5 text-center">{u.quantity}</td>
-                  <td className="py-1.5 text-end"><Num>{Number(u.unit_price).toLocaleString()}</Num></td>
-                  <td className="py-1.5 text-end font-bold"><Num>{Number(u.total).toLocaleString()}</Num></td>
+                  <td className="py-1.5 text-end"><Num>{fmtMoney(u.unit_price)}</Num></td>
+                  <td className="py-1.5 text-end font-bold"><Num>{fmtMoney(u.total)}</Num></td>
                   <td className="py-1.5 text-end">
                     <button onClick={() => removePart(u.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>
                   </td>
@@ -467,10 +468,10 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
           {addons.technicians && <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
-              <span>{L.labor}: <b><Num>{Number(selected.labor_total).toLocaleString()}</Num></b></span>
-              <span>{L.partsTotal}: <b><Num>{Number(selected.parts_total).toLocaleString()}</Num></b></span>
-              <span>{L.subtotal}: <b><Num>{Number(selected.subtotal).toLocaleString()}</Num></b></span>
-              <span className="text-base">{L.grand}: <b><Num><Num>{Number(selected.total).toLocaleString()}</Num> EGP</Num></b></span>
+              <span>{L.labor}: <b><Num>{fmtMoney(selected.labor_total)}</Num></b></span>
+              <span>{L.partsTotal}: <b><Num>{fmtMoney(selected.parts_total)}</Num></b></span>
+              <span>{L.subtotal}: <b><Num>{fmtMoney(selected.subtotal)}</Num></b></span>
+              <span className="text-base">{L.grand}: <b><Num>{fmtMoney(selected.total)} EGP</Num></b></span>
             </div>
             <button onClick={makeInvoice} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
               {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
@@ -557,7 +558,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{workOrderStatusText(o, i18n.language)}</span>
-                <span className="text-sm font-bold"><Num><Num>{Number(o.total).toLocaleString()}</Num> EGP</Num></span>
+                <span className="text-sm font-bold"><Num>{fmtMoney(o.total)} EGP</Num></span>
                 <button
                   onClick={() => { setNotice(''); toggleOrder(o) }}
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
@@ -594,7 +595,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                   <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi></td>
                   <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{o.technician || '—'}</td>
                   <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{workOrderStatusText(o, i18n.language)}</span></td>
-                  <td className="px-3 py-3 font-bold whitespace-nowrap"><Num><Num>{Number(o.total).toLocaleString()}</Num> EGP</Num></td>
+                  <td className="px-3 py-3 font-bold whitespace-nowrap"><Num>{fmtMoney(o.total)} EGP</Num></td>
                   <td className="px-3 py-3 text-end">
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <button

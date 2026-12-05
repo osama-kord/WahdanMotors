@@ -8,6 +8,7 @@ import { openSheet } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 import { formatDateTime } from '../utils/dates'
 import { Num } from '../utils/bidi'
+import { fmtMoney } from '../utils/money'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -369,7 +370,7 @@ export default function PartsPanel() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
           <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.totalValue}</p>
-          <p className="text-2xl font-black">{totalValue.toLocaleString()} EGP</p>
+          <p className="text-2xl font-black">{fmtMoney(totalValue)} EGP</p>
         </div>
         <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
           <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.lowCount}</p>
@@ -452,8 +453,8 @@ export default function PartsPanel() {
                       {p.low_stock && <span className="ms-2 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">{L.low}</span>}
                     </td>
                     <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{p.reorder_level}</td>
-                    <td className="px-3 py-3 whitespace-nowrap"><Num>{Number(p.sale_price).toLocaleString()}</Num></td>
-                    <td className="px-3 py-3 whitespace-nowrap"><Num>{Number(p.stock_value).toLocaleString()}</Num></td>
+                    <td className="px-3 py-3 whitespace-nowrap"><Num>{fmtMoney(p.sale_price)}</Num></td>
+                    <td className="px-3 py-3 whitespace-nowrap"><Num>{fmtMoney(p.stock_value)}</Num></td>
                     <td className="px-3 py-3">{p.location || '—'}</td>
                     <td className="px-3 py-3">
                       <div className="flex flex-nowrap items-center justify-end gap-1.5">
@@ -496,11 +497,11 @@ export default function PartsPanel() {
                 </div>
                 <div>
                   <dt className={labelClass}>{L.price}</dt>
-                  <dd className="mt-0.5"><Num>{Number(p.sale_price).toLocaleString()}</Num></dd>
+                  <dd className="mt-0.5"><Num>{fmtMoney(p.sale_price)}</Num></dd>
                 </div>
                 <div>
                   <dt className={labelClass}>{L.value}</dt>
-                  <dd className="mt-0.5"><Num>{Number(p.stock_value).toLocaleString()}</Num></dd>
+                  <dd className="mt-0.5"><Num>{fmtMoney(p.stock_value)}</Num></dd>
                 </div>
                 <div className="col-span-2">
                   <dt className={labelClass}>{L.location}</dt>

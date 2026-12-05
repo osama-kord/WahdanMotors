@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
-import { money } from '../utils/money'
+import { fmtMoney as money } from '../utils/money'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 
