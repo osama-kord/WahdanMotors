@@ -40,6 +40,10 @@ class AuditLog(models.Model):
         WARRANTY_DECISION = 'warranty_decision', 'قرار مطالبة ضمان'
         ADDON_TOGGLE = 'addon_toggle', 'تشغيل أو إيقاف إضافة'
         ACCOUNT_UPDATE = 'account_update', 'تغيير بيانات الدخول'
+        RECOVERY_ISSUE = 'recovery_issue', 'إصدار كود استعادة'
+        RECOVERY_RESET = 'recovery_reset', 'دخول بكود استعادة'
+        RECOVERY_FAILED = 'recovery_failed', 'كود استعادة غلط'
+        RECOVERY_LOCK = 'recovery_lock', 'قفل مؤقت بعد كود استعادة غلط'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                              on_delete=models.SET_NULL, related_name='+')

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
+import RecoveryCodeBox from '../components/RecoveryCodeBox'
+import { errorText } from '../utils/passwordErrors'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -30,6 +32,21 @@ const T = {
     loading: 'بنحمّل بيانات الحساب...',
     loadError: 'مش قادر أجيب بيانات الحساب، جرّب تحديث الصفحة.',
     retry: 'جرّب تاني',
+    recoveryTitle: 'كود الاستعادة',
+    recoverySubtitle:
+      'لو نسيت كلمة المرور، الكود ده هو اللي بترجع بيه من صفحة «نسيت كلمة المرور». بيظهر مرة واحدة بس، فاحفظه بره البرنامج (ورقة أو مدير كلمات مرور).',
+    recoveryNone: 'مفيش كود لسه — اعمل واحد دلوقتي.',
+    recoveryHas: 'آخر كود اتعمل: {{date}}',
+    recoveryButton: 'اعمل كود جديد',
+    recoveryMaking: 'بنعمل الكود...',
+    recoveryPassword: 'كلمة المرور الحالية',
+    recoveryPasswordHint: 'مطلوبة عشان نتأكد إنك انت',
+    codeTitle: 'كود الاستعادة الجديد',
+    codeCopy: 'انسخ الكود',
+    codeCopied: 'اتنسخ ✓',
+    codeWarning:
+      'ده آخر مرة الكود هيظهر فيها. لو ضاع، اعمل كود جديد من نفس الشاشة. أي كود قديم وقف خلاص.',
+    codeAfterPassword: 'اتغيّرت كلمة المرور والكود القديم وقف. ده الكود الجديد بتاعك:',
   },
   en: {
     subtitle:
@@ -53,40 +70,21 @@ const T = {
     loading: 'Loading your account...',
     loadError: 'Could not load your account, refresh the page.',
     retry: 'Try again',
-  },
-}
-
-// أكواد الأخطاء اللي بترجع من السيرفر، مترجمة للغتين
-const ERROR_TEXT = {
-  ar: {
-    current_password_required: 'اكتب كلمة المرور الحالية',
-    wrong_current_password: 'كلمة المرور الحالية غلط',
-    nothing_to_change: 'مفيش حاجة اتغيّرت. اكتب اسم مستخدم جديد أو كلمة مرور جديدة.',
-    username_required: 'اسم المستخدم مش ينفع يبقى فاضي',
-    username_too_long: 'اسم المستخدم طويل جدًا',
-    username_invalid: 'اسم المستخدم فيه حروف مش مسموحة. استخدم حروف وأرقام و @ . + - _',
-    username_taken: 'اسم المستخدم ده متاخد بالفعل، اختار غيره',
-    password_mismatch: 'تأكيد كلمة المرور مش مطابق',
-    password_unchanged: 'كلمة المرور الجديدة لازم تكون مختلفة عن الحالية',
-    password_too_short: 'كلمة المرور قصيرة، لازم {{n}} حروف على الأقل',
-    password_too_common: 'كلمة المرور دي شائعة جدًا، اختار واحدة أصعب',
-    password_entirely_numeric: 'كلمة المرور مش ينفع تبقى أرقام بس',
-    password_too_similar: 'كلمة المرور قريبة جدًا من اسم المستخدم أو بياناتك',
-  },
-  en: {
-    current_password_required: 'Enter your current password',
-    wrong_current_password: 'The current password is wrong',
-    nothing_to_change: 'Nothing changed. Enter a new username or a new password.',
-    username_required: 'The username cannot be empty',
-    username_too_long: 'That username is too long',
-    username_invalid: 'The username has characters that are not allowed. Use letters, digits and @ . + - _',
-    username_taken: 'That username is already taken, pick another one',
-    password_mismatch: 'The confirmation does not match the new password',
-    password_unchanged: 'The new password must be different from the current one',
-    password_too_short: 'The password is too short, it needs at least {{n}} characters',
-    password_too_common: 'That password is too common, pick a harder one',
-    password_entirely_numeric: 'The password cannot be all digits',
-    password_too_similar: 'The password is too similar to the username or your details',
+    recoveryTitle: 'Recovery code',
+    recoverySubtitle:
+      'If you forget your password, this code is how you get back in from the forgot-password page. It is shown once, so keep it outside the app (on paper or in a password manager).',
+    recoveryNone: 'No code yet - create one now.',
+    recoveryHas: 'Last code created: {{date}}',
+    recoveryButton: 'Create a new code',
+    recoveryMaking: 'Creating the code...',
+    recoveryPassword: 'Current password',
+    recoveryPasswordHint: 'Required so we know it is you',
+    codeTitle: 'Your new recovery code',
+    codeCopy: 'Copy the code',
+    codeCopied: 'Copied ✓',
+    codeWarning:
+      'This is the only time the code is shown. If it is lost, create a new one from this screen. Any older code stops working.',
+    codeAfterPassword: 'The password changed and the old code stopped working. Here is your new code:',
   },
 }
 
@@ -121,14 +119,20 @@ function PasswordInput({ id, value, onChange, placeholder, autoComplete, label, 
 export default function AccountPanel() {
   const { i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
-  const L = T[isAr ? 'ar' : 'en']
-  const E = ERROR_TEXT[isAr ? 'ar' : 'en']
+  const lang = isAr ? 'ar' : 'en'
+  const L = T[lang]
   const [state, setState] = useState('loading')
   const [account, setAccount] = useState(null)
   const [form, setForm] = useState({ current_password: '', username: '', password: '', confirm_password: '' })
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState({})
   const [done, setDone] = useState('')
+  const [code, setCode] = useState(null)
+  const [codeNote, setCodeNote] = useState('')
+  const [recovery, setRecovery] = useState(null)
+  const [recoveryPassword, setRecoveryPassword] = useState('')
+  const [issuing, setIssuing] = useState(false)
+  const [recoveryError, setRecoveryError] = useState('')
 
   const fetchAccount = () =>
     api
@@ -140,13 +144,21 @@ export default function AccountPanel() {
       })
       .catch(() => setState('error'))
 
+  const fetchRecovery = () =>
+    api
+      .get('/auth/recovery/')
+      .then(({ data }) => setRecovery(data))
+      .catch(() => setRecovery(null))
+
   useEffect(() => {
     fetchAccount()
+    fetchRecovery()
   }, [])
 
   const load = () => {
     setState('loading')
     fetchAccount()
+    fetchRecovery()
   }
 
   const set = (key) => (e) => {
@@ -154,10 +166,7 @@ export default function AccountPanel() {
     setDone('')
   }
 
-  const msg = (item) => {
-    const text = E[item.code] || item.message || item.code
-    return text.replace('{{n}}', String(account?.password_min_length || 8))
-  }
+  const msg = (item) => errorText(item, lang, account?.password_min_length)
   const fieldErrors = (key) => (errors[key] || []).map(msg)
 
   const submit = async (e) => {
@@ -166,19 +175,42 @@ export default function AccountPanel() {
     setErrors({})
     setDone('')
     try {
-      const { data } = await api.post('/auth/account/', { ...form, lang: isAr ? 'ar' : 'en' })
+      const { data } = await api.post('/auth/account/', { ...form, lang })
       const changed = data.changed || []
       setAccount((a) => ({ ...a, username: data.username }))
       setForm({ current_password: '', username: data.username, password: '', confirm_password: '' })
-      setDone(
-        changed.length === 2 ? L.savedBoth : changed.includes('password') ? L.savedPassword : L.savedUsername,
-      )
+      setDone(changed.length === 2 ? L.savedBoth : changed.includes('password') ? L.savedPassword : L.savedUsername)
+      if (data.recovery_code) {
+        setCode(data.recovery_code)
+        setCodeNote(L.codeAfterPassword)
+        fetchRecovery()
+      }
       window.dispatchEvent(new Event('auth-change'))
     } catch (err) {
       const data = err?.response?.data
       setErrors(data?.errors || { detail: [{ code: 'unknown', message: data?.detail || '' }] })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const issueCode = async (e) => {
+    e.preventDefault()
+    setIssuing(true)
+    setRecoveryError('')
+    setCode(null)
+    try {
+      const { data } = await api.post('/auth/recovery/issue/', { current_password: recoveryPassword, lang })
+      setCode(data.code)
+      setCodeNote('')
+      setRecoveryPassword('')
+      fetchRecovery()
+    } catch (err) {
+      const data = err?.response?.data
+      const first = data?.errors?.current_password?.[0]
+      setRecoveryError(first ? msg(first) : data?.detail || L.loadError)
+    } finally {
+      setIssuing(false)
     }
   }
 
@@ -195,6 +227,9 @@ export default function AccountPanel() {
     )
 
   const general = fieldErrors('detail')
+  const lastCode = recovery?.created_at
+    ? new Date(recovery.created_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-GB')
+    : ''
 
   return (
     <div className="max-w-3xl lg:max-w-none">
@@ -204,6 +239,16 @@ export default function AccountPanel() {
         <span className="font-bold text-slate-500 dark:text-slate-400">{L.currentAccount}:</span>
         <span className="font-black">{account.username}</span>
       </div>
+
+      {code && (
+        <div className="mt-4">
+          {codeNote && <p className="mb-2 text-sm font-semibold">{codeNote}</p>}
+          <RecoveryCodeBox
+            code={code}
+            L={{ title: L.codeTitle, copy: L.codeCopy, copied: L.codeCopied, warning: L.codeWarning }}
+          />
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800" noValidate>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -304,6 +349,46 @@ export default function AccountPanel() {
           >
             {saving ? L.saving : L.save}
           </button>
+        </div>
+      </form>
+
+      <form onSubmit={issueCode} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800" noValidate>
+        <div>
+          <h3 className="font-black">{L.recoveryTitle}</h3>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{L.recoverySubtitle}</p>
+          <p className="mt-2 text-sm font-semibold">
+            {recovery?.has_code ? L.recoveryHas.replace('{{date}}', lastCode) : L.recoveryNone}
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
+          <div>
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400" htmlFor="recovery-password">
+              {L.recoveryPassword}
+            </label>
+            <PasswordInput
+              id="recovery-password"
+              value={recoveryPassword}
+              onChange={(e) => {
+                setRecoveryPassword(e.target.value)
+                setRecoveryError('')
+              }}
+              placeholder=""
+              autoComplete="current-password"
+              label={L.recoveryPassword}
+              L={L}
+            />
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.recoveryPasswordHint}</p>
+            {recoveryError && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{recoveryError}</p>}
+          </div>
+          <div className="sm:pt-5">
+            <button
+              type="submit"
+              disabled={issuing}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              {issuing ? L.recoveryMaking : L.recoveryButton}
+            </button>
+          </div>
         </div>
       </form>
     </div>

@@ -1,8 +1,7 @@
 import json
 
 from django.conf import settings
-from django.contrib.auth import (authenticate, get_user_model, login, logout, password_validation,
-                                 update_session_auth_hash)
+from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
@@ -12,6 +11,9 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from audit import logger as audit
 from audit.models import AuditLog
+from common.passwords import err as _err
+from common.passwords import password_errors
+from recovery import codes as recovery_codes
 
 
 @require_GET
@@ -64,11 +66,6 @@ def _lang(request, data):
     """لغة الشاشة: الواجهة بتبعت lang، ولو مبعتتهوش بنقرأ Accept-Language، والافتراضي عربي."""
     raw = str((data or {}).get('lang') or request.headers.get('Accept-Language') or '').strip().lower()
     return 'en' if raw.startswith('en') else 'ar'
-
-
-def _err(code, message=''):
-    """كود الخطأ للواجهة (تترجمه للغتها) + نص Django المترجم كاحتياطي."""
-    return {'code': code, 'message': message}
 
 
 def _username_errors(user, username):
@@ -127,16 +124,7 @@ def _change_account(request):
                 errors['username'] = found
 
         if password_changed:
-            found = []
-            if confirm_password and confirm_password != new_password:
-                found.append(_err('password_mismatch'))
-            try:
-                password_validation.validate_password(new_password, user)
-            except ValidationError as exc:
-                for item in exc.error_list:
-                    found.append(_err(item.code, str(item.message)))
-            if not found and user.check_password(new_password):
-                found.append(_err('password_unchanged'))
+            found = password_errors(user, new_password, confirm_password, lang)
             if found:
                 errors['password'] = found
 
@@ -152,12 +140,16 @@ def _change_account(request):
         user.set_password(new_password)
         changed.append('password')
     user.save()
+    new_code = None
     if password_changed:
         # من غير السطر ده الجلسة الحالية هتتقفل بعد تغيير الباسورد
         update_session_auth_hash(request, user)
+        # مع كل تغيير باسورد بنطلع كود استعادة جديد، بيظهر للمستخدم مرة واحدة
+        _row, raw_code = recovery_codes.issue(user)
+        new_code = recovery_codes.format_code(raw_code)
     audit.log(request, AuditLog.Action.ACCOUNT_UPDATE, user, label=user.username,
               before=before, after={'username': user.username, 'password_changed': password_changed})
-    return JsonResponse({'username': user.username, 'changed': changed})
+    return JsonResponse({'username': user.username, 'changed': changed, 'recovery_code': new_code})
 
 
 @require_http_methods(['GET', 'POST'])

@@ -64,6 +64,9 @@ function LoginForm({ onLogin }) {
           autoComplete="current-password"
         />
         {state === 'error' && <p className="text-sm text-red-700 dark:text-red-400">{t('admin.loginError')}</p>}
+        <Link to="/forgot" className="text-sm font-semibold text-orange-700 hover:underline dark:text-amber-400">
+          {t('admin.forgotPassword')}
+        </Link>
         <button
           type="submit"
           disabled={state === 'loading'}

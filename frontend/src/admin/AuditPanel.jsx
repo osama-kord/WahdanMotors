@@ -128,6 +128,10 @@ const ACTIONS_EN = {
   warranty_decision: 'Warranty claim decision',
   addon_toggle: 'Add-on switched on or off',
   account_update: 'Login details changed',
+  recovery_issue: 'Recovery code issued',
+  recovery_reset: 'Password reset with a recovery code',
+  recovery_failed: 'Wrong recovery code',
+  recovery_lock: 'Locked after wrong recovery codes',
 }
 
 export default function AuditPanel() {
