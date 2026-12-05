@@ -4,6 +4,7 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
 import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -105,7 +106,7 @@ export default function LocationPanel() {
   }
 
   const remove = async (l) => {
-    if (!window.confirm(t('location.confirmDelete', { name: l.name_ar }))) return
+    if (!await askConfirm(t('location.confirmDelete', { name: l.name_ar }))) return
     const snapshot = locations
     setLocations((list) => list.filter((row) => row.id !== l.id))
     showToast(isAr ? 'تم حذف الموقع' : 'Location deleted')

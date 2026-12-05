@@ -7,6 +7,7 @@ import Footer from './components/Footer'
 import StickyBar from './components/StickyBar'
 import { loadSiteInfo } from './utils/siteInfo'
 import ToastHost from './components/Toast'
+import SheetHost from './components/ActionSheet'
 import Booking from './pages/Booking'
 import Contact from './pages/Contact'
 import ForgotPassword from './pages/ForgotPassword'
@@ -115,6 +116,7 @@ export default function App() {
       {!hideFooter && <Footer />}
       {!hideBar && <StickyBar site={site} />}
       <ToastHost />
+      <SheetHost />
     </div>
   )
 }

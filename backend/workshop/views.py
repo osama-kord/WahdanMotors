@@ -1,4 +1,5 @@
 import re
+from django.db import transaction
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
@@ -659,12 +660,14 @@ class InvoicePaymentReverseView(views.APIView):
             return Response({'detail': tr(request, 'الدفعة دي اتعكست قبل كده.',
                                           'This payment was already reversed.')},
                             status=status.HTTP_400_BAD_REQUEST)
-        reason = str(request.data.get('note') or '').strip()[:120]
+        reason = str(request.data.get('note') or '').strip()[:120]  # فاضي أو مش مبعوت = عادي
         note = f'عكس دفعة #{payment.id}' + (f': {reason}' if reason else '')
         paid_before, status_before = invoice.amount_paid, invoice.status
-        reversal = InvoicePayment.objects.create(invoice=invoice, amount=-payment.amount, note=note, method=payment.method,
-                                                 reversal_of=payment)
-        invoice.recalc_amount_paid()
+        # الإنشاء وإعادة الحساب في معاملة واحدة: لو حاجة فشلت، مفيش قيد عكسي ناقص يفضل متسجل
+        with transaction.atomic():
+            reversal = InvoicePayment.objects.create(invoice=invoice, amount=-payment.amount, note=note,
+                                                     method=payment.method, reversal_of=payment)
+            invoice.recalc_amount_paid()
         audit.log(request, AuditLog.Action.PAYMENT_REVERSE, invoice, getattr(invoice, 'number', invoice.pk),
                   before={'amount_paid': str(paid_before), 'status': status_before,
                           'payment_id': payment.id, 'payment_amount': str(payment.amount)},

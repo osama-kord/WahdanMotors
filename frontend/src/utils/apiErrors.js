@@ -9,7 +9,11 @@ const LABELS = {
 // بيرجّع أوضح رسالة من رد الـ API: detail أو أول خطأ في حقل (مع اسم الحقل)
 export function apiErrorMessage(err, fallback) {
   const data = err?.response?.data
-  if (!data || typeof data !== 'object') return fallback
+  if (!data || typeof data !== 'object') {
+    // no readable body: tell the user whether the server broke or the network did
+    const code = err?.response?.status
+    return code >= 500 ? `${fallback} (${code})` : fallback
+  }
   if (typeof data.detail === 'string') return data.detail
   for (const [key, val] of Object.entries(data)) {
     if (key === 'duplicate_vehicle' || key === 'duplicate_customer') continue

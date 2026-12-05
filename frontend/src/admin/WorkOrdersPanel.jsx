@@ -8,6 +8,7 @@ import WorkOrderProfit from './WorkOrderProfit'
 import WorkOrderWarranty from './WorkOrderWarranty'
 import { useAddons } from './addons'
 import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -278,7 +279,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   }
 
   const removeItem = async (itemId) => {
-    if (!window.confirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تحذف البند ده؟ هيتحذف نهائي وهيتسجل في سجل المراجعة.' : 'Delete this line? It is permanent and is written to the audit log.')) return
+    if (!await askConfirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تحذف البند ده؟ هيتحذف نهائي وهيتسجل في سجل المراجعة.' : 'Delete this line? It is permanent and is written to the audit log.')) return
     await api.delete(`/admin/work-orders/${selected.id}/items/${itemId}/`).catch((err) => setNotice(apiErrorMessage(err, L.error)))
     refreshSelected(selected.id)
   }
@@ -304,7 +305,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   }
 
   const removePart = async (usageId) => {
-    if (!window.confirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تشيل القطعة دي من أمر الشغل؟ هترجع للمخزن.' : 'Remove this part from the work order? It goes back to stock.')) return
+    if (!await askConfirm(i18n.language === 'ar' ? 'متأكد إنك عاوز تشيل القطعة دي من أمر الشغل؟ هترجع للمخزن.' : 'Remove this part from the work order? It goes back to stock.')) return
     await api.delete(`/admin/work-orders/${selected.id}/parts/${usageId}/`).catch((err) => setNotice(apiErrorMessage(err, L.error)))
     refreshSelected(selected.id)
     api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})

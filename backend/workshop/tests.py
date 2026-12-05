@@ -1065,6 +1065,24 @@ class DeleteAuditAndReversalTests(APITestCase):
         self.assertEqual(self.client.post(f'/api/admin/invoices/{self.invoice.id}/payments/{rev.id}/reverse/', {}, format='json').status_code, 400)
 
 
+    def test_reverse_one_of_two_payments_with_blank_reason(self):
+        """نفس حالة الموقع: دفعتين، عكس بسبب فاضي، والفاتورة ترجع من مدفوعة لمرسلة."""
+        self.client.patch(f'/api/admin/invoices/{self.invoice.id}/', {'status': 'sent'}, format='json')
+        self.client.post(f'/api/admin/invoices/{self.invoice.id}/pay/', {'amount': 200, 'method': 'cash'}, format='json')
+        self.client.post(f'/api/admin/invoices/{self.invoice.id}/pay/', {'amount': 300, 'method': 'transfer'}, format='json')
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, 'paid')
+        last = InvoicePayment.objects.get(amount=300)
+        for body in ({'note': ''}, {}, {'note': None}):
+            Invoice.objects.filter(pk=self.invoice.pk).update(status='paid')
+            res = self.client.post(f'/api/admin/invoices/{self.invoice.id}/payments/{last.id}/reverse/', body, format='json')
+            self.assertEqual(res.status_code, 200, res.content)
+            self.assertEqual(res.data['status'], 'sent')
+            self.assertEqual(Decimal(str(res.data['amount_paid'])), Decimal('200'))
+            self.assertEqual(Decimal(str(res.data['balance'])), Decimal('300'))
+            InvoicePayment.objects.filter(reversal_of=last).delete()
+
+
 class E2EFindingsTests(APITestCase):
     def setUp(self):
         from workshop.addons import set_all

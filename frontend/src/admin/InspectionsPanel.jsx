@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -213,14 +214,14 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
   const complete = () => act(async () => { const r = await api.post(`/admin/inspections/${selected.id}/complete/`); setSel(r.data); load() })
   const reopen = () =>
     act(async () => {
-      if (!window.confirm(L.reopenConfirm)) return
+      if (!await askConfirm(L.reopenConfirm)) return
       const r = await api.post(`/admin/inspections/${selected.id}/reopen/`)
       setSel(r.data)
       load()
     })
   const remove = () =>
     act(async () => {
-      if (!window.confirm(L.deleteConfirm)) return
+      if (!await askConfirm(L.deleteConfirm)) return
       await api.delete(`/admin/inspections/${selected.id}/`)
       setSelected(null)
       load()

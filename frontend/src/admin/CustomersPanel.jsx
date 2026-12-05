@@ -9,6 +9,7 @@ import IntervalFields, { DEFAULT_INTERVAL, parseInterval } from './IntervalField
 import { isMobilePhone, normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
 import { showToast } from '../components/Toast'
 import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -209,7 +210,7 @@ export default function CustomersPanel() {
             await api.post('/admin/vehicles/', carPayload)
           } catch (carErr) {
             const dupCar = carErr?.response?.data?.duplicate_vehicle
-            if (dupCar && window.confirm(`${carErr.response.data.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
+            if (dupCar && await askConfirm(`${carErr.response.data.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
               await api.post('/admin/vehicles/', { ...carPayload, confirm_duplicate: true })
             } else if (dupCar) {
               setFormError(isAr ? 'العميل اتسجّل من غير العربية، لأن اللوحة متسجلة قبل كده. ضيفها من صفحة العميل لو عايز.' : 'The customer was saved without the car because the plate already exists. Add it from the customer page if needed.')
@@ -231,7 +232,7 @@ export default function CustomersPanel() {
       const duplicate = data?.duplicate_customer
       if (duplicate && !confirmDuplicate) {
         setSaving(false)
-        if (window.confirm(t('customers.duplicateConfirm', { name: duplicate.name }))) {
+        if (await askConfirm(t('customers.duplicateConfirm', { name: duplicate.name }))) {
           await submit(null, true)
         } else {
           setFormError(t('customers.duplicateCancelled', { name: duplicate.name }))
@@ -250,7 +251,7 @@ export default function CustomersPanel() {
   }
 
   const remove = async (c) => {
-    if (!window.confirm(t('customers.confirmDelete', { name: c.name }))) return
+    if (!await askConfirm(t('customers.confirmDelete', { name: c.name }))) return
     const snapshot = customers
     // الكارت بيختفي على طول، ولو السيرفر رفض بنرجّعه
     setCustomers((list) => list.filter((item) => item.id !== c.id))
@@ -335,7 +336,7 @@ export default function CustomersPanel() {
       } catch (firstErr) {
         const d = firstErr?.response?.data
         if (!d?.duplicate_vehicle) throw firstErr
-        if (!window.confirm(`${d.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
+        if (!await askConfirm(`${d.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
           setCarError(d.plate_number?.[0] || '')
           return
         }

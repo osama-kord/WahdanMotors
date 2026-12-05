@@ -5,6 +5,7 @@ import { clearSiteInfo } from '../utils/siteInfo'
 import TimeSelect from './TimeSelect'
 import { useAddons } from './addons'
 import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -20,7 +21,7 @@ function PublishCard() {
   if (on === null) return null
   const flip = async () => {
     const next = !on
-    const ok = window.confirm(
+    const ok = await askConfirm(
       !ar
         ? (next
           ? 'This removes the demo banner and lets Google index the site. Make sure services, prices, address and hours are real. Continue?'

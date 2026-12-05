@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -117,7 +118,7 @@ export default function TechniciansPanel({ isAdmin }) {
             {isAdmin && (
               <span className="ms-auto flex gap-2">
                 <button className={btn} onClick={() => startEdit(t)}>{L.edit}</button>
-                <button className="text-xs text-red-600 underline" onClick={() => window.confirm(L.delete + '؟') && run(() => api.delete(`/admin/technicians/${t.id}/`))}>{L.delete}</button>
+                <button className="text-xs text-red-600 underline" onClick={async () => (await askConfirm(L.delete + '؟')) && run(() => api.delete(`/admin/technicians/${t.id}/`))}>{L.delete}</button>
               </span>
             )}
           </div>

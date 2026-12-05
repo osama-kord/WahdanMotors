@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -203,7 +204,7 @@ function ExpensesTab({ L, isAr }) {
     }
   }
   const del = async (id) => {
-    if (!window.confirm(L.confirmDel)) return
+    if (!await askConfirm(L.confirmDel)) return
     await api.delete(`/admin/expenses/${id}/`).catch((e) => setNotice(apiErrorMessage(e, L.error)))
     load()
   }
@@ -373,7 +374,7 @@ function SuppliersTab({ L, isAr }) {
                 {p.returns.map((x) => <p key={x.id} className="text-slate-500">{L.returns}: {x.part} × {x.quantity} · {x.returned_at}</p>)}
                 {p.status === 'draft' && (
                   <div className="mt-2 flex gap-2">
-                    <button className={primary} onClick={() => window.confirm(L.confirmReceive) && act(`/admin/purchases/${p.id}/receive/`)}>{L.receive}</button>
+                    <button className={primary} onClick={async () => (await askConfirm(L.confirmReceive)) && act(`/admin/purchases/${p.id}/receive/`)}>{L.receive}</button>
                     <button className={btn} onClick={() => act(`/admin/purchases/${p.id}/cancel/`)}>{L.cancelPur}</button>
                   </div>
                 )}

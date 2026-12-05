@@ -4,6 +4,8 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import { useAddons } from './addons'
 import api from '../api/client'
 import FormActions from '../components/FormActions'
+import { openSheet } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -125,12 +127,9 @@ export default function PartsPanel() {
   const [formError, setFormError] = useState('')
   const [move, setMove] = useState(null)
   const [moveForm, setMoveForm] = useState({ kind: 'in', quantity: 1, reason: '' })
-  const [moveNote, setMoveNote] = useState('')
   const [history, setHistory] = useState({ state: 'idle', rows: [] })
   const moveRef = useRef(null)
   const formRef = useRef(null)
-  const [partNote, setPartNote] = useState('')
-  const [busyDelete, setBusyDelete] = useState(false)
 
   const load = useCallback((quiet) => {
     if (!quiet) setState('loading')
@@ -155,7 +154,6 @@ export default function PartsPanel() {
     setForm(emptyForm)
     setEditingId(null)
     setFormError('')
-    setPartNote('')
     setMove(null)
     setShowForm(true)
   }
@@ -168,7 +166,6 @@ export default function PartsPanel() {
     })
     setEditingId(p.id)
     setFormError('')
-    setPartNote('')
     setMove(null)
     setShowForm(true)
   }
@@ -185,17 +182,25 @@ export default function PartsPanel() {
 
   const removePart = async () => {
     if (!editingId) return
-    if (!window.confirm(L.delConfirm.replace('{name}', form.name_ar))) return
-    setBusyDelete(true)
-    try {
-      await api.delete(`/admin/parts/${editingId}/`)
+    const done = await openSheet({
+      title: `${L.del} · ${form.name_ar}`,
+      description: L.delConfirm.replace('{name}', form.name_ar),
+      tone: 'danger',
+      submitLabel: L.del,
+      fields: [],
+      onSubmit: async () => {
+        try {
+          await api.delete(`/admin/parts/${editingId}/`)
+          return true
+        } catch (err) {
+          throw new Error(apiErrorMessage(err, L.error))
+        }
+      },
+    })
+    if (done) {
       setShowForm(false)
-      setPartNote(L.deleted)
+      showToast(L.deleted)
       load(true)
-    } catch (err) {
-      setFormError(apiErrorMessage(err, L.error))
-    } finally {
-      setBusyDelete(false)
     }
   }
 
@@ -219,7 +224,7 @@ export default function PartsPanel() {
         await api.post('/admin/parts/', payload)
       }
       setShowForm(false)
-      setPartNote(editingId ? L.savedPart : L.addedPart)
+      showToast(editingId ? L.savedPart : L.addedPart)
       load(true)
     } catch (err) {
       setFormError(apiErrorMessage(err, L.error))
@@ -238,7 +243,6 @@ export default function PartsPanel() {
     setMove(p)
     setMoveForm({ kind: 'in', quantity: 1, reason: '' })
     setFormError('')
-    setMoveNote('')
     loadHistory(p.id)
   }
 
@@ -270,7 +274,7 @@ export default function PartsPanel() {
       await api.post(`/admin/parts/${move.id}/adjust/`, moveForm)
       setMoveForm({ kind: 'in', quantity: 1, reason: '' })
       setFormError('')
-      setMoveNote(L.saved)
+      showToast(L.saved)
       load(true)
       loadHistory(move.id)
     } catch (err) {
@@ -329,7 +333,6 @@ export default function PartsPanel() {
                   </p>
 
                   {formError && <p className="mt-2 text-sm text-red-700 dark:text-red-400">{formError}</p>}
-                  {moveNote && !formError && <p className="mt-2 text-sm text-emerald-600 dark:text-emerald-400">{moveNote}</p>}
 
                   <FormActions className="mt-3">
                     <button onClick={applyMove} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950">{L.apply}</button>
@@ -410,12 +413,10 @@ export default function PartsPanel() {
           <FormActions className="sm:col-span-3">
             <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600">{L.save}</button>
             <button type="button" onClick={closeForm} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
-            {editingId && <button type="button" disabled={busyDelete} onClick={removePart} className="ms-auto rounded-xl border border-red-400 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50 dark:border-red-800 dark:text-red-400">{L.del}</button>}
+            {editingId && <button type="button" onClick={removePart} className="ms-auto rounded-xl border border-red-400 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50 dark:border-red-800 dark:text-red-400">{L.del}</button>}
           </FormActions>
         </form>
       )}
-
-      {partNote && !showForm && <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{partNote}</p>}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input className={`${inputClass} sm:w-72`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import { askText } from '../components/ActionSheet'
 
 const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700'
 
@@ -35,7 +36,7 @@ export default function WarrantyPanel({ isAdmin }) {
   }, [onlyPending, onlyActive])
   useEffect(() => { load() }, [load])
   const decide = async (id, decision) => {
-    const reason = window.prompt(L.reasonQ, '')
+    const reason = await askText({ title: L.reasonQ.replace(/:$/, ''), label: L.reasonQ.replace(/:$/, ''), optional: true })
     if (reason === null) return
     try { await api.post(`/admin/warranty-claims/${id}/decide/`, { decision, reason }); setNotice(''); load() } catch (e) { setNotice(e?.response?.data?.detail || apiErrorMessage(e, L.error)) }
   }

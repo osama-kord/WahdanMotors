@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import { askText } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -57,7 +58,7 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
     } catch (e) { fail(e) }
   }
   const decide = async (id, decision) => {
-    const reason = window.prompt(L.reasonQ, '') ?? null
+    const reason = await askText({ title: L.reasonQ.replace(/:$/, ''), label: L.reasonQ.replace(/:$/, ''), optional: true })
     if (reason === null) return
     try { await api.post(`/admin/warranty-claims/${id}/decide/`, { decision, reason }); setNotice(''); load(); onChanged?.() } catch (e) { fail(e) }
   }

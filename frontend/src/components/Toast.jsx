@@ -20,7 +20,7 @@ export default function ToastHost() {
       setItems((list) => [...list, toast])
       setTimeout(() => {
         setItems((list) => list.filter((item) => item.id !== toast.id))
-      }, 2800)
+      }, toast.type === 'error' ? 5000 : 3200)
     }
     return () => {
       push = null
@@ -33,12 +33,13 @@ export default function ToastHost() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2 px-4"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      className="no-print pointer-events-none fixed inset-x-0 top-4 z-[90] flex flex-col items-center gap-2 px-4"
     >
       {items.map((item) => (
         <div
           key={item.id}
-          className={`animate-fade-up pointer-events-auto flex max-w-sm items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white shadow-2xl ${
+          className={`toast-in pointer-events-auto flex max-w-sm items-start gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white shadow-2xl ${
             item.type === 'error' ? 'bg-red-600' : 'bg-slate-900 dark:bg-slate-800'
           }`}
         >

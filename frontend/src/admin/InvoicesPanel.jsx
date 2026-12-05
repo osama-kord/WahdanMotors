@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { useAddons } from './addons'
 import api from '../api/client'
 import FormActions from '../components/FormActions'
+import { askConfirm, openSheet } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
+import { apiErrorMessage } from '../utils/apiErrors'
 
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const inputClass =
@@ -28,6 +31,13 @@ const T = {
     price: 'سعر الوحدة',
     pay: 'تسجيل دفع',
     payAmount: 'المبلغ',
+    payTitle: 'تسجيل دفع',
+    payHint: 'سيبه فاضي لو العميل دفع المتبقي كله.',
+    payMethodLabel: 'طريقة الدفع',
+    reverseTitle: 'عكس الدفعة',
+    voidTitle: 'إلغاء الفاتورة',
+    voidDone: 'الفاتورة اتلغت',
+    reverseDone: 'اتسجل القيد العكسي',
     markSent: 'تحديد كمرسلة',
     backToDraft: 'رجوع لمسودة',
     voidInv: 'إلغاء الفاتورة',
@@ -40,6 +50,7 @@ const T = {
     reversal: 'قيد عكسي',
     reverseConfirm: 'هتتسجل دفعة عكسية بنفس المبلغ بالسالب والدفعة الأصلية هتفضل ظاهرة. كمل؟',
     reverseReason: 'سبب العكس (اختياري)',
+    confirmBtn: 'تأكيد',
     help: {
       draft: 'مسودة: لسه بتتجهّز. تقدر تعدّل بنودها، ومش محسوبة في المتبقي، ولينك العميل مقفول، ومينفعش يتسجل عليها دفع لحد ما تعلّمها مرسلة. «مرسلة» مجرد علامة منك، مش بتبعت حاجة للعميل.',
       sent: 'مرسلة: علامة إنك بعتّها للعميل (مفيش إرسال تلقائي). بنودها مقفولة والمتبقي محسوب.',
@@ -88,6 +99,13 @@ const T = {
     price: 'Unit price',
     pay: 'Record payment',
     payAmount: 'Amount',
+    payTitle: 'Record payment',
+    payHint: 'Leave empty if the customer paid the whole balance.',
+    payMethodLabel: 'Payment method',
+    reverseTitle: 'Reverse payment',
+    voidTitle: 'Void invoice',
+    voidDone: 'Invoice voided',
+    reverseDone: 'Reversal entry recorded',
     markSent: 'Mark as sent',
     backToDraft: 'Back to draft',
     voidInv: 'Void invoice',
@@ -100,6 +118,7 @@ const T = {
     reversal: 'Reversal entry',
     reverseConfirm: 'A reversal entry with the same amount (negative) will be recorded and the original payment stays visible. Continue?',
     reverseReason: 'Reason (optional)',
+    confirmBtn: 'Confirm',
     help: {
       draft: 'Draft: still being prepared. Lines can be edited, it is not counted in Balance, the customer link is closed, and no payment can be recorded until it is marked sent. "Sent" is only a mark you set, nothing is sent to the customer.',
       sent: 'Sent: a mark that you gave it to the customer (nothing is sent automatically). Lines are locked and the balance counts.',
@@ -153,9 +172,6 @@ export default function InvoicesPanel() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ customer: '', tax_rate: 14 })
   const [lineForm, setLineForm] = useState({ description: '', quantity: 1, unit_price: '' })
-  const [notice, setNotice] = useState('')
-  const [payAmount, setPayAmount] = useState('')
-  const [payMethod, setPayMethod] = useState('cash')
 
   const load = useCallback(() => {
     setState('loading')
@@ -177,8 +193,6 @@ export default function InvoicesPanel() {
   }, [])
 
   const open = (inv) => {
-    setNotice('')
-    setPayAmount('')
     if (selected?.id === inv.id) {
       setSelected(null)
       return
@@ -194,7 +208,7 @@ export default function InvoicesPanel() {
   const createInvoice = async (e) => {
     e.preventDefault()
     if (!form.customer) {
-      setNotice(L.required)
+      showToast(L.required, 'error')
       return
     }
     try {
@@ -207,7 +221,7 @@ export default function InvoicesPanel() {
       load()
       setSelected(res.data)
     } catch {
-      setNotice(L.error)
+      showToast(L.error, 'error')
     }
   }
 
@@ -223,14 +237,14 @@ export default function InvoicesPanel() {
       setLineForm({ description: '', quantity: 1, unit_price: '' })
       refresh()
     } catch {
-      setNotice(L.error)
+      showToast(L.error, 'error')
     }
   }
 
   const shareWhatsApp = (inv) => {
     const digits = String(inv.customer_phone || '').replace(/\D/g, '')
     if (!digits) {
-      window.alert(L.shareNoPhone)
+      showToast(L.shareNoPhone, 'error')
       return
     }
     const intl = digits.startsWith('0') ? `20${digits.slice(1)}` : digits
@@ -245,48 +259,99 @@ export default function InvoicesPanel() {
   }
 
   const removeLine = async (id) => {
-    if (!window.confirm(L.lineConfirm)) return
+    if (!await askConfirm(L.lineConfirm)) return
     await api.delete(`/admin/invoices/${selected.id}/lines/${id}/`).catch(() => {})
     refresh()
   }
 
   const pay = async () => {
-    try {
-      const res = await api.post(`/admin/invoices/${selected.id}/pay/`, payAmount ? { amount: payAmount, method: payMethod } : { method: payMethod })
-      setSelected(res.data)
-      setNotice(L.paidDone)
-      setPayAmount('')
+    const methods = Object.entries(METHODS).map(([value, v]) => ({ value, label: v[i18n.language === 'ar' ? 0 : 1] }))
+    const balance = Number(selected.balance)
+    const res = await openSheet({
+      title: `${L.payTitle} · ${selected.number}`,
+      description: `${L.balance}: \u200E${balance.toLocaleString()} EGP\u200E`,
+      submitLabel: L.pay,
+      fields: [
+        { name: 'amount', label: L.payAmount, type: 'number', step: 'any', min: '0', placeholder: String(balance), hint: L.payHint },
+        { name: 'method', label: L.payMethodLabel, type: 'select', options: methods, defaultValue: 'cash' },
+      ],
+      onSubmit: async (v) => {
+        try {
+          const r = await api.post(`/admin/invoices/${selected.id}/pay/`, v.amount ? { amount: v.amount, method: v.method } : { method: v.method })
+          return r.data
+        } catch (err) {
+          const msg = apiErrorMessage(err, L.error)
+          // the amount is the only thing the user can fix here, so the error goes next to it
+          if (err?.response?.status === 400 && err.response.data?.detail && /مبلغ|amount/i.test(msg)) throw { fieldErrors: { amount: msg } }
+          throw new Error(msg)
+        }
+      },
+    })
+    if (res && res.id) {
+      setSelected(res)
       load()
-    } catch (err) {
-      setNotice(err?.response?.data?.detail || L.error)
+      showToast(L.paidDone)
     }
   }
 
   const reversePayment = async (p) => {
-    if (!window.confirm(L.reverseConfirm)) return
-    const note = window.prompt(L.reverseReason, '') ?? ''
-    try {
-      const res = await api.post(`/admin/invoices/${selected.id}/payments/${p.id}/reverse/`, { note })
-      setSelected(res.data)
+    const res = await openSheet({
+      title: `${L.reverseTitle} · \u200E${Number(p.amount).toLocaleString()} EGP\u200E`,
+      description: L.reverseConfirm,
+      tone: 'danger',
+      submitLabel: L.reverseTitle,
+      fields: [{ name: 'note', label: L.reverseReason, type: 'text' }],
+      onSubmit: async (v) => {
+        try {
+          const r = await api.post(`/admin/invoices/${selected.id}/payments/${p.id}/reverse/`, { note: String(v.note || '').trim() })
+          return r.data
+        } catch (err) {
+          throw new Error(apiErrorMessage(err, L.error))
+        }
+      },
+    })
+    if (res && res.id) {
+      setSelected(res)
       load()
-    } catch (err) {
-      setNotice(err?.response?.data?.detail || L.error)
+      showToast(L.reverseDone)
     }
   }
 
   const voidInvoice = async () => {
-    if (!window.confirm(L.voidConfirm)) return
-    await setStatus('void')
+    const ok = await openSheet({
+      title: `${L.voidTitle} · ${selected.number}`,
+      description: L.voidConfirm,
+      tone: 'danger',
+      submitLabel: L.voidTitle,
+      fields: [],
+      onSubmit: async () => {
+        try {
+          await commitStatus('void')
+          return true
+        } catch (err) {
+          throw new Error(statusError(err))
+        }
+      },
+    })
+    if (ok) showToast(L.voidDone)
+  }
+
+  const statusError = (err) => {
+    const detail = err?.response?.data?.status || err?.response?.data?.detail
+    return (Array.isArray(detail) ? detail[0] : detail) || apiErrorMessage(err, L.error)
+  }
+
+  const commitStatus = async (status) => {
+    const res = await api.patch(`/admin/invoices/${selected.id}/`, { status })
+    setSelected(res.data)
+    load()
   }
 
   const setStatus = async (status) => {
     try {
-      const res = await api.patch(`/admin/invoices/${selected.id}/`, { status })
-      setSelected(res.data)
-      load()
+      await commitStatus(status)
     } catch (err) {
-      const detail = err?.response?.data?.status || err?.response?.data?.detail
-      setNotice(Array.isArray(detail) ? detail[0] : detail || L.error)
+      showToast(statusError(err), 'error')
     }
   }
 
@@ -330,13 +395,7 @@ export default function InvoicesPanel() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selected.status !== 'draft' && selected.status !== 'void' && Number(selected.balance) > 0 && (
-                <>
-                  <input className={`${inputClass} w-28`} type="number" placeholder={L.payAmount} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
-                  <select className={`${inputClass} w-36`} value={payMethod} onChange={(e) => setPayMethod(e.target.value)} aria-label="method">
-                    {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v[i18n.language === 'ar' ? 0 : 1]}</option>)}
-                  </select>
-                  <button onClick={pay} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
-                </>
+                <button onClick={pay} className="min-h-9 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
               )}
               {selected.status === 'draft' && (
                 <button onClick={() => setStatus('sent')} className="min-h-9 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
@@ -371,7 +430,6 @@ export default function InvoicesPanel() {
               </ul>
             </div>
           )}
-          {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
         </div>
       )
   )
