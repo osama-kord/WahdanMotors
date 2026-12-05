@@ -5,6 +5,7 @@ import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
 import RecoveryCodeBox from '../components/RecoveryCodeBox'
 import { errorText } from '../utils/passwordErrors'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -341,7 +342,7 @@ export default function AccountPanel() {
         ))}
         {done && <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{done}</p>}
 
-        <div>
+        <FormActions>
           <button
             type="submit"
             disabled={saving}
@@ -349,7 +350,7 @@ export default function AccountPanel() {
           >
             {saving ? L.saving : L.save}
           </button>
-        </div>
+        </FormActions>
       </form>
 
       <form onSubmit={issueCode} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800" noValidate>
@@ -380,7 +381,7 @@ export default function AccountPanel() {
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.recoveryPasswordHint}</p>
             {recoveryError && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{recoveryError}</p>}
           </div>
-          <div className="sm:pt-5">
+          <FormActions className="sm:pt-5">
             <button
               type="submit"
               disabled={issuing}
@@ -388,7 +389,7 @@ export default function AccountPanel() {
             >
               {issuing ? L.recoveryMaking : L.recoveryButton}
             </button>
-          </div>
+          </FormActions>
         </div>
       </form>
     </div>

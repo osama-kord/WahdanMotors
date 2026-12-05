@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -213,6 +214,7 @@ function ExpensesTab({ L, isAr }) {
   const total = list.reduce((a, e) => a + Number(e.amount), 0)
   return (
     <div>
+      <div>
       <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <input type="date" className={inputClass} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-label={L.date} />
         <select className={inputClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} aria-label={L.category}>
@@ -229,9 +231,10 @@ function ExpensesTab({ L, isAr }) {
           {orders.map((o) => <option key={o.id} value={o.id}>{o.number}</option>)}
         </select>
       </div>
-      <div className="mt-2 flex gap-2">
+      <FormActions className="mt-2">
         <button className={primary} onClick={save}>{editing ? L.save : L.add}</button>
         {editing && <button className={btn} onClick={() => { setEditing(null); setForm(blank) }}>{L.cancel}</button>}
+      </FormActions>
       </div>
       {notice && <p role="alert" className="mt-2 text-sm font-bold text-red-700">{notice}</p>}
       <div className="mt-5 flex flex-wrap items-end gap-2">

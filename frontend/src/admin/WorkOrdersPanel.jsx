@@ -7,6 +7,7 @@ import WorkOrderTasks from './WorkOrderTasks'
 import WorkOrderProfit from './WorkOrderProfit'
 import WorkOrderWarranty from './WorkOrderWarranty'
 import { useAddons } from './addons'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -501,14 +502,14 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
           <input className={inputClass} type="number" placeholder={L.mileage} value={form.mileage_in} onChange={(e) => setForm({ ...form, mileage_in: e.target.value })} />
           <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={L.complaint} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
           {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-2">
+          <FormActions className="sm:col-span-2">
             <button type="submit" disabled={saving} className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60">
               {saving ? L.saving : L.save}
             </button>
             <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">
               {L.cancel}
             </button>
-          </div>
+          </FormActions>
         </form>
       )}
 

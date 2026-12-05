@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -273,7 +274,7 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
             <option value="">{L.anyType}</option>
             {Object.entries(L.types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <button className={btnDark} type="submit">{L.newTemplate}</button>
+          <FormActions className="w-full"><button className={btnDark} type="submit">{L.newTemplate}</button></FormActions>
         </form>
         <div className="mt-4 grid gap-3">
           {tpls.map((t) => (
@@ -339,8 +340,8 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
             <option value="">{L.workOrder}</option>
             {orders.map((o) => <option key={o.id} value={o.id}>{o.number}</option>)}
           </select>
-          <button type="submit" className={btnDark}>{L.create}</button>
-          <button type="button" onClick={() => setShowForm(false)} className={btn}>{L.cancel}</button>
+          <FormActions className="w-full"><button type="submit" className={btnDark}>{L.create}</button>
+          <button type="button" onClick={() => setShowForm(false)} className={btn}>{L.cancel}</button></FormActions>
         </form>
       )}
       {!selected && notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
@@ -378,10 +379,10 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
                   <textarea disabled={locked} rows={2} className={`${inputClass} sm:col-span-3`} placeholder={L.summary} aria-label={L.summary} value={details.summary} onChange={(e) => setDetails({ ...details, summary: e.target.value })} />
                 </div>
                 {!locked && (
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <FormActions className="mt-2">
                     <button className={btnDark} onClick={saveDetails}>{L.save}</button>
                     <button className={btn} onClick={() => pickPhoto(null)}>+ {L.generalPhotos}</button>
-                  </div>
+                  </FormActions>
                 )}
                 <Photos photos={selected.photos} onRemove={delPhoto} locked={locked} L={L} />
 
@@ -429,7 +430,7 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
                       {Object.keys(SYSTEMS).map((k) => <option key={k} value={k}>{sysName(k)}</option>)}
                     </select>
                     <input className={`${inputClass} sm:w-64`} placeholder={L.itemName} value={newItem.name} onChange={(e) => setNewItem({ ...newItem, name: e.target.value })} />
-                    <button type="submit" className={btn}>{L.addItem}</button>
+                    <FormActions className="w-full"><button type="submit" className={btn}>{L.addItem}</button></FormActions>
                   </form>
                 )}
 

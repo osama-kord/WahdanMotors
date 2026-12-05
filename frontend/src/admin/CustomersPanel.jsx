@@ -8,6 +8,7 @@ import api from '../api/client'
 import IntervalFields, { DEFAULT_INTERVAL, parseInterval } from './IntervalFields'
 import { isMobilePhone, normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
 import { showToast } from '../components/Toast'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -496,7 +497,7 @@ export default function CustomersPanel() {
                         </div>
                         <IntervalFields form={carForm} setForm={setCarForm} isAr={isAr} />
                         {carError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{carError}</p>}
-                        <div className="flex gap-2 sm:col-span-2">
+                        <FormActions className="sm:col-span-2">
                           <button
                             onClick={() => saveCar(c.id)}
                             disabled={carSaving}
@@ -510,7 +511,7 @@ export default function CustomersPanel() {
                           >
                             {t('customers.cancel')}
                           </button>
-                        </div>
+                        </FormActions>
                       </div>
                     ) : (
                       <button

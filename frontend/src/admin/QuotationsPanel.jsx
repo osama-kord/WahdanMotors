@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -457,8 +458,8 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
             <option value="">{L.noVehicle}</option>
             {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
           </select>
-          <button type="submit" className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.create}</button>
-          <button type="button" onClick={() => setShowForm(false)} className="min-h-10 rounded-xl border border-slate-300 px-4 text-xs font-bold dark:border-slate-700">{L.cancel}</button>
+          <FormActions className="w-full"><button type="submit" className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.create}</button>
+          <button type="button" onClick={() => setShowForm(false)} className="min-h-10 rounded-xl border border-slate-300 px-4 text-xs font-bold dark:border-slate-700">{L.cancel}</button></FormActions>
         </form>
       )}
       {!selected && notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}

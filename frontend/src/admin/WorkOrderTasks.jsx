@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -143,7 +144,7 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
               {activeTechs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             <input type="datetime-local" aria-label={L.due} className={`${inputClass} sm:w-56`} value={form.due_at} onChange={(e) => setForm({ ...form, due_at: e.target.value })} />
-            <button className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.add}</button>
+            <FormActions><button className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.add}</button></FormActions>
           </div>
         </form>
       )}
@@ -163,7 +164,7 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
             <option value="fail">{L.fail}</option>
           </select>
           <input className={`${inputClass} flex-1`} placeholder={L.notes} aria-label={L.notes} value={review.notes} onChange={(e) => setReview({ ...review, notes: e.target.value })} />
-          <button className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.submit}</button>
+          <FormActions className="w-full"><button className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.submit}</button></FormActions>
         </form>
       )}
     </div>

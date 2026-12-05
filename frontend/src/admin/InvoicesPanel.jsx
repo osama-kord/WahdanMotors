@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAddons } from './addons'
 import api from '../api/client'
+import FormActions from '../components/FormActions'
 
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const inputClass =
@@ -396,8 +397,8 @@ export default function InvoicesPanel() {
             ))}
           </select>
           <input className={`${inputClass} w-28`} type="number" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} placeholder={L.tax} />
-          <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950">{L.save}</button>
-          <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
+          <FormActions className="w-full"><button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950">{L.save}</button>
+          <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button></FormActions>
         </form>
       )}
 

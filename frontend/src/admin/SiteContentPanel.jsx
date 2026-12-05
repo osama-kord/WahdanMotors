@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
 import { clearSiteInfo } from '../utils/siteInfo'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -179,12 +180,12 @@ export default function SiteContentPanel() {
       </div>
 
       {error && <p className="text-sm font-bold text-red-700 dark:text-red-400">{error}</p>}
-      <div className="sticky bottom-3 z-10 lg:bottom-0 lg:border-t lg:border-slate-200 lg:bg-white lg:py-3 dark:lg:border-slate-800 dark:lg:bg-slate-950">
+      <FormActions>
         <button type="submit" disabled={saving}
           className="rounded-xl bg-amber-500 px-8 py-3 font-black text-slate-950 shadow-lg hover:bg-amber-600 disabled:opacity-60">
           {saving ? t('siteContent.saving') : t('siteContent.save')}
         </button>
-      </div>
+      </FormActions>
     </form>
   )
 }

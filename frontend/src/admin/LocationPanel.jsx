@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -208,7 +209,7 @@ export default function LocationPanel() {
             </label>
           </div>
           {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-2">
+          <FormActions className="sm:col-span-2">
             <button
               type="submit"
               disabled={saving}
@@ -223,7 +224,7 @@ export default function LocationPanel() {
             >
               {t('location.cancel')}
             </button>
-          </div>
+          </FormActions>
         </form>
       )}
 

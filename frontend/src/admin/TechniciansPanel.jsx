@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -99,8 +100,8 @@ export default function TechniciansPanel({ isAdmin }) {
           <select aria-label={L.status} className={`${inputClass} sm:w-36`} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
             {Object.entries(stat).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <button className="min-h-10 rounded-xl bg-amber-500 px-4 text-xs font-bold text-slate-950">{editing ? L.save : L.add}</button>
-          {editing && <button type="button" className={btn} onClick={() => { setEditing(null); setForm(blank) }}>{L.cancel}</button>}
+          <FormActions className="w-full"><button className="min-h-10 rounded-xl bg-amber-500 px-4 text-xs font-bold text-slate-950">{editing ? L.save : L.add}</button>
+          {editing && <button type="button" className={btn} onClick={() => { setEditing(null); setForm(blank) }}>{L.cancel}</button>}</FormActions>
         </form>
       )}
       <div className="mt-2 grid gap-2">

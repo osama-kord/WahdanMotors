@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { useAddons } from './addons'
 import api from '../api/client'
+import FormActions from '../components/FormActions'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -330,10 +331,10 @@ export default function PartsPanel() {
                   {formError && <p className="mt-2 text-sm text-red-700 dark:text-red-400">{formError}</p>}
                   {moveNote && !formError && <p className="mt-2 text-sm text-emerald-600 dark:text-emerald-400">{moveNote}</p>}
 
-                  <div className="mt-3 flex gap-2">
+                  <FormActions className="mt-3">
                     <button onClick={applyMove} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950">{L.apply}</button>
                     <button onClick={() => setMove(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">{L.cancel}</button>
-                  </div>
+                  </FormActions>
 
                   <div className="mt-4 border-t border-amber-200 pt-2 dark:border-amber-900">
                     <p className="text-xs font-black text-slate-600 dark:text-slate-300">{L.history}</p>
@@ -406,11 +407,11 @@ export default function PartsPanel() {
           {addons.warranty && <input className={inputClass} type="number" min="0" aria-label="warranty" placeholder={document.documentElement.dir === 'ltr' ? 'Warranty (days)' : 'الضمان (يوم)'} title="warranty days" value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} />}
           <input className={inputClass} placeholder={L.location} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
           {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-3">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-3">
+          <FormActions className="sm:col-span-3">
             <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600">{L.save}</button>
             <button type="button" onClick={closeForm} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
             {editingId && <button type="button" disabled={busyDelete} onClick={removePart} className="ms-auto rounded-xl border border-red-400 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50 dark:border-red-800 dark:text-red-400">{L.del}</button>}
-          </div>
+          </FormActions>
         </form>
       )}
 
