@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
-import baseMoney from '../utils/money'
-
-// مبالغ بكسور بتظهر بخانتين (٢١٨٨٫٨٠) عشان ما تبانش ناقصة
-const money = (v) => {
-  const n = Number(v ?? 0)
-  return Number.isInteger(n) ? baseMoney(n) : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+import { fmtMoney as money } from '../utils/money'
 
 const T = {
   ar: {
@@ -17,6 +11,7 @@ const T = {
     all: 'كل الفترة',
     from: 'من',
     to: 'إلى',
+    toMid: 'إلى',
     pick: 'اختار التاريخ',
     prev: 'الشهر اللي فات',
     next: 'الشهر الجاي',
@@ -54,6 +49,7 @@ const T = {
     all: 'All time',
     from: 'From',
     to: 'To',
+    toMid: 'to',
     pick: 'Pick a date',
     prev: 'Previous month',
     next: 'Next month',
@@ -236,8 +232,8 @@ function BestLine({ best, isAr, L }) {
   if (isAr) {
     return (
       <p className="text-lg font-bold leading-relaxed">
-        أحسن حملة عندنا في الفترة دي {name ? <>{name} على {src}</> : <>{src} (من غير اسم حملة)</>}: جابت {bookings} حجز،{' '}
-        {best.work_orders > 0 ? <>{orders} منهم بقوا أوامر شغل</> : <>ولسه ولا واحد منهم بقى أمر شغل</>}
+        أحسن حملة عندنا في الفترة دي {name ? <>{name} على {src}</> : <>{src} (من غير اسم حملة)</>}: جابت {best.bookings === 1 ? <>حجز واحد</> : <>{bookings} حجوزات</>}،{' '}
+        {best.work_orders === 1 ? <>{orders} منهم بقى أمر شغل</> : best.work_orders === 2 ? <>{orders} منهم بقوا أمرين شغل</> : best.work_orders > 2 ? <>{orders} منهم بقوا أوامر شغل</> : <>ولسه ولا واحد منهم بقى أمر شغل</>}
         {best.basis === 'money' ? <>، واتفوتر منها {sum} جنيه.</> : <>، ولسه ما اتفوترش منها حاجة.</>}
       </p>
     )
@@ -246,7 +242,7 @@ function BestLine({ best, isAr, L }) {
     <p className="text-lg font-bold leading-relaxed">
       Our best campaign in this period is {name ? <>{name} on {src}</> : <>{src} (no campaign name)</>}: it brought {bookings}{' '}
       {best.bookings === 1 ? 'booking' : 'bookings'},{' '}
-      {best.work_orders > 0 ? <>{orders} became work orders</> : <>none has become a work order yet</>}
+      {best.work_orders > 1 ? <>{orders} became work orders</> : best.work_orders === 1 ? <>{orders} became a work order</> : <>none has become a work order yet</>}
       {best.basis === 'money' ? <>, and {sum} EGP has been invoiced.</> : <>, and nothing has been invoiced yet.</>}
     </p>
   )
@@ -340,7 +336,7 @@ export default function CampaignsPanel() {
 
   const rangeText = range.from && range.to ? (
     <>
-      {L.from} <bdi>{longDate(range.from, isAr)}</bdi> {L.to} <bdi>{longDate(range.to, isAr)}</bdi>
+      {L.from} <bdi>{longDate(range.from, isAr)}</bdi> {L.toMid} <bdi>{longDate(range.to, isAr)}</bdi>
     </>
   ) : range.from ? (
     <>
@@ -491,9 +487,14 @@ export default function CampaignsPanel() {
           {data.walk_in.work_orders > 0 && (
             <p className="text-xs text-slate-600 dark:text-slate-300">
               {isAr ? (
-                <>فيه <N>{data.walk_in.work_orders}</N> أمر شغل من غير حجز (عملاء جُم بنفسهم) في نفس الفترة، واتفوتر منها <N>{money(data.walk_in.invoiced)}</N> جنيه. مش داخلين في الحملات.</>
+                <>
+                  {data.walk_in.work_orders === 1 ? 'فيه أمر شغل واحد' : data.walk_in.work_orders === 2 ? 'فيه أمرين شغل' : <>فيه <N>{data.walk_in.work_orders}</N> {data.walk_in.work_orders <= 10 ? 'أوامر شغل' : 'أمر شغل'}</>}{' '}
+                  من غير حجز (عملاء جُم بنفسهم) في نفس الفترة، واتفوتر منها <N>{money(data.walk_in.invoiced)}</N> جنيه. مش داخلين في الحملات.
+                </>
               ) : (
-                <><N>{data.walk_in.work_orders}</N> work order(s) came without a booking (walk-ins) in the same period, with <N>{money(data.walk_in.invoiced)}</N> EGP invoiced. They are not part of the campaigns.</>
+                <>
+                  <N>{data.walk_in.work_orders}</N> {data.walk_in.work_orders === 1 ? 'work order came' : 'work orders came'} without a booking (walk-ins) in the same period, with <N>{money(data.walk_in.invoiced)}</N> EGP invoiced. {data.walk_in.work_orders === 1 ? 'It is' : 'They are'} not part of the campaigns.
+                </>
               )}
             </p>
           )}

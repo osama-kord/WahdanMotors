@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { fmtMoney } from '../utils/money'
 
-const n = (v) => Number(v || 0).toLocaleString()
+const n = fmtMoney
 
 export default function WorkOrderProfit({ order }) {
   const { i18n } = useTranslation()

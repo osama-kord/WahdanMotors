@@ -6,6 +6,7 @@ import FormActions from '../components/FormActions'
 import { askConfirm, openSheet } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 import { apiErrorMessage } from '../utils/apiErrors'
+import { fmtMoney } from '../utils/money'
 
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const inputClass =
@@ -251,9 +252,9 @@ export default function InvoicesPanel() {
     const link = `${window.location.origin}/invoice/${inv.public_token}`
     const parts = [
       `${L.shareMsg} ${inv.number} ${L.shareMsgFrom}`,
-      `${L.shareTotal}: ${Number(inv.total).toLocaleString()} EGP`,
+      `${L.shareTotal}: ${fmtMoney(inv.total)} EGP`,
     ]
-    if (inv.status !== 'void' && Number(inv.balance) > 0) parts.push(`${L.shareDue}: ${Number(inv.balance).toLocaleString()} EGP`)
+    if (inv.status !== 'void' && Number(inv.balance) > 0) parts.push(`${L.shareDue}: ${fmtMoney(inv.balance)} EGP`)
     parts.push(link)
     window.open(`https://wa.me/${intl}?text=${encodeURIComponent(parts.join('\n'))}`, '_blank', 'noopener')
   }
@@ -269,7 +270,7 @@ export default function InvoicesPanel() {
     const balance = Number(selected.balance)
     const res = await openSheet({
       title: `${L.payTitle} · ${selected.number}`,
-      description: `${L.balance}: \u200E${balance.toLocaleString()} EGP\u200E`,
+      description: `${L.balance}: \u200E${fmtMoney(balance)} EGP\u200E`,
       submitLabel: L.pay,
       fields: [
         { name: 'amount', label: L.payAmount, type: 'number', step: 'any', min: '0', placeholder: String(balance), hint: L.payHint },
@@ -296,7 +297,7 @@ export default function InvoicesPanel() {
 
   const reversePayment = async (p) => {
     const res = await openSheet({
-      title: `${L.reverseTitle} · \u200E${Number(p.amount).toLocaleString()} EGP\u200E`,
+      title: `${L.reverseTitle} · \u200E${fmtMoney(p.amount)} EGP\u200E`,
       description: L.reverseConfirm,
       tone: 'danger',
       submitLabel: L.reverseTitle,
@@ -368,8 +369,8 @@ export default function InvoicesPanel() {
                 <tr key={l.id} className="border-b border-slate-100 dark:border-slate-800">
                   <td className="py-1.5">{l.description}</td>
                   <td className="py-1.5 text-center">{Number(l.quantity)}</td>
-                  <td className="py-1.5 text-end">{Number(l.unit_price).toLocaleString()}</td>
-                  <td className="py-1.5 text-end font-bold">{Number(l.total).toLocaleString()}</td>
+                  <td className="py-1.5 text-end">{fmtMoney(l.unit_price)}</td>
+                  <td className="py-1.5 text-end font-bold">{fmtMoney(l.total)}</td>
                   <td className="py-1.5 text-end">
                     {selected.status === 'draft' && <button onClick={() => removeLine(l.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>}
                   </td>
@@ -387,11 +388,11 @@ export default function InvoicesPanel() {
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
-              <span>{L.subtotal}: <b>{Number(selected.subtotal).toLocaleString()}</b></span>
-              <span>{L.tax}: <b>{Number(selected.tax_amount).toLocaleString()}</b></span>
-              <span className="text-base">{L.total}: <b>{Number(selected.total).toLocaleString()} EGP</b></span>
-              <span>{L.paid}: <b>{Number(selected.amount_paid).toLocaleString()}</b></span>
-              <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{['draft', 'void'].includes(selected.status) ? '—' : Number(selected.balance).toLocaleString()}</b></span>
+              <span>{L.subtotal}: <b>{fmtMoney(selected.subtotal)}</b></span>
+              <span>{L.tax}: <b>{fmtMoney(selected.tax_amount)}</b></span>
+              <span className="text-base">{L.total}: <b>{fmtMoney(selected.total)} EGP</b></span>
+              <span>{L.paid}: <b>{fmtMoney(selected.amount_paid)}</b></span>
+              <span>{L.balance}: <b className={Number(selected.balance) > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{['draft', 'void'].includes(selected.status) ? '—' : fmtMoney(selected.balance)}</b></span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selected.status !== 'draft' && selected.status !== 'void' && Number(selected.balance) > 0 && (
@@ -415,7 +416,7 @@ export default function InvoicesPanel() {
                 {selected.payments.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span>
-                      <b dir="ltr">{Number(p.amount).toLocaleString()} EGP</b>
+                      <b dir="ltr">{fmtMoney(p.amount)} EGP</b>
                       <bdi dir="ltr" className="ms-2 text-xs text-slate-500 dark:text-slate-400">{String(p.paid_at || '').slice(0, 10)}</bdi>
                       {p.method && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{(METHODS[p.method] || [p.method, p.method])[i18n.language === 'ar' ? 0 : 1]}</span>}
                       {p.reversal_of && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{L.reversal}</span>}
@@ -490,8 +491,8 @@ export default function InvoicesPanel() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{statusText(inv)}</span>
-                <span className="text-sm font-bold">{Number(inv.total).toLocaleString()} EGP</span>
-                {!['draft', 'void'].includes(inv.status) && Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-700 dark:text-red-400">{L.balance}: {Number(inv.balance).toLocaleString()}</span>}
+                <span className="text-sm font-bold">{fmtMoney(inv.total)} EGP</span>
+                {!['draft', 'void'].includes(inv.status) && Number(inv.balance) > 0 && <span className="text-xs font-bold text-red-700 dark:text-red-400">{L.balance}: {fmtMoney(inv.balance)}</span>}
                 <button onClick={() => open(inv)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700">
                   {selected?.id === inv.id ? L.close : L.details}
                 </button>
@@ -542,8 +543,8 @@ export default function InvoicesPanel() {
                   <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{inv.work_order_number && <div className="text-xs text-slate-500 dark:text-slate-400">{inv.work_order_number}</div>}</td>
                   <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
                   <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{statusText(inv)}</span></td>
-                  <td className="px-3 py-3 font-bold whitespace-nowrap">{Number(inv.total).toLocaleString()} EGP</td>
-                  <td className="px-3 py-3 whitespace-nowrap">{!['draft', 'void'].includes(inv.status) && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{Number(inv.balance).toLocaleString()}</b> : <span className="text-slate-500 dark:text-slate-400">—</span>}</td>
+                  <td className="px-3 py-3 font-bold whitespace-nowrap">{fmtMoney(inv.total)} EGP</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{!['draft', 'void'].includes(inv.status) && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400">{fmtMoney(inv.balance)}</b> : <span className="text-slate-500 dark:text-slate-400">—</span>}</td>
                   <td className="px-3 py-3 text-end">
                     <div className="flex flex-nowrap items-center justify-end gap-1.5">
                       <button onClick={() => open(inv)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold dark:border-slate-700">

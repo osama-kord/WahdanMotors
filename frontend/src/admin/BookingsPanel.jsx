@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
@@ -39,17 +39,57 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
   const [sources, setSources] = useState([])
   const [converting, setConverting] = useState(null)
 
+  const [total, setTotal] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const pages = useRef(1)
+  const statusQuery = filter === 'all' ? '' : `status=${filter}&`
+
+  const fetchPages = useCallback(async (upTo) => {
+    let all = []
+    let count = 0
+    for (let p = 1; p <= upTo; p += 1) {
+      const res = await api.get(`/admin/bookings/?${statusQuery}page=${p}`)
+      const data = res.data
+      if (Array.isArray(data)) return { all: data, count: data.length, pages: 1 }
+      all = all.concat(data.results)
+      count = data.count
+      if (!data.next) return { all, count, pages: p }
+    }
+    return { all, count, pages: upTo }
+  }, [statusQuery])
+
+  // الفلتر بيرجّع لأول صفحة، وأي تحديث بعد تغيير حالة بيحافظ على اللي اتفتح من صفحات
   const load = useCallback((opts = {}) => {
-    if (!opts.silent) setListState('loading')
-    const query = filter === 'all' ? '' : `?status=${filter}`
-    api
-      .get(`/admin/bookings/${query}`)
-      .then((res) => {
-        setBookings(res.data.results ?? res.data)
+    if (!opts.silent) {
+      setListState('loading')
+      pages.current = 1
+    }
+    fetchPages(pages.current)
+      .then(({ all, count, pages: got }) => {
+        pages.current = got
+        setBookings(all)
+        setTotal(count)
         setListState('ready')
       })
       .catch(() => setListState('error'))
-  }, [filter])
+  }, [fetchPages])
+
+  const loadMore = async () => {
+    setLoadingMore(true)
+    try {
+      const res = await api.get(`/admin/bookings/?${statusQuery}page=${pages.current + 1}`)
+      pages.current += 1
+      setBookings((list) => {
+        const seen = new Set(list.map((b) => b.id))
+        return list.concat(res.data.results.filter((b) => !seen.has(b.id)))
+      })
+      setTotal(res.data.count)
+    } catch {
+      showToast(isAr ? 'مش قادرين نحمّل باقي الحجوزات' : 'Could not load more bookings', 'error')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   useEffect(() => {
     load()
@@ -136,6 +176,9 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
 
       {listState === 'ready' && bookings.length > 0 && (
         <>
+        <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {isAr ? 'عرض ' : 'Showing '}<bdi dir="ltr">{bookings.length}</bdi>{isAr ? ' من ' : ' of '}<bdi dir="ltr">{total}</bdi>{isAr ? ' حجز' : ' bookings'}
+        </p>
         <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
@@ -284,6 +327,18 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
             </div>
           ))}
         </div>
+        {bookings.length < total && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="min-h-11 rounded-full bg-slate-100 px-6 py-2 text-sm font-bold text-slate-800 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-100"
+            >
+              {loadingMore ? (isAr ? 'بنحمّل...' : 'Loading...') : isAr ? <>حمّل الباقي (<bdi dir="ltr">{total - bookings.length}</bdi>)</> : `Load the other ${total - bookings.length}`}
+            </button>
+          </div>
+        )}
         </>
       )}
     </div>
