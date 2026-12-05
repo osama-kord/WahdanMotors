@@ -15,6 +15,8 @@ LANDLINE_FIRST_DIGITS = '23456789'
 
 REQUIRED_MESSAGE = 'رقم الموبايل مطلوب'
 INVALID_MESSAGE = 'اكتب رقم مصري صحيح — مثال: 01012345678 أو +201012345678'
+REQUIRED_MESSAGE_EN = 'Phone number is required'
+INVALID_MESSAGE_EN = 'Write a valid Egyptian number — example: 01012345678 or +201012345678'
 
 
 class InvalidPhone(ValueError):

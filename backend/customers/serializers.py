@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
-from common.phones import InvalidPhone, clean_phone, phone_kind
+from common.i18n import BilingualMessages
+from common.phones import (INVALID_MESSAGE, INVALID_MESSAGE_EN, REQUIRED_MESSAGE,
+                           REQUIRED_MESSAGE_EN, InvalidPhone, clean_phone, phone_kind)
 from workshop.serializers import VehicleSerializer
 
 from .models import Customer
@@ -8,9 +10,13 @@ from .models import Customer
 DUPLICATE_MESSAGE = (
     'الرقم ده متسجل بالفعل للعميل "{name}" — متأكد إنك عايز عميل تاني بنفس الرقم؟'
 )
+DUPLICATE_MESSAGE_EN = (
+    'This number is already registered for customer "{name}" — are you sure you want another '
+    'customer with the same number?'
+)
 
 
-class CustomerSerializer(serializers.ModelSerializer):
+class CustomerSerializer(serializers.ModelSerializer, BilingualMessages):
     vehicles = VehicleSerializer(many=True, read_only=True)
     vehicle_count = serializers.IntegerField(source='vehicles.count', read_only=True)
 
@@ -29,7 +35,9 @@ class CustomerSerializer(serializers.ModelSerializer):
         try:
             return clean_phone(value)
         except InvalidPhone as exc:
-            raise serializers.ValidationError(str(exc))
+            ar = str(exc)
+            en = REQUIRED_MESSAGE_EN if ar == REQUIRED_MESSAGE else INVALID_MESSAGE_EN
+            raise serializers.ValidationError(self.msg(ar, en))
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -42,7 +50,8 @@ class CustomerSerializer(serializers.ModelSerializer):
         existing = others.order_by('id').first()
         if existing and not self._duplicate_confirmed():
             raise serializers.ValidationError({
-                'phone': [DUPLICATE_MESSAGE.format(name=existing.name)],
+                'phone': [self.msg(DUPLICATE_MESSAGE.format(name=existing.name),
+                                   DUPLICATE_MESSAGE_EN.format(name=existing.name))],
                 'duplicate_customer': {'id': existing.id, 'name': existing.name},
             })
         return attrs

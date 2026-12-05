@@ -4,6 +4,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.i18n import tr
 from common.permissions import IsStaffUser
 from customers.models import Customer
 from workshop.models import Vehicle
@@ -166,14 +167,21 @@ class AdminBookingConvertView(APIView):
                 Booking.objects.select_for_update().select_related('service'), pk=pk)
             existing = WorkOrder.objects.filter(booking=booking).first()
             if existing or booking.status == Booking.Status.CONVERTED:
-                return Response({'detail': 'الحجز ده اتحوّل لأمر شغل قبل كده.',
+                return Response({'detail': tr(request, 'الحجز ده اتحوّل لأمر شغل قبل كده.',
+                                              'This booking was already converted to a work order.'),
                                  'work_order': existing.id if existing else None},
                                 status=http.HTTP_400_BAD_REQUEST)
             if booking.status == Booking.Status.CANCELLED:
-                return Response({'detail': 'الحجز ده ملغي، فمينفعش يتحوّل لأمر شغل.'},
+                return Response({'detail': tr(
+                    request,
+                    'الحجز ده ملغي، فمينفعش يتحوّل لأمر شغل.',
+                    'This booking is cancelled, so it cannot be converted to a work order.')},
                                 status=http.HTTP_400_BAD_REQUEST)
             if booking.status == Booking.Status.COMPLETED:
-                return Response({'detail': 'الحجز ده مكتمل بالفعل، فمينفعش يتحوّل لأمر شغل.'},
+                return Response({'detail': tr(
+                    request,
+                    'الحجز ده مكتمل بالفعل، فمينفعش يتحوّل لأمر شغل.',
+                    'This booking is already completed, so it cannot be converted to a work order.')},
                                 status=http.HTTP_400_BAD_REQUEST)
             # حجوزات قديمة ممكن تكون من غير عميل: نربطها بالموبايل زي ما بيحصل مع الحجز الجديد
             link_customer_and_vehicle(booking)

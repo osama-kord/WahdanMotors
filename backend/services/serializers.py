@@ -3,6 +3,8 @@ from urllib.parse import quote
 
 from rest_framework import serializers
 
+from common.i18n import BilingualMessages
+
 from . import storage
 from .models import GalleryItem, Service
 
@@ -35,7 +37,7 @@ def video_embed_url(url):
     return ''
 
 
-class GalleryItemSerializer(serializers.ModelSerializer):
+class GalleryItemSerializer(serializers.ModelSerializer, BilingualMessages):
     embed_url = serializers.SerializerMethodField()
     image = serializers.ImageField(write_only=True, required=False)
 
@@ -58,13 +60,16 @@ class GalleryItemSerializer(serializers.ModelSerializer):
         try:
             return storage.upload_image(file)
         except storage.StorageNotConfigured:
-            raise serializers.ValidationError({'image': 'رفع الصور لسه مش متفعّل. لازم نوصّل خدمة تخزين الصور الأول.'})
+            raise serializers.ValidationError({'image': self.msg(
+                'رفع الصور لسه مش متفعّل. لازم نوصّل خدمة تخزين الصور الأول.',
+                'Photo upload is not enabled yet. Photo storage has to be connected first.')})
         except storage.StorageError as exc:
             raise serializers.ValidationError({'image': str(exc)})
 
     def validate(self, attrs):
         if not self.instance and attrs.get('kind', 'photo') == GalleryItem.Kind.PHOTO and 'image' not in attrs:
-            raise serializers.ValidationError({'image': 'اختار صورة'})
+            raise serializers.ValidationError(
+                {'image': self.msg('اختار صورة', 'Choose a photo')})
         return attrs
 
     def create(self, validated):

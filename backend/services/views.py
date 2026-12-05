@@ -6,6 +6,7 @@ from rest_framework.permissions import AllowAny
 
 from django.db.models import Q
 
+from common.i18n import tr
 from common.permissions import IsAdminUser
 from .models import GalleryItem, Service
 from .serializers import AdminServiceSerializer, GalleryItemSerializer, ServiceSerializer
@@ -45,8 +46,11 @@ class ServiceDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView)
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
-            return Response({'detail': 'مش ممكن نحذف الخدمة دي لأن عليها حجوزات. '
-                                       'اخفيها بدل ما تحذفها، فتفضل الحجوزات القديمة سليمة.'},
+            return Response({'detail': tr(request,
+                                          'مش ممكن نحذف الخدمة دي لأن عليها حجوزات. '
+                                          'اخفيها بدل ما تحذفها، فتفضل الحجوزات القديمة سليمة.',
+                                          'This service has bookings, so it cannot be deleted. '
+                                          'Hide it instead and the old bookings stay intact.')},
                             status=status.HTTP_400_BAD_REQUEST)
 
 

@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from audit import logger as audit
 from audit.models import AuditLog
+from common.i18n import BilingualMessages, tr
 from common.permissions import IsAdminUser, IsStaffUser
 
 from .models import (Expense, ExpenseCategory, Invoice, InvoicePayment, PayMethod, Part, PurchaseInvoice,
@@ -36,13 +37,13 @@ def parse_amount(raw):
     return value.quantize(Q2)
 
 
-def err(msg, code=status.HTTP_400_BAD_REQUEST):
-    return Response({'detail': msg}, status=code)
+def err(request, ar, en, code=status.HTTP_400_BAD_REQUEST):
+    return Response({'detail': tr(request, ar, en)}, status=code)
 
 
 # ---------------------------------------------------------------- المصروفات
 
-class ExpenseCategorySerializer(serializers.ModelSerializer):
+class ExpenseCategorySerializer(serializers.ModelSerializer, BilingualMessages):
     expenses_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -56,16 +57,18 @@ class ExpenseCategorySerializer(serializers.ModelSerializer):
     def validate_name(self, value):
         value = (value or '').strip()
         if not value:
-            raise serializers.ValidationError('اسم التصنيف مطلوب')
+            raise serializers.ValidationError(
+                self.msg('اسم التصنيف مطلوب', 'The category name is required'))
         dup = ExpenseCategory.objects.filter(name__iexact=value)
         if self.instance:
             dup = dup.exclude(pk=self.instance.pk)
         if dup.exists():
-            raise serializers.ValidationError('فيه تصنيف بنفس الاسم ده')
+            raise serializers.ValidationError(
+                self.msg('فيه تصنيف بنفس الاسم ده', 'A category with that name already exists'))
         return value
 
 
-class ExpenseSerializer(serializers.ModelSerializer):
+class ExpenseSerializer(serializers.ModelSerializer, BilingualMessages):
     category_name = serializers.CharField(source='category.name', read_only=True)
     method_label = serializers.CharField(source='get_method_display', read_only=True)
     work_order_number = serializers.CharField(source='work_order.number', read_only=True, default='')
@@ -78,17 +81,20 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
     def validate_amount(self, value):
         if value is None or value <= 0:
-            raise serializers.ValidationError('المبلغ لازم يكون أكبر من صفر')
+            raise serializers.ValidationError(
+                self.msg('المبلغ لازم يكون أكبر من صفر', 'The amount must be greater than zero'))
         return value
 
     def validate_category(self, value):
         if not value.is_active and not (self.instance and self.instance.category_id == value.id):
-            raise serializers.ValidationError('التصنيف ده مش متاح')
+            raise serializers.ValidationError(
+                self.msg('التصنيف ده مش متاح', 'This category is not active'))
         return value
 
     def validate_work_order(self, value):
         if value is not None and value.status == WorkOrder.Status.CANCELLED:
-            raise serializers.ValidationError('أمر الشغل ده ملغي')
+            raise serializers.ValidationError(
+                self.msg('أمر الشغل ده ملغي', 'This work order is cancelled'))
         return value
 
 
@@ -125,7 +131,8 @@ class ExpenseCategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         obj = self.get_object()
         if obj.expenses.exists():
-            return err('التصنيف عليه مصروفات. وقّفه (غير متاح) بدل ما تحذفه.')
+            return err(request, 'التصنيف عليه مصروفات. وقّفه (غير متاح) بدل ما تحذفه.',
+                'This category has expenses. Deactivate it instead of deleting it.')
         audit.log(request, AuditLog.Action.DELETE, obj, obj.name, object_type='expensecategory',
                   before={'name': obj.name})
         obj.delete()
@@ -186,7 +193,7 @@ class ExpenseDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 # ---------------------------------------------------------------- الموردين
 
-class SupplierSerializer(serializers.ModelSerializer):
+class SupplierSerializer(serializers.ModelSerializer, BilingualMessages):
     balance = serializers.SerializerMethodField()
     purchases_count = serializers.SerializerMethodField()
 
@@ -205,12 +212,14 @@ class SupplierSerializer(serializers.ModelSerializer):
     def validate_name(self, value):
         value = (value or '').strip()
         if not value:
-            raise serializers.ValidationError('اسم المورد مطلوب')
+            raise serializers.ValidationError(
+                self.msg('اسم المورد مطلوب', 'The supplier name is required'))
         dup = Supplier.objects.filter(name__iexact=value)
         if self.instance:
             dup = dup.exclude(pk=self.instance.pk)
         if dup.exists():
-            raise serializers.ValidationError('فيه مورد بنفس الاسم ده')
+            raise serializers.ValidationError(
+                self.msg('فيه مورد بنفس الاسم ده', 'A supplier with that name already exists'))
         return value
 
 
@@ -248,7 +257,8 @@ class SupplierDetailView(generics.RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         obj = self.get_object()
         if obj.purchases.exists() or obj.payments.exists():
-            return err('المورد عنده فواتير شراء. وقّفه (غير متاح) بدل ما تحذفه.')
+            return err(request, 'المورد عنده فواتير شراء. وقّفه (غير متاح) بدل ما تحذفه.',
+                'This supplier has purchase invoices. Deactivate it instead of deleting it.')
         audit.log(request, AuditLog.Action.DELETE, obj, obj.name, object_type='supplier', before={'name': obj.name})
         obj.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -256,7 +266,7 @@ class SupplierDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 # ---------------------------------------------------------------- فواتير الشراء
 
-class PurchaseLineSerializer(serializers.ModelSerializer):
+class PurchaseLineSerializer(serializers.ModelSerializer, BilingualMessages):
     part_name = serializers.CharField(source='part.name_ar', read_only=True)
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     returned_qty = serializers.IntegerField(read_only=True)
@@ -268,16 +278,18 @@ class PurchaseLineSerializer(serializers.ModelSerializer):
 
     def validate_quantity(self, v):
         if v is None or v <= 0:
-            raise serializers.ValidationError('الكمية لازم تكون أكبر من صفر')
+            raise serializers.ValidationError(
+                self.msg('الكمية لازم تكون أكبر من صفر', 'The quantity must be greater than zero'))
         return v
 
     def validate_unit_cost(self, v):
         if v is None or v < 0:
-            raise serializers.ValidationError('سعر الشراء مينفعش يكون بالسالب')
+            raise serializers.ValidationError(
+                self.msg('سعر الشراء مينفعش يكون بالسالب', 'The purchase price cannot be negative'))
         return v
 
 
-class PurchaseSerializer(serializers.ModelSerializer):
+class PurchaseSerializer(serializers.ModelSerializer, BilingualMessages):
     supplier_name = serializers.CharField(source='supplier.name', read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
     lines = PurchaseLineSerializer(many=True)
@@ -306,12 +318,14 @@ class PurchaseSerializer(serializers.ModelSerializer):
 
     def validate_supplier(self, v):
         if not v.is_active and not (self.instance and self.instance.supplier_id == v.id):
-            raise serializers.ValidationError('المورد ده مش متاح')
+            raise serializers.ValidationError(
+                self.msg('المورد ده مش متاح', 'This supplier is not active'))
         return v
 
     def validate_lines(self, lines):
         if not lines:
-            raise serializers.ValidationError('ضيف صنف واحد على الأقل')
+            raise serializers.ValidationError(
+                self.msg('ضيف صنف واحد على الأقل', 'Add at least one item'))
         return lines
 
     def _write_lines(self, purchase, lines):
@@ -377,7 +391,9 @@ class PurchaseDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def update(self, request, *args, **kwargs):
         if self.get_object().status != PurchaseInvoice.Status.DRAFT:
-            return err('فاتورة الشراء اتقفلت للتعديل بعد الاستلام. لو فيه مشكلة سجّل مرتجع للمورد.')
+            return err(request, 'فاتورة الشراء اتقفلت للتعديل بعد الاستلام. لو فيه مشكلة سجّل مرتجع للمورد.',
+                'A purchase invoice is locked for editing once received. If something is wrong, '
+                'record a supplier return.')
         return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
@@ -390,7 +406,8 @@ class PurchaseDetailView(generics.RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         obj = self.get_object()
         if obj.status == PurchaseInvoice.Status.RECEIVED:
-            return err('الفاتورة اتستلمت ومينفعش تتحذف. سجّل مرتجع للمورد.')
+            return err(request, 'الفاتورة اتستلمت ومينفعش تتحذف. سجّل مرتجع للمورد.',
+                'The invoice was received and cannot be deleted. Record a supplier return.')
         audit.log(request, AuditLog.Action.DELETE, obj, obj.number, object_type='purchaseinvoice',
                   before=_purchase_snapshot(obj))
         obj.delete()
@@ -405,10 +422,11 @@ class PurchaseReceiveView(views.APIView):
     def post(self, request, pk):
         purchase = get_object_or_404(PurchaseInvoice.objects.select_for_update(), pk=pk)
         if purchase.status != PurchaseInvoice.Status.DRAFT:
-            return err('الفاتورة دي اتستلمت أو اتلغت قبل كده.')
+            return err(request, 'الفاتورة دي اتستلمت أو اتلغت قبل كده.',
+                'This invoice was already received or cancelled.')
         lines = list(purchase.lines.select_related('part'))
         if not lines:
-            return err('الفاتورة من غير أصناف.')
+            return err(request, 'الفاتورة من غير أصناف.', 'The invoice has no lines.')
         for ln in lines:
             part = Part.objects.select_for_update().get(pk=ln.part_id)
             before = {'stock_qty': part.stock_qty, 'cost_price': str(part.cost_price)}
@@ -439,7 +457,8 @@ class PurchaseCancelView(views.APIView):
     def post(self, request, pk):
         purchase = get_object_or_404(PurchaseInvoice, pk=pk)
         if purchase.status != PurchaseInvoice.Status.DRAFT:
-            return err('الإلغاء للمسودة بس. الفاتورة المستلمة بتتعالج بمرتجع للمورد.')
+            return err(request, 'الإلغاء للمسودة بس. الفاتورة المستلمة بتتعالج بمرتجع للمورد.',
+                'Only a draft can be cancelled. A received invoice is handled with a supplier return.')
         purchase.status = PurchaseInvoice.Status.CANCELLED
         purchase.save(update_fields=['status'])
         audit.log(request, AuditLog.Action.PURCHASE_SAVE, purchase, purchase.number, object_type='purchaseinvoice',
@@ -454,19 +473,22 @@ class PurchasePayView(views.APIView):
     def post(self, request, pk):
         purchase = get_object_or_404(PurchaseInvoice.objects.select_for_update(), pk=pk)
         if purchase.status != PurchaseInvoice.Status.RECEIVED:
-            return err('الدفع بيتسجل بعد استلام الفاتورة.')
+            return err(request, 'الدفع بيتسجل بعد استلام الفاتورة.',
+                'Payments are recorded after the invoice is received.')
         balance = _purchase_qs().get(pk=pk).balance
         if balance <= 0:
-            return err('الفاتورة دي مسددة بالكامل.')
+            return err(request, 'الفاتورة دي مسددة بالكامل.', 'This invoice is already fully paid.')
         raw = request.data.get('amount')
         amount = balance if raw in (None, '') else parse_amount(raw)
         if amount is None or amount <= 0:
-            return err('المبلغ لازم يكون رقم أكبر من صفر.')
+            return err(request, 'المبلغ لازم يكون رقم أكبر من صفر.',
+                'The amount must be a number greater than zero.')
         if amount > balance:
-            return err(f'المبلغ أكبر من المتبقي للمورد ({balance}).')
+            return err(request, f'المبلغ أكبر من المتبقي للمورد ({balance}).',
+                f'The amount is more than the balance owed to the supplier ({balance}).')
         method = request.data.get('method') or 'cash'
         if method not in PayMethod.values:
-            return err('طريقة الدفع غير صحيحة.')
+            return err(request, 'طريقة الدفع غير صحيحة.', 'Invalid payment method.')
         paid_at = parse_date(str(request.data.get('paid_at') or '')) or timezone.localdate()
         pay = SupplierPayment.objects.create(supplier=purchase.supplier, purchase=purchase, amount=amount,
                                              method=method, paid_at=paid_at,
@@ -487,22 +509,26 @@ class PurchaseReturnView(views.APIView):
     def post(self, request, pk):
         purchase = get_object_or_404(PurchaseInvoice.objects.select_for_update(), pk=pk)
         if purchase.status != PurchaseInvoice.Status.RECEIVED:
-            return err('المرتجع بيتسجل على فاتورة مستلمة.')
+            return err(request, 'المرتجع بيتسجل على فاتورة مستلمة.',
+                'A return is recorded on a received invoice.')
         line = purchase.lines.select_related('part').filter(pk=request.data.get('line')).first()
         if line is None:
-            return err('الصنف ده مش في الفاتورة.')
+            return err(request, 'الصنف ده مش في الفاتورة.', 'That item is not on the invoice.')
         try:
             qty = int(request.data.get('quantity') or 0)
         except (TypeError, ValueError):
-            return err('الكمية غير صحيحة.')
+            return err(request, 'الكمية غير صحيحة.', 'Invalid quantity.')
         if qty <= 0:
-            return err('الكمية لازم تكون أكبر من صفر.')
+            return err(request, 'الكمية لازم تكون أكبر من صفر.',
+                'The quantity must be greater than zero.')
         left = line.quantity - line.returned_qty
         if qty > left:
-            return err(f'المتاح للإرجاع من الصنف ده {left} فقط.')
+            return err(request, f'المتاح للإرجاع من الصنف ده {left} فقط.',
+                f'Only {left} of that item can be returned.')
         part = Part.objects.select_for_update().get(pk=line.part_id)
         if part.stock_qty < qty:
-            return err(f'رصيد المخزن {part.stock_qty} بس، مينفعش نرجّع {qty}.')
+            return err(request, f'رصيد المخزن {part.stock_qty} بس، مينفعش نرجّع {qty}.',
+                f'Stock is only {part.stock_qty}, so {qty} cannot be returned.')
         before = {'stock_qty': part.stock_qty}
         part.stock_qty -= qty
         part.save(update_fields=['stock_qty'])
@@ -654,7 +680,7 @@ class FinancialReportView(views.APIView):
     def get(self, request):
         granularity = request.query_params.get('granularity', 'day')
         if granularity not in ('day', 'month'):
-            return err('التجميع لازم يكون day أو month')
+            return err(request, 'التجميع لازم يكون day أو month', 'Grouping must be day or month')
         d_from, d_to = _range(request, 30)
         month = request.query_params.get('month')
         if month:
@@ -663,12 +689,12 @@ class FinancialReportView(views.APIView):
                 d_from = date(y, m, 1)
                 d_to = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1))
             except (ValueError, TypeError):
-                return err('الشهر لازم يكون بالشكل YYYY-MM')
+                return err(request, 'الشهر لازم يكون بالشكل YYYY-MM', 'The month must be in YYYY-MM format')
             granularity = 'day'
         if d_from > d_to:
-            return err('تاريخ البداية بعد النهاية')
+            return err(request, 'تاريخ البداية بعد النهاية', 'The start date is after the end date')
         if (d_to - d_from).days > 800:
-            return err('الفترة طويلة أوي')
+            return err(request, 'الفترة طويلة أوي', 'The range is too long')
         return Response(build_report(d_from, d_to, granularity))
 
 

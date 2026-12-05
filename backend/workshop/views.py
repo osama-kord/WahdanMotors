@@ -12,6 +12,7 @@ from bookings.models import Booking
 from audit import logger as audit
 from audit.mixins import AuditDeleteMixin
 from audit.models import AuditLog
+from common.i18n import tr
 from common.permissions import IsAdminUser, IsStaffUser
 
 from .availability import slots_for
@@ -32,7 +33,8 @@ class AvailabilityView(views.APIView):
         try:
             day = date.fromisoformat(raw)
         except (TypeError, ValueError):
-            return Response({'detail': 'تاريخ غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'تاريخ غير صحيح', 'Invalid date')},
+                            status=status.HTTP_400_BAD_REQUEST)
         s = WorkshopSettings.get_solo()
         span = s.hours_for(day.weekday())
         row = s.get_hours()[day.weekday()]
@@ -71,7 +73,10 @@ class VehicleDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView)
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
-            return Response({'detail': 'مش ممكن نحذف العربية لأن عليها أوامر شغل مسجلة.'},
+            return Response({'detail': tr(request,
+                                          'مش ممكن نحذف العربية لأن عليها أوامر شغل مسجلة.',
+                                          'This vehicle has work orders on record, so it cannot be '
+                                          'deleted.')},
                             status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -144,9 +149,13 @@ class PartListCreateView(generics.ListCreateAPIView):
         try:
             opening = int(self.request.data.get('stock_qty') or 0)
         except (TypeError, ValueError):
-            raise ValidationError({'stock_qty': 'الرصيد الافتتاحي لازم يكون رقم صحيح'})
+            raise ValidationError({'stock_qty': tr(
+                self.request, 'الرصيد الافتتاحي لازم يكون رقم صحيح',
+                'The opening stock must be a whole number')})
         if opening < 0:
-            raise ValidationError({'stock_qty': 'الرصيد الافتتاحي مينفعش يكون بالسالب'})
+            raise ValidationError({'stock_qty': tr(
+                self.request, 'الرصيد الافتتاحي مينفعش يكون بالسالب',
+                'The opening stock cannot be negative')})
         part = serializer.save()
         if opening > 0:
             part.stock_qty = opening
@@ -176,8 +185,12 @@ class PartDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
 
     def update(self, request, *args, **kwargs):
         if 'stock_qty' in request.data:
-            return Response({'detail': 'الرصيد مابيتعدلش من هنا. سجّل حركة مخزن (إضافة أو صرف أو جرد) '
-                                       'عشان يفضل مسجل مين غيّر الرصيد وليه.'},
+            return Response({'detail': tr(
+                request,
+                'الرصيد مابيتعدلش من هنا. سجّل حركة مخزن (إضافة أو صرف أو جرد) '
+                'عشان يفضل مسجل مين غيّر الرصيد وليه.',
+                'The stock is not edited here. Record a stock movement (in, out or count) so who '
+                'changed the stock and why stays on record.')},
                             status=status.HTTP_400_BAD_REQUEST)
         return super().update(request, *args, **kwargs)
 
@@ -185,8 +198,12 @@ class PartDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
-            return Response({'detail': 'مش ممكن نحذف القطعة دي لأنها مصروفة على أوامر شغل. '
-                                       'خليها غير متاحة بدل ما تحذفها.'},
+            return Response({'detail': tr(
+                request,
+                'مش ممكن نحذف القطعة دي لأنها مصروفة على أوامر شغل. '
+                'خليها غير متاحة بدل ما تحذفها.',
+                'This part is used on work orders, so it cannot be deleted. Make it inactive '
+                'instead of deleting it.')},
                             status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -198,20 +215,26 @@ class PartAdjustView(views.APIView):
         part = get_object_or_404(Part, pk=pk)
         kind = request.data.get('kind')
         if kind not in StockMovement.Kind.values:
-            return Response({'detail': 'نوع الحركة غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'نوع الحركة غير صحيح', 'Invalid movement type')},
+                            status=status.HTTP_400_BAD_REQUEST)
         try:
             qty = int(request.data.get('quantity') or 0)
         except (TypeError, ValueError):
-            return Response({'detail': 'الكمية غير صحيحة'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'الكمية غير صحيحة', 'Invalid quantity')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if qty <= 0:
-            return Response({'detail': 'الكمية لازم تكون أكبر من صفر'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'الكمية لازم تكون أكبر من صفر',
+                                          'The quantity must be greater than zero')},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         stock_before = part.stock_qty
         if kind == StockMovement.Kind.IN:
             part.stock_qty += qty
         elif kind == StockMovement.Kind.OUT:
             if part.stock_qty < qty:
-                return Response({'detail': f'الرصيد المتاح {part.stock_qty} فقط'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'detail': tr(request, f'الرصيد المتاح {part.stock_qty} فقط',
+                                              f'Only {part.stock_qty} left in stock')},
+                            status=status.HTTP_400_BAD_REQUEST)
             part.stock_qty -= qty
         else:  # adjust = الرصيد الفعلي بعد الجرد
             part.stock_qty = qty
@@ -264,13 +287,22 @@ class WorkOrderListCreateView(generics.ListCreateAPIView):
         return qs
 
 
-WORK_ORDER_LOCKED_MSG = ('أمر الشغل ده اتسلّم للعميل، فبنوده وقطعه وإجمالياته اتقفلت. '
-                         'لو فيه تعديل لازم اعمل أمر شغل جديد.')
+def work_order_locked(request):
+    return tr(request,
+              'أمر الشغل ده اتسلّم للعميل، فبنوده وقطعه وإجمالياته اتقفلت. '
+              'لو فيه تعديل لازم اعمل أمر شغل جديد.',
+              'This work order was delivered to the customer, so its lines, parts and totals are '
+              'locked. If something needs changing, create a new work order.')
 
 
-NEEDS_APPROVAL_MSG = ('أمر الشغل ده عليه مقايسة، ومينفعش يتضاف عليه شغل أو قطع من برّه المقايسة. '
-                      'اعمل نسخة جديدة من المقايسة، ضيف فيها البند، وخلّي العميل يوافق عليه '
-                      'وبعدها نفّذ البنود المعتمدة.')
+def needs_approval(request):
+    return tr(request,
+              'أمر الشغل ده عليه مقايسة، ومينفعش يتضاف عليه شغل أو قطع من برّه المقايسة. '
+              'اعمل نسخة جديدة من المقايسة، ضيف فيها البند، وخلّي العميل يوافق عليه '
+              'وبعدها نفّذ البنود المعتمدة.',
+              'This work order has a quotation, so work or parts cannot be added outside that '
+              'quotation. Create a new version of the quotation, add the line to it, get the '
+              'customer to approve it, then apply the approved lines.')
 
 
 def work_order_needs_approval(pk):
@@ -294,7 +326,7 @@ class WorkOrderDetailView(generics.RetrieveUpdateAPIView):
     def update(self, request, *args, **kwargs):
         order = self.get_object()
         if order.status == WorkOrder.Status.DELIVERED and any(k not in ('status', 'notes') for k in request.data):
-            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': work_order_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
@@ -315,9 +347,9 @@ class WorkOrderItemListCreateView(generics.ListCreateAPIView):
 
     def create(self, request, *args, **kwargs):
         if work_order_is_delivered(self.kwargs['pk']):
-            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': work_order_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         if work_order_needs_approval(self.kwargs['pk']):
-            return Response({'detail': NEEDS_APPROVAL_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': needs_approval(request)}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
 
@@ -335,7 +367,7 @@ class WorkOrderItemDetailView(AuditDeleteMixin, generics.DestroyAPIView):
 
     def destroy(self, request, *args, **kwargs):
         if work_order_is_delivered(self.kwargs['pk']):
-            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': work_order_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         return super().destroy(request, *args, **kwargs)
 
 
@@ -349,9 +381,9 @@ class WorkOrderPartListCreateView(generics.ListCreateAPIView):
 
     def create(self, request, *args, **kwargs):
         if work_order_is_delivered(self.kwargs['pk']):
-            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': work_order_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         if work_order_needs_approval(self.kwargs['pk']):
-            return Response({'detail': NEEDS_APPROVAL_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': needs_approval(request)}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
@@ -376,7 +408,7 @@ class WorkOrderPartDetailView(views.APIView):
 
     def delete(self, request, pk, usage_id):
         if work_order_is_delivered(pk):
-            return Response({'detail': WORK_ORDER_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': work_order_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         usage = get_object_or_404(PartUsage.objects.select_related('part', 'work_order'), pk=usage_id, work_order_id=pk)
         part = usage.part
         if usage.customer_supplied:
@@ -406,7 +438,10 @@ class WorkOrderInvoiceView(views.APIView):
         wo = get_object_or_404(WorkOrder.objects.prefetch_related('items', 'part_usages__part'), pk=pk)
         existing = wo.invoices.first()
         if existing:
-            return Response({'detail': f'فيه فاتورة بالفعل لأمر الشغل ده: {existing.number}'},
+            return Response({'detail': tr(request,
+                                              f'فيه فاتورة بالفعل لأمر الشغل ده: {existing.number}',
+                                              f'This work order already has an invoice: '
+                                              f'{existing.number}')},
                             status=status.HTTP_400_BAD_REQUEST)
 
         items = list(wo.items.all())
@@ -415,9 +450,14 @@ class WorkOrderInvoiceView(views.APIView):
 
         # أمر شغل ملغي من غير أي بند: مفيش حاجة تتحسب، فالفاتورة هتطلع فاضية
         if wo.status == WorkOrder.Status.CANCELLED and not items and not usages:
-            return Response({'detail': 'أمر الشغل ده ملغي ومفيهوش أي بنود (أجرة أو قطع غيار)، '
-                                       'فمفيش حاجة تتحسب على العميل. ضيف بند أجرة الأول لو فيه '
-                                       'رسم تشخيص مثلًا، وبعدها اعمل الفاتورة.'},
+            return Response({'detail': tr(
+                request,
+                'أمر الشغل ده ملغي ومفيهوش أي بنود (أجرة أو قطع غيار)، '
+                'فمفيش حاجة تتحسب على العميل. ضيف بند أجرة الأول لو فيه '
+                'رسم تشخيص مثلًا، وبعدها اعمل الفاتورة.',
+                'This work order is cancelled and has no lines (labour or parts), so there is '
+                'nothing to bill the customer. Add a labour line first if there is a diagnosis '
+                'fee, then create the invoice.')},
                             status=status.HTTP_400_BAD_REQUEST)
 
         from .quotations import active_quotation
@@ -434,8 +474,12 @@ class WorkOrderInvoiceView(views.APIView):
         return Response(InvoiceSerializer(invoice).data, status=status.HTTP_201_CREATED)
 
 
-INVOICE_LOCKED_MSG = ('بنود الفاتورة اتقفلت بعد ما اتعلّمت مرسلة أو مدفوعة أو ملغية. '
-                      'لو لازم تعدّل، رجّعها مسودة الأول (لو مفيش دفعات عليها).')
+def invoice_locked(request):
+    return tr(request,
+              'بنود الفاتورة اتقفلت بعد ما اتعلّمت مرسلة أو مدفوعة أو ملغية. '
+              'لو لازم تعدّل، رجّعها مسودة الأول (لو مفيش دفعات عليها).',
+              'The invoice lines are locked once it is marked sent, paid or void. If you must '
+              'change it, set it back to draft first (when no payments are recorded on it).')
 
 
 class InvoiceListCreateView(generics.ListCreateAPIView):
@@ -461,24 +505,39 @@ class InvoiceDetailView(generics.RetrieveUpdateAPIView):
 
     def update(self, request, *args, **kwargs):
         if 'amount_paid' in request.data:
-            return Response({'detail': 'المدفوع بيتحسب من الدفعات المسجلة على الفاتورة، '
-                                       'فمينفعش يتكتب هنا. سجّل دفعة من زرار "تسجيل دفع".'},
+            return Response({'detail': tr(
+                request,
+                'المدفوع بيتحسب من الدفعات المسجلة على الفاتورة، '
+                'فمينفعش يتكتب هنا. سجّل دفعة من زرار "تسجيل دفع".',
+                'The paid amount comes from the payments recorded on the invoice, so it cannot be '
+                'typed here. Record a payment with the "Record payment" button.')},
                             status=status.HTTP_400_BAD_REQUEST)
         invoice = self.get_object()
         if invoice.status != Invoice.Status.DRAFT and any(
                 k in request.data for k in ('tax_rate', 'discount', 'customer', 'vehicle', 'work_order')):
-            return Response({'detail': INVOICE_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': invoice_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         new_status = request.data.get('status')
         if new_status == Invoice.Status.SENT and not invoice.lines.exists():
-            return Response({'detail': 'الفاتورة فاضية. ضيف بند واحد على الأقل قبل ما تعلّمها مرسلة.'},
+            return Response({'detail': tr(
+                request,
+                'الفاتورة فاضية. ضيف بند واحد على الأقل قبل ما تعلّمها مرسلة.',
+                'The invoice is empty. Add at least one line before marking it sent.')},
                             status=status.HTTP_400_BAD_REQUEST)
         if new_status in (Invoice.Status.VOID, Invoice.Status.DRAFT) and invoice.recorded_payments() > 0:
-            msg = ('الفاتورة دي عليها دفعات مسجلة، فمينفعش تتلغي.'
-                   if new_status == Invoice.Status.VOID else
-                   'الفاتورة دي عليها دفعات مسجلة، فمينفعش ترجع مسودة.')
+            msg = tr(
+                request,
+                'الفاتورة دي عليها دفعات مسجلة، فمينفعش تتلغي.'
+                if new_status == Invoice.Status.VOID else
+                'الفاتورة دي عليها دفعات مسجلة، فمينفعش ترجع مسودة.',
+                'This invoice has recorded payments, so it cannot be voided.'
+                if new_status == Invoice.Status.VOID else
+                'This invoice has recorded payments, so it cannot go back to draft.')
             return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
         if new_status == Invoice.Status.DRAFT and invoice.status in (Invoice.Status.PAID, Invoice.Status.VOID):
-            return Response({'detail': 'الفاتورة المدفوعة أو الملغية مينفعش ترجع مسودة.'},
+            return Response({'detail': tr(
+                request,
+                'الفاتورة المدفوعة أو الملغية مينفعش ترجع مسودة.',
+                'A paid or void invoice cannot go back to draft.')},
                             status=status.HTTP_400_BAD_REQUEST)
         return super().update(request, *args, **kwargs)
 
@@ -494,7 +553,7 @@ class InvoiceLineListCreateView(generics.ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         invoice = get_object_or_404(Invoice, pk=self.kwargs['pk'])
         if invoice.status != Invoice.Status.DRAFT:
-            return Response({'detail': INVOICE_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': invoice_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
 
@@ -513,7 +572,7 @@ class InvoiceLineDetailView(AuditDeleteMixin, generics.DestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         line = self.get_object()
         if line.invoice.status != Invoice.Status.DRAFT:
-            return Response({'detail': INVOICE_LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': invoice_locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         return super().destroy(request, *args, **kwargs)
 
 
@@ -524,31 +583,44 @@ class InvoicePayView(views.APIView):
     def post(self, request, pk):
         invoice = get_object_or_404(Invoice.objects.prefetch_related('lines', 'payments'), pk=pk)
         if invoice.status == Invoice.Status.VOID:
-            return Response({'detail': 'الفاتورة دي ملغية، مينفعش يتسجل عليها دفع'},
+            return Response({'detail': tr(request, 'الفاتورة دي ملغية، مينفعش يتسجل عليها دفع',
+                                          'This invoice is void, so no payment can be recorded on it')},
                             status=status.HTTP_400_BAD_REQUEST)
         if invoice.status == Invoice.Status.DRAFT:
-            return Response({'detail': 'الفاتورة لسه مسودة. علّمها مرسلة الأول وبعدها سجّل الدفع'},
+            return Response({'detail': tr(
+                request,
+                'الفاتورة لسه مسودة. علّمها مرسلة الأول وبعدها سجّل الدفع',
+                'The invoice is still a draft. Mark it sent first, then record the payment')},
                             status=status.HTTP_400_BAD_REQUEST)
         balance = invoice.balance
         if balance <= 0:
-            return Response({'detail': 'الفاتورة مدفوعة بالكامل بالفعل'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'الفاتورة مدفوعة بالكامل بالفعل',
+                                          'The invoice is already fully paid')},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         raw = request.data.get('amount')
         try:
             amount = balance if raw in (None, '') else Decimal(str(raw))
         except (InvalidOperation, TypeError, ValueError):
-            return Response({'detail': 'المبلغ غير صحيح'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'المبلغ غير صحيح', 'Invalid amount')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if amount <= 0:
-            return Response({'detail': 'المبلغ لازم يكون أكبر من صفر'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'المبلغ لازم يكون أكبر من صفر',
+                                          'The amount must be greater than zero')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if amount > balance:
-            return Response({'detail': f'المبلغ أكبر من المتبقي على الفاتورة ({balance})'},
+            return Response({'detail': tr(request,
+                                              f'المبلغ أكبر من المتبقي على الفاتورة ({balance})',
+                                              f'The amount is more than the balance left on the '
+                                              f'invoice ({balance})')},
                             status=status.HTTP_400_BAD_REQUEST)
 
         paid_before = invoice.amount_paid
         status_before = invoice.status
         method = request.data.get('method') or 'cash'
         if method not in PayMethod.values:
-            return Response({'detail': 'طريقة الدفع غير صحيحة'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'طريقة الدفع غير صحيحة', 'Invalid payment method')},
+                            status=status.HTTP_400_BAD_REQUEST)
         InvoicePayment.objects.create(invoice=invoice, amount=amount.quantize(Decimal('0.01')), method=method,
                                       note=str(request.data.get('note') or '')[:200])
         invoice.recalc_amount_paid()
@@ -567,9 +639,13 @@ class InvoicePaymentReverseView(views.APIView):
         invoice = get_object_or_404(Invoice.objects.prefetch_related('lines', 'payments'), pk=pk)
         payment = get_object_or_404(InvoicePayment, pk=payment_id, invoice=invoice)
         if payment.amount <= 0 or payment.reversal_of_id:
-            return Response({'detail': 'ده قيد عكسي بالفعل، مينفعش يتعكس.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'ده قيد عكسي بالفعل، مينفعش يتعكس.',
+                                          'This is already a reversal entry, so it cannot be reversed.')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if hasattr(payment, 'reversed_by'):
-            return Response({'detail': 'الدفعة دي اتعكست قبل كده.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'الدفعة دي اتعكست قبل كده.',
+                                          'This payment was already reversed.')},
+                            status=status.HTTP_400_BAD_REQUEST)
         reason = str(request.data.get('note') or '').strip()[:120]
         note = f'عكس دفعة #{payment.id}' + (f': {reason}' if reason else '')
         paid_before, status_before = invoice.amount_paid, invoice.status
@@ -704,7 +780,7 @@ class WorkshopStatsView(views.APIView):
                 parts_cost += u.cost_total
                 parts[u.part.name_ar]['quantity'] += u.quantity
                 parts[u.part.name_ar]['revenue'] += u.total
-            tech = (wo.technician or '').strip() or 'من غير فني'
+            tech = (wo.technician or '').strip() or tr(request, 'من غير فني', 'No technician')
             techs[tech]['orders'] += 1
             techs[tech]['revenue'] += rev
             techs[tech]['seconds'] += (wo.closed_at - wo.opened_at).total_seconds()
@@ -788,10 +864,11 @@ class WorkshopSettingsView(views.APIView):
                 try:
                     value = int(data[field])
                 except (TypeError, ValueError):
-                    errors[field] = 'لازم رقم صحيح'
+                    errors[field] = tr(request, 'لازم رقم صحيح', 'Must be a whole number')
                     continue
                 if not (low <= value <= high):
-                    errors[field] = f'القيمة لازم تكون بين {low} و {high}'
+                    errors[field] = tr(request, f'القيمة لازم تكون بين {low} و {high}',
+                                       f'The value must be between {low} and {high}')
                 else:
                     numbers[field] = value
 
@@ -804,7 +881,8 @@ class WorkshopSettingsView(views.APIView):
                     if isinstance(r, dict) and isinstance(r.get('day'), int) and 0 <= r['day'] <= 6:
                         rows[r['day']] = r
             if len(rows) != 7:
-                errors['hours'] = 'مواعيد العمل لازم تغطي الأيام السبعة'
+                errors['hours'] = tr(request, 'مواعيد العمل لازم تغطي الأيام السبعة',
+                                     'Working hours must cover all seven days')
             else:
                 hours = []
                 for d in range(7):
@@ -812,15 +890,18 @@ class WorkshopSettingsView(views.APIView):
                     open_, close = str(rows[d].get('open') or ''), str(rows[d].get('close') or '')
                     if not closed:
                         if not (TIME_RE.match(open_) and TIME_RE.match(close)):
-                            errors['hours'] = 'صيغة الوقت غلط، استخدم HH:MM'
+                            errors['hours'] = tr(request, 'صيغة الوقت غلط، استخدم HH:MM',
+                                                 'Wrong time format, use HH:MM')
                             break
                         if open_ >= close:
-                            errors['hours'] = 'وقت الفتح لازم يكون قبل وقت الإغلاق'
+                            errors['hours'] = tr(request, 'وقت الفتح لازم يكون قبل وقت الإغلاق',
+                                                 'Opening time must be before closing time')
                             break
                     hours.append({'day': d, 'closed': closed, 'open': open_ or '09:00', 'close': close or '18:00'})
                 if hours is not None and 'hours' not in errors:
                     if all(r['closed'] for r in hours):
-                        errors['hours'] = 'اختار يوم عمل واحد على الأقل'
+                        errors['hours'] = tr(request, 'اختار يوم عمل واحد على الأقل',
+                                             'Pick at least one working day')
                     else:
                         slot = numbers.get('slot_minutes', s.slot_minutes)
                         for r in hours:
@@ -829,7 +910,9 @@ class WorkshopSettingsView(views.APIView):
                             h1, m1 = r['open'].split(':')
                             h2, m2 = r['close'].split(':')
                             if (int(h2) * 60 + int(m2)) - (int(h1) * 60 + int(m1)) < slot:
-                                errors['slot_minutes'] = 'مدة الميعاد أطول من يوم العمل كله'
+                                errors['slot_minutes'] = tr(
+                                    request, 'مدة الميعاد أطول من يوم العمل كله',
+                                    'The slot length is longer than the whole working day')
                                 break
         if hours is None and 'slot_minutes' in numbers:
             for r in s.get_hours():
@@ -838,7 +921,9 @@ class WorkshopSettingsView(views.APIView):
                 h1, m1 = r['open'].split(':')
                 h2, m2 = r['close'].split(':')
                 if (int(h2) * 60 + int(m2)) - (int(h1) * 60 + int(m1)) < numbers['slot_minutes']:
-                    errors['slot_minutes'] = 'مدة الميعاد أطول من يوم العمل كله'
+                    errors['slot_minutes'] = tr(
+                        request, 'مدة الميعاد أطول من يوم العمل كله',
+                        'The slot length is longer than the whole working day')
                     break
 
         if errors:
@@ -863,9 +948,12 @@ class PublicInvoiceView(views.APIView):
             public_token=token,
         )
         if invoice.status == Invoice.Status.VOID:
-            return Response({'detail': 'الفاتورة دي ملغية'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'detail': tr(request, 'الفاتورة دي ملغية', 'This invoice is void')},
+                            status=status.HTTP_404_NOT_FOUND)
         if invoice.status == Invoice.Status.DRAFT:
-            return Response({'detail': 'الفاتورة دي لسه مسودة ومتبعتتش للعميل'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'detail': tr(request, 'الفاتورة دي لسه مسودة ومتبعتتش للعميل',
+                                          'This invoice is still a draft and was not sent to the '
+                                          'customer')}, status=status.HTTP_404_NOT_FOUND)
         return Response({
             'number': invoice.number,
             'issued_at': invoice.issued_at,

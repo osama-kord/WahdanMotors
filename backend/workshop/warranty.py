@@ -7,16 +7,17 @@ from rest_framework.response import Response
 
 from audit import logger as audit
 from audit.models import AuditLog
+from common.i18n import BilingualMessages, tr
 from common.permissions import IsAdminUser, IsStaffUser
 
 from .models import Warranty, WarrantyClaim, WorkOrder
 
 
-def err(msg):
-    return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
+def err(request, ar, en):
+    return Response({'detail': tr(request, ar, en)}, status=status.HTTP_400_BAD_REQUEST)
 
 
-class WarrantySerializer(serializers.ModelSerializer):
+class WarrantySerializer(serializers.ModelSerializer, BilingualMessages):
     work_order_number = serializers.CharField(source='work_order.number', read_only=True)
     customer_name = serializers.CharField(source='work_order.customer.name', read_only=True)
     vehicle_label = serializers.CharField(source='work_order.vehicle.label', read_only=True, default='')
@@ -38,7 +39,8 @@ class WarrantySerializer(serializers.ModelSerializer):
     def validate_end_date(self, value):
         inst = self.instance
         if inst and value < inst.start_date:
-            raise serializers.ValidationError('نهاية الضمان قبل بدايته')
+            raise serializers.ValidationError(
+                self.msg('نهاية الضمان قبل بدايته', 'The warranty ends before it starts'))
         return value
 
 
@@ -137,27 +139,35 @@ class LinkOriginView(views.APIView):
     def post(self, request, pk):
         wo = get_object_or_404(WorkOrder, pk=pk)
         if wo.status in (WorkOrder.Status.DELIVERED, WorkOrder.Status.CANCELLED):
-            return err('أمر الشغل ده مقفول.')
+            return err(request, 'أمر الشغل ده مقفول.',
+            'This work order is closed.')
         raw = request.data.get('origin')
         before = {'origin': wo.origin_work_order.number if wo.origin_work_order_id else None}
         if raw in (None, '', 0):
             if wo.warranty_claims.exists():
-                return err('عليه مطالبة ضمان، مينفعش تفصله عن الأمر الأصلي.')
+                return err(request, 'عليه مطالبة ضمان، مينفعش تفصله عن الأمر الأصلي.',
+            'It has a warranty claim, so it cannot be detached from the original order.')
             wo.origin_work_order = None
         else:
             origin = WorkOrder.objects.filter(pk=raw).first()
             if origin is None:
-                return err('أمر الشغل الأصلي مش موجود.')
+                return err(request, 'أمر الشغل الأصلي مش موجود.',
+            'The original work order was not found.')
             if origin.pk == wo.pk:
-                return err('مينفعش تربط الأمر بنفسه.')
+                return err(request, 'مينفعش تربط الأمر بنفسه.',
+            'A work order cannot be linked to itself.')
             if origin.customer_id != wo.customer_id:
-                return err('الأمر الأصلي لازم يكون لنفس العميل.')
+                return err(request, 'الأمر الأصلي لازم يكون لنفس العميل.',
+            'The original order must belong to the same customer.')
             if origin.status != WorkOrder.Status.DELIVERED:
-                return err('الأمر الأصلي لازم يكون اتسلّم (الضمان بيبدأ من التسليم).')
+                return err(request, 'الأمر الأصلي لازم يكون اتسلّم (الضمان بيبدأ من التسليم).',
+            'The original order must be delivered (the warranty starts at delivery).')
             if origin.opened_at > wo.opened_at:
-                return err('الأمر الأصلي لازم يكون أقدم من الشكوى الجديدة.')
+                return err(request, 'الأمر الأصلي لازم يكون أقدم من الشكوى الجديدة.',
+            'The original order must be older than the new claim.')
             if wo.warranty_claims.exclude(warranty__work_order=origin).exists():
-                return err('فيه مطالبة ضمان على أمر أصلي تاني.')
+                return err(request, 'فيه مطالبة ضمان على أمر أصلي تاني.',
+            'There is a warranty claim on a different original order.')
             wo.origin_work_order = origin
         wo.save(update_fields=['origin_work_order'])
         audit.log(request, AuditLog.Action.WARRANTY_LINK, wo, wo.number, object_type='workorder', before=before,
@@ -172,14 +182,18 @@ class ClaimCreateView(views.APIView):
     def post(self, request, pk):
         wo = get_object_or_404(WorkOrder.objects.select_related('origin_work_order'), pk=pk)
         if wo.origin_work_order_id is None:
-            return err('اربط الشكوى بأمر الشغل السابق الأول.')
+            return err(request, 'اربط الشكوى بأمر الشغل السابق الأول.',
+            'Link the claim to the earlier work order first.')
         if wo.status == WorkOrder.Status.CANCELLED:
-            return err('أمر الشغل ده ملغي.')
+            return err(request, 'أمر الشغل ده ملغي.',
+            'This work order is cancelled.')
         warranty = wo.origin_work_order.warranties.filter(pk=request.data.get('warranty')).first()
         if warranty is None:
-            return err('الضمان ده مش تابع لأمر الشغل الأصلي.')
+            return err(request, 'الضمان ده مش تابع لأمر الشغل الأصلي.',
+            'This warranty does not belong to the original work order.')
         if wo.warranty_claims.filter(warranty=warranty).exclude(decision='rejected').exists():
-            return err('فيه مطالبة على الضمان ده بالفعل.')
+            return err(request, 'فيه مطالبة على الضمان ده بالفعل.',
+            'This warranty already has a claim.')
         ref = timezone.localdate(wo.opened_at)
         claim = WarrantyClaim.objects.create(
             work_order=wo, warranty=warranty, complaint=str(request.data.get('complaint') or '')[:1000],
@@ -210,16 +224,21 @@ class ClaimDecideView(views.APIView):
         claim = get_object_or_404(WarrantyClaim.objects.select_related('work_order', 'warranty__work_order'), pk=pk)
         decision = request.data.get('decision')
         if decision not in ('accepted', 'rejected'):
-            return err('القرار لازم يكون مقبول أو مرفوض.')
+            return err(request, 'القرار لازم يكون مقبول أو مرفوض.',
+            'The decision must be accept or reject.')
         reason = str(request.data.get('reason') or '').strip()
         if decision == 'rejected' and not reason:
-            return err('اكتب سبب الرفض.')
+            return err(request, 'اكتب سبب الرفض.',
+            'Write the reason for the rejection.')
         if decision == 'accepted' and not claim.within_warranty and not reason:
-            return err('الضمان كان منتهي وقت الشكوى. اكتب سبب القبول (استثناء).')
+            return err(request, 'الضمان كان منتهي وقت الشكوى. اكتب سبب القبول (استثناء).',
+            'The warranty had expired when the claim came in. Write the reason for accepting it (exception).')
         if claim.decision != 'pending':
-            return err('اتقرر في المطالبة دي قبل كده.')
+            return err(request, 'اتقرر في المطالبة دي قبل كده.',
+            'This claim was already decided.')
         if claim.work_order.status == WorkOrder.Status.CANCELLED:
-            return err('أمر الشغل ملغي.')
+            return err(request, 'أمر الشغل ملغي.',
+            'The work order is cancelled.')
         before = {'decision': claim.decision}
         claim.decision, claim.reason = decision, reason
         claim.decided_by, claim.decided_at = request.user, timezone.now()

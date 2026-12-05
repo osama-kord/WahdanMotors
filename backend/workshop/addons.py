@@ -9,7 +9,18 @@ from rest_framework.response import Response
 
 from audit import logger as audit
 from audit.models import AuditLog
+from common.i18n import tr
 from common.permissions import IsAdminUser, IsStaffUser
+
+ADDONS_EN = {
+    'quotations': 'Quotations',
+    'inspections': 'Inspections & diagnosis',
+    'technicians': 'Technicians, tasks & quality review',
+    'accounting': 'Accounts, purchases & profit',
+    'warranty': 'Warranty & after-sales',
+    'stats': 'Statistics',
+    'audit': 'Audit log',
+}
 
 ADDONS = {
     'quotations': ('addon_quotations', 'المقايسات'),
@@ -58,7 +69,10 @@ class AddonGateMiddleware:
                 if rx.match(request.path):
                     if not enabled(key):
                         return JsonResponse(
-                            {'detail': f'إضافة «{ADDONS[key][1]}» مقفولة. شغّلها من الإعدادات الأول.',
+                            {'detail': tr(
+                                request,
+                                f'إضافة «{ADDONS[key][1]}» مقفولة. شغّلها من الإعدادات الأول.',
+                                f'The “{ADDONS_EN[key]}” add-on is off. Turn it on from Settings first.'),
                              'addon': key}, status=403, json_dumps_params={'ensure_ascii': False})
                     break
         return self.get_response(request)
@@ -77,10 +91,15 @@ class AddonsView(views.APIView):
         from .models import WorkshopSettings
         data = request.data.get('addons', request.data)
         if not isinstance(data, dict) or not data:
-            return Response({'detail': 'ابعت الإضافات اللي عايز تغيّرها'}, status=http.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'ابعت الإضافات اللي عايز تغيّرها',
+                                          'Send the add-ons you want to change')},
+                            status=http.HTTP_400_BAD_REQUEST)
         bad = [k for k in data if k not in ADDONS]
         if bad or any(not isinstance(v, bool) for v in data.values()):
-            return Response({'detail': 'إضافة غير معروفة أو قيمة مش صحيحة (لازم تشغيل أو إيقاف)'},
+            return Response({'detail': tr(
+                request,
+                'إضافة غير معروفة أو قيمة مش صحيحة (لازم تشغيل أو إيقاف)',
+                'Unknown add-on or invalid value (must be on or off)')},
                             status=http.HTTP_400_BAD_REQUEST)
         s = WorkshopSettings.get_solo()
         for key, value in data.items():

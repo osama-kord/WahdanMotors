@@ -58,12 +58,25 @@ export default function RemindersPanel() {
     load()
   }, [load])
 
-  const reminderMsg = (c) =>
-    t('reminders.msg', {
+  // التذكير بيروح للعميل. لو اسم العميل أو بيانات العربية عربي، الرسالة تطلع عربي
+  // حتى لو الواجهة إنجليزي — عشان ما تبقاش نص إنجليزي ونص عربي.
+  const arabicData = (c) => /[\u0600-\u06FF]/.test(`${c.name || ''} ${c.car || ''}`)
+  const prettyDate = (iso) => {
+    const [y, m, d] = iso.split('-')
+    return y && m && d ? `${d}/${m}/${y}` : iso
+  }
+  const reminderMsg = (c) => {
+    const lng = arabicData(c) || isAr ? 'ar' : 'en'
+    const car = (c.car || '').trim()
+    const opts = {
+      lng,
       name: c.name,
-      car: c.car || '—',
-      date: c.next_maintenance_date || '—',
-    })
+      car: car ? t('reminders.msgCar', { car, lng }) : t('reminders.msgNoCar', { lng }),
+    }
+    return c.next_maintenance_date
+      ? t('reminders.msgDate', { ...opts, date: prettyDate(c.next_maintenance_date) })
+      : t('reminders.msgKm', opts)
+  }
 
   return (
     <div>
@@ -98,7 +111,7 @@ export default function RemindersPanel() {
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              {c.car}
+              {c.car || t('reminders.noCar')}
             </p>
             <p className="mt-2 text-sm">
               {t('reminders.dueDate')}:{' '}
