@@ -50,6 +50,8 @@ class ExpenseCategorySerializer(serializers.ModelSerializer, BilingualMessages):
         model = ExpenseCategory
         fields = ['id', 'name', 'is_active', 'expenses_count']
         read_only_fields = ['id']
+        # التكرار بيتشيك عليه validate_name برسالة واضحة، مش رسالة DRF التقنية
+        extra_kwargs = {'name': {'validators': []}}
 
     def get_expenses_count(self, obj):
         return obj.expenses.count()

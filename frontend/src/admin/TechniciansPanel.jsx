@@ -22,7 +22,7 @@ const T = {
     edit: 'تعديل', open: 'مهام مفتوحة', overdue: 'متأخرة', overdueTitle: 'المهام المتأخرة', noOverdue: 'مفيش مهام متأخرة',
     productivity: 'الإنتاجية', from: 'من', to: 'إلى', done: 'خلصت', avg: 'متوسط الوقت (دقيقة)', onTime: 'في الميعاد',
     late: 'متأخر', adminOnly: 'الإنتاجية للمدير بس', empty: 'مفيش فنيين لسه', error: 'حصلت مشكلة، جرّب تاني', wo: 'أمر', due: 'الموعد',
-    delete: 'حذف', cancel: 'إلغاء', pct: 'الالتزام',
+    delete: 'حذف', cancel: 'إلغاء', pct: 'الالتزام', addedTech: 'الفني اتضاف', savedTech: 'اتحفظ',
   },
   en: {
     subtitle: 'Technician records, assigned tasks, overdue work and productivity per technician.',
@@ -30,7 +30,7 @@ const T = {
     edit: 'Edit', open: 'Open tasks', overdue: 'Overdue', overdueTitle: 'Overdue tasks', noOverdue: 'No overdue tasks',
     productivity: 'Productivity', from: 'From', to: 'To', done: 'Done', avg: 'Avg time (min)', onTime: 'On time',
     late: 'Late', adminOnly: 'Productivity is for the admin only', empty: 'No technicians yet', error: 'Something went wrong, try again', wo: 'Order', due: 'Due',
-    delete: 'Delete', cancel: 'Cancel', pct: 'On-time %',
+    delete: 'Delete', cancel: 'Cancel', pct: 'On-time %', addedTech: 'Technician added', savedTech: 'Saved',
   },
 }
 const blank = { name: '', phone: '', specialty: 'general', status: 'active', notes: '' }
@@ -77,6 +77,7 @@ export default function TechniciansPanel({ isAdmin }) {
     run(async () => {
       if (editing) await api.patch(`/admin/technicians/${editing}/`, form)
       else await api.post('/admin/technicians/', form)
+      setNotice(editing ? L.savedTech : L.addedTech, 'success')
       setForm(blank)
       setEditing(null)
     })

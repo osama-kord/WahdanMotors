@@ -36,6 +36,9 @@ const T = {
     remaining: 'المتبقي', number: 'الرقم', payments: 'الدفعات', returns: 'المرتجعات', reason: 'السبب', cancelPur: 'إلغاء المسودة',
     close: 'قفل', confirmReceive: 'استلام الفاتورة هيزوّد المخزن ومينفعش تتعدل بعد كده. متأكد؟', pickPart: 'اختار القطعة',
     pickSup: 'اختار المورد', purchasesList: 'فواتير الشراء', suppliersList: 'الموردين', noPurch: 'مفيش فواتير شراء', returnQty: 'كمية المرتجع',
+    savedExpense: 'اتسجل المصروف', updatedExpense: 'اتحدّث المصروف', catAdded: 'التصنيف اتضاف', supAdded: 'المورد اتضاف',
+    draftSaved: 'اتعملت مسودة فاتورة الشراء', received: 'الفاتورة اتستلمت والمخزن اتزوّد', draftCancelled: 'اتلغت المسودة',
+    paidDone: 'الدفعة اتسجلت', returnedDone: 'المرتجع اتسجل',
   },
   en: {
     subtitle: 'Revenue, collections and receivables, expenses, suppliers and purchase invoices.',
@@ -56,6 +59,9 @@ const T = {
     remaining: 'Remaining', number: 'No.', payments: 'Payments', returns: 'Returns', reason: 'Reason', cancelPur: 'Cancel draft',
     close: 'Close', confirmReceive: 'Receiving adds stock and locks the invoice. Continue?', pickPart: 'Pick a part',
     pickSup: 'Pick a supplier', purchasesList: 'Purchase invoices', suppliersList: 'Suppliers', noPurch: 'No purchase invoices', returnQty: 'Return qty',
+    savedExpense: 'Expense recorded', updatedExpense: 'Expense updated', catAdded: 'Category added', supAdded: 'Supplier added',
+    draftSaved: 'Purchase draft created', received: 'Invoice received and stock updated', draftCancelled: 'Draft cancelled',
+    paidDone: 'Payment recorded', returnedDone: 'Return recorded',
   },
 }
 
@@ -130,7 +136,7 @@ function ReportTab({ L, isAr }) {
             </div>
           </div>
           <div className="mt-5 overflow-x-auto">
-            <table className="w-full text-start text-xs">
+            <table className="w-full min-w-[560px] text-start text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
                   {[L.period, L.revenue, L.invoiced, L.collected, L.partsCost, L.expenses, L.net].map((h) => <th key={h} className="px-2 py-2 text-start font-bold">{h}</th>)}
@@ -151,7 +157,7 @@ function ReportTab({ L, isAr }) {
           </div>
           <h4 className="mt-5 text-sm font-black">{L.woProfit}</h4>
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[480px] text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
                   {[L.wo, L.customer, L.revenue, L.partsCost, L.expLinked, L.net].map((h) => <th key={h} className="px-2 py-2 text-start font-bold">{h}</th>)}
@@ -198,6 +204,7 @@ function ExpensesTab({ L, isAr }) {
     try {
       if (editing) await api.patch(`/admin/expenses/${editing}/`, body)
       else await api.post('/admin/expenses/', body)
+      setNotice(editing ? L.updatedExpense : L.savedExpense, 'success')
       setForm(blank); setEditing(null); load()
     } catch (e) {
       const data = e?.response?.data
@@ -211,7 +218,7 @@ function ExpensesTab({ L, isAr }) {
   }
   const addCat = async () => {
     if (!catName.trim()) return
-    try { await api.post('/admin/expense-categories/', { name: catName }); setCatName(''); load() } catch (e) { setNotice(e?.response?.data?.name?.[0] || L.error) }
+    try { await api.post('/admin/expense-categories/', { name: catName }); setCatName(''); setNotice(L.catAdded, 'success'); load() } catch (e) { setNotice(e?.response?.data?.name?.[0] || L.error) }
   }
   const total = list.reduce((a, e) => a + Number(e.amount), 0)
   return (
@@ -292,7 +299,7 @@ function SuppliersTab({ L, isAr }) {
   useEffect(() => { load() }, [load])
   const fail = (e) => setNotice(e?.response?.data?.detail || e?.response?.data?.name?.[0] || (e?.response?.data?.lines && L.error) || apiErrorMessage(e, L.error))
   const addSup = async () => {
-    try { await api.post('/admin/suppliers/', supForm); setSupForm({ name: '', phone: '' }); setNotice(''); load() } catch (e) { fail(e) }
+    try { await api.post('/admin/suppliers/', supForm); setSupForm({ name: '', phone: '' }); setNotice(L.supAdded, 'success'); load() } catch (e) { fail(e) }
   }
   const addLine = () => {
     if (!line.part || !line.unit_cost) return
@@ -301,11 +308,11 @@ function SuppliersTab({ L, isAr }) {
   const createPurchase = async () => {
     try {
       await api.post('/admin/purchases/', pf)
-      setPf({ supplier: '', supplier_ref: '', lines: [] }); setNotice(''); load()
+      setPf({ supplier: '', supplier_ref: '', lines: [] }); setNotice(L.draftSaved, 'success'); load()
     } catch (e) { fail(e) }
   }
-  const act = async (url, body) => {
-    try { await api.post(url, body || {}); setNotice(''); load() } catch (e) { fail(e) }
+  const act = async (url, body, message) => {
+    try { await api.post(url, body || {}); setNotice(message || '', 'success'); load() } catch (e) { fail(e) }
   }
   const partName = (id) => parts.find((p) => String(p.id) === String(id))?.name_ar || id
   const supStatus = (s) => (PSTATUS[s] || [s, s])[isAr ? 0 : 1]
@@ -373,8 +380,8 @@ function SuppliersTab({ L, isAr }) {
                 {p.returns.map((x) => <p key={x.id} className="text-slate-500">{L.returns}: {x.part} × {x.quantity} · {x.returned_at}</p>)}
                 {p.status === 'draft' && (
                   <div className="mt-2 flex gap-2">
-                    <button className={primary} onClick={async () => (await askConfirm(L.confirmReceive)) && act(`/admin/purchases/${p.id}/receive/`)}>{L.receive}</button>
-                    <button className={btn} onClick={() => act(`/admin/purchases/${p.id}/cancel/`)}>{L.cancelPur}</button>
+                    <button className={primary} onClick={async () => (await askConfirm(L.confirmReceive)) && act(`/admin/purchases/${p.id}/receive/`, null, L.received)}>{L.receive}</button>
+                    <button className={btn} onClick={() => act(`/admin/purchases/${p.id}/cancel/`, null, L.draftCancelled)}>{L.cancelPur}</button>
                   </div>
                 )}
                 {p.status === 'received' && (
@@ -383,14 +390,14 @@ function SuppliersTab({ L, isAr }) {
                     <select className={`${inputClass} w-36`} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} aria-label={L.method}>
                       {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v[isAr ? 0 : 1]}</option>)}
                     </select>
-                    <button className={primary} onClick={() => act(`/admin/purchases/${p.id}/pay/`, pay.amount ? pay : { method: pay.method }).then(() => setPay({ ...pay, amount: '' }))}>{L.pay}</button>
+                    <button className={primary} onClick={() => act(`/admin/purchases/${p.id}/pay/`, pay.amount ? pay : { method: pay.method }, L.paidDone).then(() => setPay({ ...pay, amount: '' }))}>{L.pay}</button>
                     <select className={`${inputClass} w-44`} value={ret.line} onChange={(e) => setRet({ ...ret, line: e.target.value })} aria-label={L.part}>
                       <option value="">{L.pickPart}</option>
                       {p.lines.map((l) => <option key={l.id} value={l.id}>{l.part_name}</option>)}
                     </select>
                     <input type="number" min="1" className={`${inputClass} w-20`} value={ret.quantity} onChange={(e) => setRet({ ...ret, quantity: e.target.value })} aria-label={L.returnQty} />
                     <input className={`${inputClass} w-40`} placeholder={L.reason} value={ret.reason} onChange={(e) => setRet({ ...ret, reason: e.target.value })} />
-                    <button className={btn} onClick={() => ret.line && act(`/admin/purchases/${p.id}/return/`, ret)}>{L.ret}</button>
+                    <button className={btn} onClick={() => ret.line && act(`/admin/purchases/${p.id}/return/`, ret, L.returnedDone)}>{L.ret}</button>
                   </div>
                 )}
               </div>
