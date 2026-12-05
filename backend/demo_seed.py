@@ -14,14 +14,12 @@ from django.contrib.auth import get_user_model
 from bookings.models import Booking
 from customers.models import Customer
 from workshop.models import Vehicle
-from favorites.models import Favorite
 from locations.models import Location
 from services.models import GalleryItem, Service
 
 Booking.objects.all().delete()
 Vehicle.objects.all().delete()
 Customer.objects.all().delete()
-Favorite.objects.all().delete()
 GalleryItem.objects.all().delete()
 Location.objects.all().delete()
 Service.objects.all().delete()

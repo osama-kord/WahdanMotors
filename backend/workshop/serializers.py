@@ -3,11 +3,37 @@ from decimal import Decimal
 from django.utils import timezone
 from rest_framework import serializers
 
+from common.i18n import BilingualMessages, apply_field_errors
+
 from .models import (Invoice, InvoiceLine, InvoicePayment, Part, PartUsage, StockMovement,
                      Vehicle, WorkOrder, WorkOrderItem)
 
 
-class VehicleSerializer(serializers.ModelSerializer):
+class VehicleSerializer(serializers.ModelSerializer, BilingualMessages):
+    FIELD_ERRORS = {
+        'service_interval_months': {
+            'invalid': ('فاصل الصيانة بالشهور لازم يكون رقم صحيح',
+                        'The service interval in months must be a whole number'),
+            'null': ('فاصل الصيانة بالشهور مطلوب', 'The service interval in months is required'),
+            'min_value': ('فاصل الصيانة بالشهور لازم يكون بين 1 و 36',
+                          'The service interval in months must be between 1 and 36'),
+            'max_value': ('فاصل الصيانة بالشهور لازم يكون بين 1 و 36',
+                          'The service interval in months must be between 1 and 36'),
+        },
+        'service_interval_km': {
+            'invalid': ('فاصل الصيانة بالكيلومترات لازم يكون رقم صحيح',
+                        'The service interval in km must be a whole number'),
+            'null': ('فاصل الصيانة بالكيلومترات مطلوب', 'The service interval in km is required'),
+            'min_value': ('فاصل الصيانة بالكيلومترات لازم يكون بين 1000 و 100000',
+                          'The service interval in km must be between 1000 and 100000'),
+            'max_value': ('فاصل الصيانة بالكيلومترات لازم يكون بين 1000 و 100000',
+                          'The service interval in km must be between 1000 and 100000'),
+        },
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        apply_field_errors(self, self.FIELD_ERRORS)
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     label = serializers.CharField(read_only=True)
     open_work_order = serializers.SerializerMethodField()
@@ -37,8 +63,9 @@ class VehicleSerializer(serializers.ModelSerializer):
         }
 
     INTERVAL_LIMITS = {
-        'service_interval_months': (1, 36, 'فاصل الصيانة بالشهور'),
-        'service_interval_km': (1000, 100000, 'فاصل الصيانة بالكيلومترات'),
+        'service_interval_months': (1, 36, 'فاصل الصيانة بالشهور', 'The service interval in months'),
+        'service_interval_km': (1000, 100000, 'فاصل الصيانة بالكيلومترات',
+                                'The service interval in km'),
     }
 
     def to_internal_value(self, data):
@@ -51,9 +78,11 @@ class VehicleSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
     def _validate_interval(self, field, value):
-        low, high, label = self.INTERVAL_LIMITS[field]
+        low, high, label, label_en = self.INTERVAL_LIMITS[field]
         if value is not None and not (low <= value <= high):
-            raise serializers.ValidationError(f'{label} لازم يكون بين {low} و {high}')
+            raise serializers.ValidationError(self.msg(
+                f'{label} لازم يكون بين {low} و {high}',
+                f'{label_en} must be between {low} and {high}'))
         return value
 
     @staticmethod
@@ -72,8 +101,12 @@ class VehicleSerializer(serializers.ModelSerializer):
             confirmed = (self.initial_data or {}).get('confirm_duplicate') in (True, 1, '1', 'true', 'True', 'yes')
             if existing and not confirmed:
                 raise serializers.ValidationError({
-                    'plate_number': [f'اللوحة دي متسجلة بالفعل على {existing.make} {existing.model} '
-                                     f'للعميل "{existing.customer.name}" — متأكد إنك عايز عربية تانية بنفس اللوحة؟'],
+                    'plate_number': [self.msg(
+                        f'اللوحة دي متسجلة بالفعل على {existing.make} {existing.model} '
+                        f'للعميل "{existing.customer.name}" — متأكد إنك عايز عربية تانية بنفس اللوحة؟',
+                        f'This plate is already registered on {existing.make} {existing.model} '
+                        f'for customer "{existing.customer.name}" — are you sure you want another '
+                        f'vehicle with the same plate?')],
                     'duplicate_vehicle': {'id': existing.id, 'customer': existing.customer.name},
                 })
         return attrs
@@ -135,6 +168,26 @@ class VehicleSerializer(serializers.ModelSerializer):
 
 
 class PartSerializer(serializers.ModelSerializer):
+    FIELD_ERRORS = {
+        'cost_price': {
+            'min_value': ('سعر التكلفة مينفعش يكون بالسالب', 'The cost price cannot be negative'),
+            'invalid': ('سعر التكلفة لازم يكون رقم', 'The cost price must be a number'),
+        },
+        'sale_price': {
+            'min_value': ('سعر البيع مينفعش يكون بالسالب', 'The sale price cannot be negative'),
+            'invalid': ('سعر البيع لازم يكون رقم', 'The sale price must be a number'),
+        },
+        'reorder_level': {
+            'min_value': ('حد إعادة الطلب مينفعش يكون بالسالب',
+                          'The reorder level cannot be negative'),
+            'invalid': ('حد إعادة الطلب لازم يكون رقم صحيح',
+                        'The reorder level must be a whole number'),
+        },
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        apply_field_errors(self, self.FIELD_ERRORS)
     low_stock = serializers.BooleanField(read_only=True)
     stock_value = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
@@ -179,7 +232,7 @@ class WorkOrderItemSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'quotation_line']
 
 
-class PartUsageSerializer(serializers.ModelSerializer):
+class PartUsageSerializer(serializers.ModelSerializer, BilingualMessages):
     part_name = serializers.CharField(source='part.name_ar', read_only=True)
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
@@ -194,18 +247,21 @@ class PartUsageSerializer(serializers.ModelSerializer):
         if self.instance is None and work_order is not None \
                 and work_order.status == WorkOrder.Status.CANCELLED:
             raise serializers.ValidationError({
-                'work_order': 'أمر الشغل ده ملغي، فمينفعش تصرف عليه قطع غيار.'
+                'work_order': self.msg(
+                    'أمر الشغل ده ملغي، فمينفعش تصرف عليه قطع غيار.',
+                    'This work order is cancelled, so parts cannot be issued against it.')
             })
         part = attrs.get('part') or getattr(self.instance, 'part', None)
         qty = attrs.get('quantity') or getattr(self.instance, 'quantity', 1)
         if self.instance is None and part and not attrs.get('customer_supplied') and part.stock_qty < qty:
             raise serializers.ValidationError(
-                {'quantity': f'الرصيد المتاح {part.stock_qty} فقط'}
+                {'quantity': self.msg(f'الرصيد المتاح {part.stock_qty} فقط',
+                                      f'Only {part.stock_qty} left in stock')}
             )
         return attrs
 
 
-class WorkOrderSerializer(serializers.ModelSerializer):
+class WorkOrderSerializer(serializers.ModelSerializer, BilingualMessages):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
@@ -275,40 +331,52 @@ class WorkOrderSerializer(serializers.ModelSerializer):
         labels = dict(WorkOrder.Status.choices)
         if self.instance is None:
             if value not in WorkOrder.INITIAL_STATUSES:
-                raise serializers.ValidationError(
-                    'أمر الشغل الجديد لازم يبدأ «مسودة» أو «مفتوح».')
+                raise serializers.ValidationError(self.msg(
+                    'أمر الشغل الجديد لازم يبدأ «مسودة» أو «مفتوح».',
+                    'A new work order must start as “draft” or “open”.'))
             return value
         current = self.instance.status
         if value == current:
             return value
         if current == WorkOrder.Status.CANCELLED:
-            raise serializers.ValidationError(
-                'أمر الشغل ده ملغي والقطع رجعت للمخزن، فمينفعش يتفتح تاني. اعمل أمر شغل جديد.')
+            raise serializers.ValidationError(self.msg(
+                'أمر الشغل ده ملغي والقطع رجعت للمخزن، فمينفعش يتفتح تاني. اعمل أمر شغل جديد.',
+                'This work order is cancelled and the parts went back to stock, so it cannot be '
+                'reopened. Create a new work order.'))
         if current == WorkOrder.Status.DELIVERED:
-            raise serializers.ValidationError(
-                'أمر الشغل ده اتسلّم للعميل، فمينفعش تغيّر حالته. اعمل أمر شغل جديد.')
+            raise serializers.ValidationError(self.msg(
+                'أمر الشغل ده اتسلّم للعميل، فمينفعش تغيّر حالته. اعمل أمر شغل جديد.',
+                'This work order was delivered to the customer, so its status cannot change. '
+                'Create a new work order.'))
         if value == WorkOrder.Status.DELIVERED:
             invoices = list(self.instance.invoices.values_list('status', flat=True))
             if invoices and all(s == 'void' for s in invoices):
-                raise serializers.ValidationError(
-                    'فاتورة أمر الشغل ده ملغية. اعمل فاتورة جديدة الأول وبعدين سلّم العربية.')
+                raise serializers.ValidationError(self.msg(
+                    'فاتورة أمر الشغل ده ملغية. اعمل فاتورة جديدة الأول وبعدين سلّم العربية.',
+                    'The invoice for this work order is void. Create a new invoice first, then '
+                    'deliver the car.'))
         from .addons import enabled
         if enabled('technicians') and value in (WorkOrder.Status.DONE, WorkOrder.Status.DELIVERED) and current != value:
             n = self.instance.tasks.filter(status__in=('pending', 'in_progress')).count()
             if n:
-                raise serializers.ValidationError(
-                    f'فيه {n} مهمة لسه مخلصتش على أمر الشغل ده. اقفلها أو الغيها الأول.')
+                raise serializers.ValidationError(self.msg(
+                    f'فيه {n} مهمة لسه مخلصتش على أمر الشغل ده. اقفلها أو الغيها الأول.',
+                    f'{n} task(s) on this work order are not finished. Close or cancel them first.'))
         if value == WorkOrder.Status.DELIVERED and enabled('technicians'):
             last = self.instance.quality_reviews.order_by('-reviewed_at', '-id').first()
             if last is None or last.result != 'pass':
-                raise serializers.ValidationError(
-                    'لازم مراجعة جودة «مقبول» قبل تسليم العربية. سجّل المراجعة الأول.')
+                raise serializers.ValidationError(self.msg(
+                    'لازم مراجعة جودة «مقبول» قبل تسليم العربية. سجّل المراجعة الأول.',
+                    'A “pass” quality review is required before delivering the car. Record the '
+                    'review first.'))
         allowed = WorkOrder.TRANSITIONS.get(current, ())
         if value not in allowed:
             nxt = '، '.join(labels[s] for s in allowed)
-            raise serializers.ValidationError(
+            raise serializers.ValidationError(self.msg(
                 f'مينفعش تنقل أمر الشغل من «{labels[current]}» إلى «{labels[value]}». '
-                f'الخطوة الجاية المسموحة: {nxt}.')
+                f'الخطوة الجاية المسموحة: {nxt}.',
+                f'The work order cannot move from «{labels[current]}» to «{labels[value]}». '
+                f'The allowed next step: {nxt}.'))
         return value
 
     class Meta:
@@ -343,7 +411,7 @@ class InvoicePaymentSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'reversal_of']
 
 
-class InvoiceSerializer(serializers.ModelSerializer):
+class InvoiceSerializer(serializers.ModelSerializer, BilingualMessages):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
@@ -381,7 +449,10 @@ class InvoiceSerializer(serializers.ModelSerializer):
         recorded = invoice.recorded_payments() if invoice is not None else Decimal('0')
         if recorded < total:
             raise serializers.ValidationError({
-                'status': 'الفاتورة مابقتش مدفوعة من غير دفعات مسجلة. سجّل الدفعة الأول '
-                          f'(المسجل {recorded} من {total}).'
+                'status': self.msg(
+                    'الفاتورة مابقتش مدفوعة من غير دفعات مسجلة. سجّل الدفعة الأول '
+                    f'(المسجل {recorded} من {total}).',
+                    'The invoice cannot be paid without recorded payments. Record the payment '
+                    f'first ({recorded} of {total} recorded).')
             })
         return attrs

@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from audit import logger as audit
 from audit.mixins import AuditDeleteMixin
 from audit.models import AuditLog
+from common.i18n import BilingualMessages, apply_field_errors, tr
 from common.permissions import IsAdminUser, IsStaffUser
 from customers.models import Customer
 
@@ -34,7 +35,21 @@ def quotation_label(q):
 
 # ---------------------------------------------------------------- serializers
 
-class QuotationLineSerializer(serializers.ModelSerializer):
+class QuotationLineSerializer(serializers.ModelSerializer, BilingualMessages):
+    FIELD_ERRORS = {
+        'quantity': {
+            'min_value': ('الكمية لازم تكون أكبر من صفر', 'The quantity must be greater than zero'),
+            'invalid': ('الكمية لازم تكون رقم', 'The quantity must be a number'),
+        },
+        'unit_price': {
+            'min_value': ('السعر مينفعش يكون بالسالب', 'The price cannot be negative'),
+            'invalid': ('السعر لازم يكون رقم', 'The price must be a number'),
+        },
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        apply_field_errors(self, self.FIELD_ERRORS)
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     kind_label = serializers.CharField(source='get_kind_display', read_only=True)
     decision_label = serializers.CharField(source='get_decision_display', read_only=True)
@@ -69,11 +84,15 @@ class QuotationLineSerializer(serializers.ModelSerializer):
         qty = attrs.get('quantity', inst.quantity if inst else Decimal('1'))
         if kind == QuotationLine.Kind.PART:
             if part is None:
-                raise serializers.ValidationError({'part': 'اختار قطعة الغيار من المخزن'})
+                raise serializers.ValidationError(
+                    {'part': self.msg('اختار قطعة الغيار من المخزن', 'Pick the part from stock')})
             if not part.is_active:
-                raise serializers.ValidationError({'part': 'القطعة دي مش متاحة'})
+                raise serializers.ValidationError(
+                    {'part': self.msg('القطعة دي مش متاحة', 'This part is not active')})
             if Decimal(qty) != Decimal(qty).to_integral_value():
-                raise serializers.ValidationError({'quantity': 'كمية القطع لازم تكون رقم صحيح'})
+                raise serializers.ValidationError(
+                    {'quantity': self.msg('كمية القطع لازم تكون رقم صحيح',
+                                          'A part quantity must be a whole number')})
             if 'unit_price' not in attrs and (inst is None or inst.part_id != part.id):
                 attrs['unit_price'] = part.sale_price
             if not attrs.get('description') and not (inst and inst.description):
@@ -81,11 +100,12 @@ class QuotationLineSerializer(serializers.ModelSerializer):
         else:
             attrs['part'] = None
             if not (attrs.get('description') or (inst and inst.description)):
-                raise serializers.ValidationError({'description': 'وصف الأجرة مطلوب'})
+                raise serializers.ValidationError(
+                    {'description': self.msg('وصف الأجرة مطلوب', 'A description of the labour is required')})
         return attrs
 
 
-class QuotationSerializer(serializers.ModelSerializer):
+class QuotationSerializer(serializers.ModelSerializer, BilingualMessages):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
@@ -138,19 +158,29 @@ class QuotationSerializer(serializers.ModelSerializer):
                 vehicle = wo.vehicle
                 attrs['vehicle'] = vehicle
             if wo.customer_id != customer.id:
-                raise serializers.ValidationError({'work_order': 'أمر الشغل ده بتاع عميل تاني'})
+                raise serializers.ValidationError(
+                    {'work_order': self.msg('أمر الشغل ده بتاع عميل تاني',
+                                            'That work order belongs to a different customer')})
             if wo.status in ('delivered', 'cancelled'):
-                raise serializers.ValidationError({'work_order': 'أمر الشغل ده اتسلّم أو اتلغى، فمينفعش تتعمل له مقايسة'})
+                raise serializers.ValidationError(
+                    {'work_order': self.msg('أمر الشغل ده اتسلّم أو اتلغى، فمينفعش تتعمل له مقايسة',
+                                            'That work order was delivered or cancelled, so a '
+                                            'quotation cannot be made for it')})
             other = wo.quotations.exclude(status=Quotation.Status.SUPERSEDED)
             if inst is not None:
                 other = other.exclude(number=inst.number)
             if other.exists():
                 raise serializers.ValidationError({
-                    'work_order': 'أمر الشغل ده عليه مقايسة بالفعل. عدّلها أو اعمل لها نسخة جديدة.'})
+                    'work_order': self.msg(
+                        'أمر الشغل ده عليه مقايسة بالفعل. عدّلها أو اعمل لها نسخة جديدة.',
+                        'That work order already has a quotation. Edit it or create a new version.')})
         if customer is None:
-            raise serializers.ValidationError({'customer': 'العميل مطلوب'})
+            raise serializers.ValidationError(
+            {'customer': self.msg('العميل مطلوب', 'The customer is required')})
         if vehicle is not None and vehicle.customer_id != customer.id:
-            raise serializers.ValidationError({'vehicle': 'العربية دي مش بتاعة العميل ده'})
+            raise serializers.ValidationError(
+            {'vehicle': self.msg('العربية دي مش بتاعة العميل ده',
+                                 'That vehicle does not belong to this customer')})
         return attrs
 
 
@@ -159,8 +189,12 @@ class QuotationSerializer(serializers.ModelSerializer):
 QUOTE_QS = (Quotation.objects.select_related('customer', 'vehicle', 'work_order')
             .prefetch_related('lines__part', 'lines__work_order_item', 'lines__part_usage', 'invoices'))
 
-LOCKED_MSG = ('المقايسة دي اتبعتت للعميل فمينفعش تتعدل. اعمل نسخة جديدة منها وعدّل فيها '
-              'والعميل يوافق على النسخة الجديدة.')
+def locked(request):
+    return tr(request,
+              'المقايسة دي اتبعتت للعميل فمينفعش تتعدل. اعمل نسخة جديدة منها وعدّل فيها '
+              'والعميل يوافق على النسخة الجديدة.',
+              'This quotation was sent to the customer, so it cannot be edited. Create a new '
+              'version of it, edit that one, and the customer approves the new version.')
 
 
 class QuotationListCreateView(generics.ListCreateAPIView):
@@ -209,17 +243,23 @@ class QuotationDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIVie
     def update(self, request, *args, **kwargs):
         q = self.get_object()
         if q.status == Quotation.Status.SUPERSEDED:
-            return Response({'detail': 'دي نسخة قديمة من المقايسة، مينفعش تتعدل.'},
+            return Response({'detail': tr(request, 'دي نسخة قديمة من المقايسة، مينفعش تتعدل.',
+                                          'This is an old version of the quotation, so it cannot be '
+                                          'edited.')},
                             status=status.HTTP_400_BAD_REQUEST)
         if q.status != Quotation.Status.DRAFT and any(k not in ('work_order',) for k in request.data):
-            return Response({'detail': LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         kwargs['partial'] = True
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
         q = self.get_object()
         if q.status != Quotation.Status.DRAFT:
-            return Response({'detail': 'مينفعش تحذف مقايسة اتبعتت للعميل. اعمل نسخة جديدة بدل الحذف.'},
+            return Response({'detail': tr(
+                request,
+                'مينفعش تحذف مقايسة اتبعتت للعميل. اعمل نسخة جديدة بدل الحذف.',
+                'A quotation sent to the customer cannot be deleted. Create a new version '
+                'instead.')},
                             status=status.HTTP_400_BAD_REQUEST)
         return super().destroy(request, *args, **kwargs)
 
@@ -239,7 +279,7 @@ class QuotationLineListCreateView(generics.ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         q = _get_quote(self.kwargs['pk'])
         if q.status != Quotation.Status.DRAFT:
-            return Response({'detail': LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
@@ -261,12 +301,17 @@ class QuotationLineDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAP
         return {'quantity': str(obj.quantity), 'unit_price': str(obj.unit_price), 'kind': obj.kind}
 
     def _guard(self):
+        request = self.request
         line = self.get_object()
         if line.quotation.status != Quotation.Status.DRAFT:
-            return Response({'detail': LOCKED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': locked(request)}, status=status.HTTP_400_BAD_REQUEST)
         if line.consumed:
-            return Response({'detail': 'البند ده اتنفّذ على أمر الشغل بالفعل (موافقة العميل عليه متسجلة)، '
-                                       'فمينفعش يتعدل أو يتحذف.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(
+                request,
+                'البند ده اتنفّذ على أمر الشغل بالفعل (موافقة العميل عليه متسجلة)، '
+                'فمينفعش يتعدل أو يتحذف.',
+                'This line was already applied to the work order (the customer approval is on '
+                'record), so it cannot be edited or deleted.')}, status=status.HTTP_400_BAD_REQUEST)
         return None
 
     def update(self, request, *args, **kwargs):
@@ -290,9 +335,14 @@ class QuotationSendView(views.APIView):
     def post(self, request, pk):
         q = _get_quote(pk)
         if q.status != Quotation.Status.DRAFT:
-            return Response({'detail': 'المقايسة دي اتبعتت قبل كده.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'المقايسة دي اتبعتت قبل كده.',
+                                          'This quotation was already sent.')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if not q.lines.exists():
-            return Response({'detail': 'المقايسة فاضية. ضيف بند واحد على الأقل قبل الإرسال.'},
+            return Response({'detail': tr(request,
+                                          'المقايسة فاضية. ضيف بند واحد على الأقل قبل الإرسال.',
+                                          'The quotation is empty. Add at least one line before '
+                                          'sending.')},
                             status=status.HTTP_400_BAD_REQUEST)
         q.status = Quotation.Status.SENT
         q.sent_at = timezone.now()
@@ -306,11 +356,15 @@ def apply_decision(request, line, decision, channel, note='', by=''):
     """تسجيل قرار العميل على بند، مع السجل. بيرجّع رسالة خطأ أو None."""
     q = line.quotation
     if q.status == Quotation.Status.DRAFT:
-        return 'المقايسة لسه مسودة ومتبعتتش للعميل.'
+        return tr(request, 'المقايسة لسه مسودة ومتبعتتش للعميل.',
+                  'The quotation is still a draft and was not sent to the customer.')
     if q.status == Quotation.Status.SUPERSEDED:
-        return 'دي نسخة قديمة من المقايسة. القرار بيتسجل على النسخة الأحدث.'
+        return tr(request, 'دي نسخة قديمة من المقايسة. القرار بيتسجل على النسخة الأحدث.',
+                  'This is an old version of the quotation. The decision is recorded on the '
+                  'latest version.')
     if line.consumed:
-        return 'البند ده اتنفّذ على أمر الشغل بالفعل، فقراره مينفعش يتغيّر.'
+        return tr(request, 'البند ده اتنفّذ على أمر الشغل بالفعل، فقراره مينفعش يتغيّر.',
+                  'This line was already applied to the work order, so its decision cannot change.')
     before = {'decision': line.decision, 'decided_at': line.decided_at.isoformat() if line.decided_at else None}
     line.decision = decision
     if decision == QuotationLine.Decision.PENDING:
@@ -338,12 +392,18 @@ class QuotationLineDecisionView(views.APIView):
                                  pk=line_id, quotation_id=pk)
         decision = request.data.get('decision')
         if decision not in QuotationLine.Decision.values:
-            return Response({'detail': 'القرار لازم يكون موافق أو مرفوض (أو في الانتظار للتراجع).'},
+            return Response({'detail': tr(
+                request,
+                'القرار لازم يكون موافق أو مرفوض (أو في الانتظار للتراجع).',
+                'The decision must be approve or reject (or pending, to undo).')},
                             status=status.HTTP_400_BAD_REQUEST)
         channel = request.data.get('channel')
         staff_channels = [c for c in QuotationLine.Channel.values if c != 'link']
         if decision != 'pending' and channel not in staff_channels:
-            return Response({'detail': 'لازم تحدد العميل وافق إزاي: شخصيًا أو تليفون أو واتساب.'},
+            return Response({'detail': tr(
+                request,
+                'لازم تحدد العميل وافق إزاي: شخصيًا أو تليفون أو واتساب.',
+                'Say how the customer decided: in person, by phone or on WhatsApp.')},
                             status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
             err = apply_decision(request, line, decision, channel or '', request.data.get('note', ''),
@@ -362,10 +422,14 @@ class QuotationReviseView(views.APIView):
         with transaction.atomic():
             old = _get_quote(pk)
             if old.status == Quotation.Status.SUPERSEDED:
-                return Response({'detail': 'دي نسخة قديمة. اعمل النسخة الجديدة من آخر نسخة.'},
+                return Response({'detail': tr(
+                    request,
+                    'دي نسخة قديمة. اعمل النسخة الجديدة من آخر نسخة.',
+                    'This is an old version. Create the new version from the latest one.')},
                                 status=status.HTTP_400_BAD_REQUEST)
             if old.status == Quotation.Status.DRAFT:
-                return Response({'detail': 'المقايسة لسه مسودة، عدّلها مباشرة.'},
+                return Response({'detail': tr(request, 'المقايسة لسه مسودة، عدّلها مباشرة.',
+                                              'The quotation is still a draft, edit it directly.')},
                                 status=status.HTTP_400_BAD_REQUEST)
             new = Quotation.objects.create(
                 number=old.number, version=old.version + 1, customer=old.customer, vehicle=old.vehicle,
@@ -405,11 +469,17 @@ class QuotationApplyView(views.APIView):
         with transaction.atomic():
             q = _get_quote(pk)
             if q.status in (Quotation.Status.DRAFT, Quotation.Status.SUPERSEDED):
-                return Response({'detail': 'المقايسة لازم تتبعت للعميل وتتعتمد الأول، وتكون آخر نسخة.'},
+                return Response({'detail': tr(
+                    request,
+                    'المقايسة لازم تتبعت للعميل وتتعتمد الأول، وتكون آخر نسخة.',
+                    'The quotation must be sent to the customer and approved first, and it must be '
+                    'the latest version.')},
                                 status=status.HTTP_400_BAD_REQUEST)
             lines = [l for l in q.lines.select_related('part') if l.decision == 'approved' and not l.consumed]
             if not lines:
-                return Response({'detail': 'مفيش بنود معتمدة لسه ماتنفّذتش.'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'detail': tr(request, 'مفيش بنود معتمدة لسه ماتنفّذتش.',
+                                              'There are no approved lines left to apply.')},
+                                status=status.HTTP_400_BAD_REQUEST)
             wo = q.work_order
             created_wo = False
             if wo is None:
@@ -420,8 +490,12 @@ class QuotationApplyView(views.APIView):
                 q.save(update_fields=['work_order'])
                 created_wo = True
             elif wo.status not in OPEN_WO:
-                return Response({'detail': 'أمر الشغل ده خلص أو اتسلّم أو اتلغى، فمينفعش يتضاف عليه شغل. '
-                                           'اعمل أمر شغل جديد.'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'detail': tr(
+                    request,
+                    'أمر الشغل ده خلص أو اتسلّم أو اتلغى، فمينفعش يتضاف عليه شغل. '
+                    'اعمل أمر شغل جديد.',
+                    'This work order is finished, delivered or cancelled, so no work can be added '
+                    'to it. Create a new work order.')}, status=status.HTTP_400_BAD_REQUEST)
             stock_logs = []
             for line in lines:
                 if line.kind == QuotationLine.Kind.LABOR:
@@ -433,8 +507,12 @@ class QuotationApplyView(views.APIView):
                     qty = int(line.quantity)
                     if part.stock_qty < qty:
                         transaction.set_rollback(True)
-                        return Response({'detail': f'الرصيد المتاح من «{part.name_ar}» {part.stock_qty} فقط '
-                                                   f'والمقايسة محتاجة {qty}. وفّر القطعة الأول.'},
+                        return Response({'detail': tr(
+                            request,
+                            f'الرصيد المتاح من «{part.name_ar}» {part.stock_qty} فقط '
+                            f'والمقايسة محتاجة {qty}. وفّر القطعة الأول.',
+                            f'Only {part.stock_qty} of «{part.name_ar}» in stock and the quotation '
+                            f'needs {qty}. Supply the part first.')},
                                         status=status.HTTP_400_BAD_REQUEST)
                     before = part.stock_qty
                     usage = PartUsage.objects.create(work_order=wo, part=part, quantity=qty,

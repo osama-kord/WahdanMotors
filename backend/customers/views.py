@@ -5,6 +5,7 @@ from django.db.models import ProtectedError
 from rest_framework import generics, status, views
 from rest_framework.response import Response
 
+from common.i18n import tr
 from common.permissions import IsStaffUser
 from common.phones import phone_kind
 from common.whatsapp import notify_owner
@@ -55,8 +56,12 @@ class CustomerDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIView
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
             return Response(
-                {'detail': 'مش ممكن نحذف العميل ده لأن عليه أوامر شغل أو فواتير أو مقايسات مسجلة. '
-                           'اقفلهم أو احذفهم الأول، أو سيبه في القاعدة.'},
+                {'detail': tr(request,
+                              'مش ممكن نحذف العميل ده لأن عليه أوامر شغل أو فواتير أو مقايسات مسجلة. '
+                              'اقفلهم أو احذفهم الأول، أو سيبه في القاعدة.',
+                              'This customer has work orders, invoices or quotations on record, so '
+                              'they cannot be deleted. Close or delete those first, or keep the '
+                              'customer as is.')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

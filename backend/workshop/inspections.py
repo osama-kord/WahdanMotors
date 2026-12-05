@@ -10,13 +10,16 @@ from rest_framework.response import Response
 from audit import logger as audit
 from audit.mixins import AuditDeleteMixin
 from audit.models import AuditLog
+from common.i18n import BilingualMessages, tr, ui_lang
 from common.permissions import IsAdminUser, IsStaffUser
 from services import storage
 
 from .models import (SYSTEMS, Inspection, InspectionItem, InspectionPhoto, InspectionTemplate,
                      InspectionTemplateItem, Vehicle, VehicleType, WorkOrder)
 
-LOCKED = 'الفحص ده اتقفل. اطلب من المدير يعيد فتحه لو محتاج تعدّل.'
+def locked(request):
+    return tr(request, 'الفحص ده اتقفل. اطلب من المدير يعيد فتحه لو محتاج تعدّل.',
+              'This inspection is completed. Ask the admin to reopen it if you need to change it.')
 MAX_PHOTOS = 30
 
 DEFAULT_ITEMS = {
@@ -79,7 +82,7 @@ class ItemSerializer(serializers.ModelSerializer):
         read_only_fields = ['id']
 
 
-class InspectionSerializer(serializers.ModelSerializer):
+class InspectionSerializer(serializers.ModelSerializer, BilingualMessages):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     vehicle_label = serializers.CharField(source='vehicle.label', read_only=True)
@@ -112,11 +115,17 @@ class InspectionSerializer(serializers.ModelSerializer):
         vehicle = attrs.get('vehicle') or (self.instance.vehicle if self.instance else None)
         wo = attrs.get('work_order', self.instance.work_order if self.instance else None)
         if self.instance and 'vehicle' in attrs and attrs['vehicle'] != self.instance.vehicle:
-            raise serializers.ValidationError({'vehicle': 'مينفعش تغيّر العربية بعد بدء الفحص.'})
+            raise serializers.ValidationError(
+                {'vehicle': self.msg('مينفعش تغيّر العربية بعد بدء الفحص.',
+                                     'The vehicle cannot be changed once the inspection started.')})
         if wo and vehicle and wo.vehicle_id and wo.vehicle_id != vehicle.id:
-            raise serializers.ValidationError({'work_order': 'أمر الشغل ده على عربية تانية.'})
+            raise serializers.ValidationError(
+                {'work_order': self.msg('أمر الشغل ده على عربية تانية.',
+                                        'That work order is for a different vehicle.')})
         if wo and vehicle and wo.customer_id != vehicle.customer_id:
-            raise serializers.ValidationError({'work_order': 'أمر الشغل ده لعميل تاني.'})
+            raise serializers.ValidationError(
+                {'work_order': self.msg('أمر الشغل ده لعميل تاني.',
+                                        'That work order is for a different customer.')})
         return attrs
 
 
@@ -200,9 +209,9 @@ def _get(pk):
     return get_object_or_404(INS_QS, pk=pk)
 
 
-def _locked(ins):
+def _locked(ins, request):
     if ins.status == Inspection.Status.COMPLETED:
-        return Response({'detail': LOCKED}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'detail': locked(request)}, status=status.HTTP_400_BAD_REQUEST)
     return None
 
 
@@ -269,7 +278,7 @@ class InspectionDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIVi
         return {'status': obj.status, 'stage': obj.stage}
 
     def update(self, request, *args, **kwargs):
-        blocked = _locked(self.get_object())
+        blocked = _locked(self.get_object(), self.request)
         if blocked:
             return blocked
         kwargs['partial'] = True
@@ -278,23 +287,29 @@ class InspectionDetailView(AuditDeleteMixin, generics.RetrieveUpdateDestroyAPIVi
     def destroy(self, request, *args, **kwargs):
         ins = self.get_object()
         if ins.status != Inspection.Status.DRAFT or ins.shared_at:
-            return Response({'detail': 'مينفعش تحذف فحص اتقفل أو اتشارك مع العميل.'},
+            return Response({'detail': tr(
+                request,
+                'مينفعش تحذف فحص اتقفل أو اتشارك مع العميل.',
+                'An inspection that was completed or shared with the customer cannot be deleted.')},
                             status=status.HTTP_400_BAD_REQUEST)
         for p in ins.photos.all():
             storage.delete_image(p.public_id)
         return super().destroy(request, *args, **kwargs)
 
 
-def _validate_item(item, data):
+def _validate_item(item, data, lang='ar'):
     """الحالة والخطورة: العطل (متابعة/إصلاح) لازم له خطورة، والسليم من غير خطورة."""
     condition = data.get('condition', item.condition)
     severity = data.get('severity', item.severity)
+    def t(ar, en):
+        return en if lang == 'en' else ar
+
     if condition not in InspectionItem.Condition.values:
-        return 'الحالة مش صحيحة'
+        return t('الحالة مش صحيحة', 'Invalid condition')
     if severity not in InspectionItem.Severity.values:
-        return 'درجة الخطورة مش صحيحة'
+        return t('درجة الخطورة مش صحيحة', 'Invalid severity')
     if condition in ('follow_up', 'repair') and not severity:
-        return 'حدد درجة الخطورة للعطل'
+        return t('حدد درجة الخطورة للعطل', 'Set the severity of the fault')
     return None
 
 
@@ -303,15 +318,17 @@ class InspectionItemCreateView(views.APIView):
 
     def post(self, request, pk):
         ins = _get(pk)
-        blocked = _locked(ins)
+        blocked = _locked(ins, request)
         if blocked:
             return blocked
         name = (request.data.get('name') or '').strip()
         system = request.data.get('system') or 'other'
         if not name:
-            return Response({'detail': 'اكتب اسم البند'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'اكتب اسم البند', 'Write the item name')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if system not in dict(SYSTEMS):
-            return Response({'detail': 'المنظومة مش صحيحة'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'المنظومة مش صحيحة', 'Invalid system')},
+                            status=status.HTTP_400_BAD_REQUEST)
         last = ins.items.order_by('-position').first()
         item = InspectionItem.objects.create(inspection=ins, system=system, name=name[:120],
                                              position=(last.position + 1) if last else 0)
@@ -327,10 +344,10 @@ class InspectionItemDetailView(views.APIView):
 
     def patch(self, request, pk, item_id):
         ins, item = self._item(pk, item_id)
-        blocked = _locked(ins)
+        blocked = _locked(ins, request)
         if blocked:
             return blocked
-        err = _validate_item(item, request.data)
+        err = _validate_item(item, request.data, ui_lang(request))
         if err:
             return Response({'detail': err}, status=status.HTTP_400_BAD_REQUEST)
         for f in ('condition', 'severity', 'notes'):
@@ -343,7 +360,7 @@ class InspectionItemDetailView(views.APIView):
 
     def delete(self, request, pk, item_id):
         ins, item = self._item(pk, item_id)
-        blocked = _locked(ins)
+        blocked = _locked(ins, request)
         if blocked:
             return blocked
         for p in item.photos.all():
@@ -358,22 +375,28 @@ class InspectionPhotoCreateView(views.APIView):
 
     def post(self, request, pk):
         ins = _get(pk)
-        blocked = _locked(ins)
+        blocked = _locked(ins, request)
         if blocked:
             return blocked
         file = request.FILES.get('image')
         if file is None:
-            return Response({'detail': 'اختار صورة'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'اختار صورة', 'Choose a photo')},
+                            status=status.HTTP_400_BAD_REQUEST)
         item = None
         if request.data.get('item'):
             item = get_object_or_404(ins.items, pk=request.data['item'])
         if ins.photos.count() >= MAX_PHOTOS:
-            return Response({'detail': f'الحد الأقصى {MAX_PHOTOS} صورة للفحص الواحد'},
+            return Response({'detail': tr(request,
+                                          f'الحد الأقصى {MAX_PHOTOS} صورة للفحص الواحد',
+                                          f'A maximum of {MAX_PHOTOS} photos per inspection')},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
             stored = storage.upload_image(file, folder='wahdan-motors/inspections')
         except storage.StorageNotConfigured:
-            return Response({'detail': 'رفع الصور لسه مش متفعّل. لازم نوصّل خدمة تخزين الصور الأول.'},
+            return Response({'detail': tr(
+                request,
+                'رفع الصور لسه مش متفعّل. لازم نوصّل خدمة تخزين الصور الأول.',
+                'Photo upload is not enabled yet. Photo storage has to be connected first.')},
                             status=status.HTTP_400_BAD_REQUEST)
         except storage.StorageError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -390,7 +413,7 @@ class InspectionPhotoDetailView(views.APIView):
 
     def delete(self, request, pk, photo_id):
         ins = _get(pk)
-        blocked = _locked(ins)
+        blocked = _locked(ins, request)
         if blocked:
             return blocked
         photo = get_object_or_404(ins.photos, pk=photo_id)
@@ -406,12 +429,15 @@ class InspectionCompleteView(views.APIView):
 
     def post(self, request, pk):
         ins = _get(pk)
-        blocked = _locked(ins)
+        blocked = _locked(ins, request)
         if blocked:
             return blocked
         pending = [i.name for i in ins.items.all() if i.condition == 'unchecked']
         if pending:
-            return Response({'detail': f'لسه {len(pending)} بند ما اتفحصش. افحصهم أو احذفهم الأول.'},
+            return Response({'detail': tr(
+                request,
+                f'لسه {len(pending)} بند ما اتفحصش. افحصهم أو احذفهم الأول.',
+                f'{len(pending)} item(s) are not checked yet. Check them or delete them first.')},
                             status=status.HTTP_400_BAD_REQUEST)
         ins.status = Inspection.Status.COMPLETED
         ins.completed_at = timezone.now()
@@ -427,7 +453,9 @@ class InspectionReopenView(views.APIView):
     def post(self, request, pk):
         ins = _get(pk)
         if ins.status != Inspection.Status.COMPLETED:
-            return Response({'detail': 'الفحص لسه مفتوح.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'الفحص لسه مفتوح.',
+                                          'The inspection is still open.')},
+                            status=status.HTTP_400_BAD_REQUEST)
         was_shared = bool(ins.shared_at)
         ins.status = Inspection.Status.DRAFT
         ins.completed_at = None
@@ -445,7 +473,10 @@ class InspectionShareView(views.APIView):
     def post(self, request, pk):
         ins = _get(pk)
         if ins.status != Inspection.Status.COMPLETED:
-            return Response({'detail': 'اقفل الفحص الأول قبل ما تشارك التقرير.'},
+            return Response({'detail': tr(
+                request,
+                'اقفل الفحص الأول قبل ما تشارك التقرير.',
+                'Complete the inspection first before sharing the report.')},
                             status=status.HTTP_400_BAD_REQUEST)
         first = ins.shared_at is None
         if first:

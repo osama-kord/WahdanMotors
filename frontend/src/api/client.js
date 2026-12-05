@@ -1,6 +1,13 @@
 import axios from 'axios'
+import i18n from '../i18n'
 
 const api = axios.create({ baseURL: '/api', withCredentials: true, timeout: 45000 })
+
+// السيرفر بيرجّع رسائل الخطأ بلغة الواجهة، فبنقولّه الواجهة على أي لغة
+api.interceptors.request.use((config) => {
+  config.headers['Accept-Language'] = i18n.language || 'ar'
+  return config
+})
 
 let csrfToken = null
 

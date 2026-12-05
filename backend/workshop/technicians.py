@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from audit import logger as audit
 from audit.models import AuditLog
+from common.i18n import BilingualMessages, tr
 from common.permissions import IsAdminUser, IsStaffUser
 
 from .models import QualityReview, Technician, WorkOrder, WorkTask
@@ -30,7 +31,7 @@ def latest_review(work_order):
 
 # ---------------------------------------------------------------- serializers
 
-class TechnicianSerializer(serializers.ModelSerializer):
+class TechnicianSerializer(serializers.ModelSerializer, BilingualMessages):
     specialty_label = serializers.CharField(source='get_specialty_display', read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
     open_tasks = serializers.SerializerMethodField()
@@ -45,12 +46,14 @@ class TechnicianSerializer(serializers.ModelSerializer):
     def validate_name(self, value):
         value = (value or '').strip()
         if not value:
-            raise serializers.ValidationError('اسم الفني مطلوب')
+            raise serializers.ValidationError(
+                self.msg('اسم الفني مطلوب', 'The technician name is required'))
         dup = Technician.objects.filter(name__iexact=value)
         if self.instance:
             dup = dup.exclude(pk=self.instance.pk)
         if dup.exists():
-            raise serializers.ValidationError('فيه فني بنفس الاسم ده')
+            raise serializers.ValidationError(
+                self.msg('فيه فني بنفس الاسم ده', 'A technician with that name already exists'))
         return value
 
     def get_open_tasks(self, obj):
@@ -64,7 +67,7 @@ def _tech_brief(t):
     return {'id': t.id, 'name': t.name} if t else None
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class TaskSerializer(serializers.ModelSerializer, BilingualMessages):
     status_label = serializers.CharField(source='get_status_display', read_only=True)
     work_order_number = serializers.CharField(source='work_order.number', read_only=True)
     vehicle_label = serializers.SerializerMethodField()
@@ -96,7 +99,8 @@ class TaskSerializer(serializers.ModelSerializer):
     def validate_title(self, value):
         value = (value or '').strip()
         if not value:
-            raise serializers.ValidationError('اسم المهمة مطلوب')
+            raise serializers.ValidationError(
+                self.msg('اسم المهمة مطلوب', 'The task name is required'))
         return value
 
     def validate(self, attrs):
@@ -109,11 +113,14 @@ class TaskSerializer(serializers.ModelSerializer):
         # الفني اللي بيتضاف لازم يكون شغال (مش في أجازة ولا موقوف)
         for t in final_assignees:
             if t not in current and t.status != Technician.Status.ACTIVE:
-                raise serializers.ValidationError({'assignees': f'الفني {t.name} مش شغال دلوقتي'})
+                raise serializers.ValidationError({'assignees': self.msg(
+                    f'الفني {t.name} مش شغال دلوقتي', f'Technician {t.name} is not active')})
         if final_resp is not None:
             if final_resp not in final_assignees:
                 if final_resp.status != Technician.Status.ACTIVE and (not self.instance or final_resp != self.instance.responsible):
-                    raise serializers.ValidationError({'responsible': f'الفني {final_resp.name} مش شغال دلوقتي'})
+                    raise serializers.ValidationError({'responsible': self.msg(
+                        f'الفني {final_resp.name} مش شغال دلوقتي',
+                        f'Technician {final_resp.name} is not active')})
                 final_assignees.append(final_resp)
                 attrs['assignees'] = final_assignees
         elif final_assignees and responsible is serializers.empty and not (self.instance and self.instance.responsible):
@@ -171,7 +178,11 @@ class TechnicianDetailView(generics.RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         t = self.get_object()
         if t.tasks.exists() or t.work_orders.exists() or t.responsible_tasks.exists():
-            return Response({'detail': 'الفني ده عليه مهام أو أوامر شغل، فمينفعش يتمسح. غيّر حالته لـ«مش شغال» بدل كده.'},
+            return Response({'detail': tr(
+                request,
+                'الفني ده عليه مهام أو أوامر شغل، فمينفعش يتمسح. غيّر حالته لـ«مش شغال» بدل كده.',
+                'This technician has tasks or work orders, so they cannot be deleted. Set them to '
+                '“not working” instead.')},
                             status=status.HTTP_400_BAD_REQUEST)
         info = dict(object_type='technician', object_id=t.pk)
         label = t.name
@@ -214,7 +225,10 @@ class WorkOrderTaskCreateView(views.APIView):
     def post(self, request, pk):
         wo = get_object_or_404(WorkOrder, pk=pk)
         if wo.status in CLOSED_WO:
-            return Response({'detail': 'أمر الشغل ده اتقفل (اتسلّم أو اتلغى)، مينفعش تتضاف عليه مهام.'},
+            return Response({'detail': tr(
+                request,
+                'أمر الشغل ده اتقفل (اتسلّم أو اتلغى)، مينفعش تتضاف عليه مهام.',
+                'This work order is closed (delivered or cancelled), so tasks cannot be added to it.')},
                             status=status.HTTP_400_BAD_REQUEST)
         ser = TaskSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -240,7 +254,9 @@ class TaskDetailView(generics.RetrieveUpdateDestroyAPIView):
     def update(self, request, *args, **kwargs):
         task = self.get_object()
         if task.status in (WorkTask.Status.DONE, WorkTask.Status.CANCELLED):
-            return Response({'detail': 'المهمة دي خلصت أو اتلغت، مينفعش تتعدل.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'المهمة دي خلصت أو اتلغت، مينفعش تتعدل.',
+                                          'This task is done or cancelled, so it cannot be edited.')},
+                            status=status.HTTP_400_BAD_REQUEST)
         return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
@@ -276,17 +292,28 @@ class TaskStatusView(views.APIView):
         task = get_object_or_404(_task_qs(), pk=pk)
         new = request.data.get('status')
         if new not in WorkTask.Status.values:
-            return Response({'detail': 'الحالة مش صحيحة'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'الحالة مش صحيحة', 'Invalid status')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if new not in self.ALLOWED[task.status]:
-            return Response({'detail': f'مينفعش تنقل المهمة من «{task.get_status_display()}» إلى «{WorkTask.Status(new).label}».'},
+            return Response({'detail': tr(
+                request,
+                f'مينفعش تنقل المهمة من «{task.get_status_display()}» إلى «{WorkTask.Status(new).label}».',
+                f'The task cannot move from «{task.get_status_display()}» to '
+                f'«{WorkTask.Status(new).label}».')},
                             status=status.HTTP_400_BAD_REQUEST)
         if task.status == WorkTask.Status.DONE and not request.user.is_superuser:
-            return Response({'detail': IsAdminUser.message}, status=status.HTTP_403_FORBIDDEN)
+            return Response({'detail': tr(request, IsAdminUser.message_ar, IsAdminUser.message_en)},
+                            status=status.HTTP_403_FORBIDDEN)
         if new == WorkTask.Status.IN_PROGRESS and task.status == WorkTask.Status.PENDING:
             if task.responsible_id is None:
-                return Response({'detail': 'حدد الفني المسؤول الأول قبل ما تبدأ المهمة.'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'detail': tr(
+                    request,
+                    'حدد الفني المسؤول الأول قبل ما تبدأ المهمة.',
+                    'Pick the responsible technician before starting the task.')},
+                    status=status.HTTP_400_BAD_REQUEST)
             if task.work_order.status in CLOSED_WO:
-                return Response({'detail': 'أمر الشغل اتقفل.'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'detail': tr(request, 'أمر الشغل اتقفل.', 'The work order is closed.')},
+                                status=status.HTTP_400_BAD_REQUEST)
         before = {'status': task.status}
         now = timezone.now()
         if new == WorkTask.Status.IN_PROGRESS:
@@ -316,17 +343,26 @@ class QualityReviewView(views.APIView):
     def post(self, request, pk):
         wo = get_object_or_404(WorkOrder, pk=pk)
         if wo.status in CLOSED_WO:
-            return Response({'detail': 'أمر الشغل ده اتقفل، مينفعش تتسجل عليه مراجعة جودة.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(
+                request,
+                'أمر الشغل ده اتقفل، مينفعش تتسجل عليه مراجعة جودة.',
+                'This work order is closed, so a quality review cannot be recorded on it.')},
+                status=status.HTTP_400_BAD_REQUEST)
         ser = QualityReviewSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         result = ser.validated_data['result']
         notes = (ser.validated_data.get('notes') or '').strip()
         if result == QualityReview.Result.FAIL and not notes:
-            return Response({'detail': 'اكتب سبب الرفض في الملاحظات.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'اكتب سبب الرفض في الملاحظات.',
+                                          'Write the reason for the rejection in the notes.')},
+                            status=status.HTTP_400_BAD_REQUEST)
         if result == QualityReview.Result.PASS:
             n = open_task_count(wo)
             if n:
-                return Response({'detail': f'فيه {n} مهمة لسه مخلصتش. اقفلها الأول قبل مراجعة الجودة.'},
+                return Response({'detail': tr(
+                    request,
+                    f'فيه {n} مهمة لسه مخلصتش. اقفلها الأول قبل مراجعة الجودة.',
+                    f'{n} task(s) are not finished. Close them first before the quality review.')},
                                 status=status.HTTP_400_BAD_REQUEST)
         review = QualityReview.objects.create(work_order=wo, result=result, notes=notes, reviewer=request.user)
         audit.log(request, AuditLog.Action.QUALITY_REVIEW, review, wo.number,
@@ -345,7 +381,9 @@ class ProductivityView(views.APIView):
         start = parse_date(request.query_params.get('from') or '') or (today - timedelta(days=30))
         end = parse_date(request.query_params.get('to') or '') or today
         if start > end:
-            return Response({'detail': 'تاريخ البداية بعد النهاية'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'تاريخ البداية بعد النهاية',
+                                          'The start date is after the end date')},
+                            status=status.HTTP_400_BAD_REQUEST)
         tz = timezone.get_current_timezone()
         lo = timezone.make_aware(timezone.datetime.combine(start, timezone.datetime.min.time()), tz)
         hi = timezone.make_aware(timezone.datetime.combine(end + timedelta(days=1), timezone.datetime.min.time()), tz)

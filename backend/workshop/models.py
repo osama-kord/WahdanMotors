@@ -55,13 +55,23 @@ class Vehicle(models.Model):
         verbose_name = 'سيارة'
         verbose_name_plural = 'سيارات العملاء'
 
-    def __str__(self):
-        plate = f' - {self.plate_number}' if self.plate_number else ''
-        return f'{self.make} {self.model}{plate}'
-
     @property
     def label(self):
-        return str(self)
+        """وصف العربية للعرض: الماركة والموديل واللوحة، ومن غير شرطات فاضية.
+
+        الماركة والموديل ممكن يكونوا فاضيين (أو '—' من ترحيل البيانات القديمة)،
+        فبنعرض اللي موجود بس. بيرجع نص فاضي لو مفيش أي بيانات عن العربية.
+        """
+        name = ' '.join(
+            p.strip() for p in (self.make, self.model)
+            if p and p.strip() and p.strip() not in ('—', '-', '–')
+        )
+        if self.plate_number:
+            return f'{name} - {self.plate_number}' if name else self.plate_number
+        return name
+
+    def __str__(self):
+        return self.label or 'عربية من غير بيانات'
 
 
 class Part(models.Model):
