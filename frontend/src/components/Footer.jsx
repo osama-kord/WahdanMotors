@@ -10,6 +10,7 @@ import {
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Bidi, Ltr } from '../utils/bidi'
 import { loadSiteInfo, openingHoursLines, pick } from '../utils/siteInfo'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 
@@ -116,13 +117,13 @@ export default function Footer() {
               {phone && (
                 <li className="flex items-center gap-3 text-sm text-slate-400">
                   <FontAwesomeIcon icon={faPhone} className="text-amber-500 flex-shrink-0" />
-                  <a href={`tel:${phone}`} dir="ltr" className="inline-flex min-h-11 items-center hover:text-amber-400">{phone}</a>
+                  <a href={`tel:${phone}`} className="inline-flex min-h-11 items-center hover:text-amber-400"><Ltr>{phone}</Ltr></a>
                 </li>
               )}
               {hoursLines.length > 0 && (
                 <li className="flex items-start gap-3 text-sm text-slate-400">
                   <FontAwesomeIcon icon={faClock} className="text-amber-500 mt-0.5 flex-shrink-0" />
-                  <span>{hoursLines.map((l) => <span key={l} className="block">{l}</span>)}</span>
+                  <span>{hoursLines.map((l) => <span key={l} className="block"><Bidi text={l} /></span>)}</span>
                 </li>
               )}
             </ul>

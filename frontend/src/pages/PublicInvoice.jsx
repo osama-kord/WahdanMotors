@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
+import { Ltr } from '../utils/bidi'
+import { formatDate } from '../utils/dates'
 
 const money = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
 
@@ -74,10 +76,10 @@ export default function PublicInvoice() {
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">ورشة صيانة سيارات</p>
           </div>
           <div className="text-start sm:text-end">
-            <p className="text-sm font-bold text-slate-900 dark:text-white">فاتورة {inv.number}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">تاريخ الإصدار: {inv.issued_at}</p>
-            {inv.due_at && <p className="text-xs text-slate-500 dark:text-slate-400">تاريخ الاستحقاق: {inv.due_at}</p>}
-            {inv.work_order_number && <p className="text-xs text-slate-500 dark:text-slate-400">أمر شغل: {inv.work_order_number}</p>}
+            <p className="text-sm font-bold text-slate-900 dark:text-white">فاتورة <Ltr>{inv.number}</Ltr></p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">تاريخ الإصدار: {formatDate(inv.issued_at, true)}</p>
+            {inv.due_at && <p className="text-xs text-slate-500 dark:text-slate-400">تاريخ الاستحقاق: {formatDate(inv.due_at, true)}</p>}
+            {inv.work_order_number && <p className="text-xs text-slate-500 dark:text-slate-400">أمر شغل: <Ltr>{inv.work_order_number}</Ltr></p>}
             <p className="mt-1 inline-block rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {inv.status_label}
             </p>
@@ -88,8 +90,8 @@ export default function PublicInvoice() {
           <div>
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400">العميل</p>
             <p className="text-base font-bold text-slate-900 dark:text-white">{inv.customer_name}</p>
-            <p className="text-sm text-slate-500 dark:text-slate-400" dir="ltr">
-              {inv.customer_phone}
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              <Ltr>{inv.customer_phone}</Ltr>
             </p>
           </div>
           <div>
@@ -135,19 +137,19 @@ export default function PublicInvoice() {
           </div>
           {Number(inv.tax_amount) > 0 && (
             <div className="flex justify-between text-slate-600 dark:text-slate-300">
-              <span>الضريبة ({Number(inv.tax_rate)}%)</span>
+              <span>الضريبة (<Ltr>{Number(inv.tax_rate)}%</Ltr>)</span>
               <span>{money(inv.tax_amount)}</span>
             </div>
           )}
           {Number(inv.discount) > 0 && (
             <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>خصم</span>
-              <span>-{money(inv.discount)}</span>
+              <span><Ltr>-{money(inv.discount)}</Ltr></span>
             </div>
           )}
           <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-black text-slate-900 dark:border-slate-800 dark:text-white">
             <span>الإجمالي</span>
-            <span>{money(inv.total)} EGP</span>
+            <span><Ltr>{money(inv.total)} EGP</Ltr></span>
           </div>
           <div className="flex justify-between text-slate-600 dark:text-slate-300">
             <span>المدفوع</span>

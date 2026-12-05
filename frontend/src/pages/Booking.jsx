@@ -4,6 +4,9 @@ import { useSearchParams } from 'react-router-dom'
 import api from '../api/client'
 import { loadSiteInfo } from '../utils/siteInfo'
 import { normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
+import { Bidi, Ltr } from '../utils/bidi'
+import { formatDate, formatClock } from '../utils/dates'
+import DateSelect from '../components/DateSelect'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-amber-900'
@@ -25,6 +28,7 @@ export default function Booking() {
     utm_campaign: (params.get('utm_campaign') || '').trim(),
   }
 
+  const [dateKey, setDateKey] = useState(0)
   const [services, setServices] = useState([])
   const [form, setForm] = useState({
     service: params.get('service') || '',
@@ -162,7 +166,7 @@ export default function Booking() {
     ? [
         `أهلاً، أنا ${confirmed.name}. حجزت موعد صيانة رقم ${bookingId}.`,
         confirmed.service && `الخدمة: ${confirmed.service}`,
-        confirmed.date && `الميعاد: ${confirmed.date} ${confirmed.time}`.trim(),
+        confirmed.date && `الميعاد: ${formatDate(confirmed.date, true, true)} الساعة ${formatClock(confirmed.time, true)}`.trim(),
         confirmed.car && `العربية: ${confirmed.car}`,
       ].filter(Boolean).join('\n')
     : ''
@@ -179,9 +183,9 @@ export default function Booking() {
           <p className="text-4xl font-black text-green-700 dark:text-green-400" dir="ltr">#{bookingId}</p>
           {confirmed && (
             <dl className="mx-auto mt-4 max-w-xs space-y-1 text-start text-sm text-green-900 dark:text-green-200">
-              {confirmed.service && <div><dt className="inline font-bold">{t('booking.confService')}: </dt><dd className="inline">{confirmed.service}</dd></div>}
-              {confirmed.date && <div><dt className="inline font-bold">{t('booking.confWhen')}: </dt><dd className="inline" dir="ltr">{confirmed.date} {confirmed.time}</dd></div>}
-              {confirmed.car && <div><dt className="inline font-bold">{t('booking.confCar')}: </dt><dd className="inline">{confirmed.car}</dd></div>}
+              {confirmed.service && <div className="flex flex-wrap gap-x-1"><dt className="font-bold">{t('booking.confService')}:</dt><dd>{confirmed.service}</dd></div>}
+              {confirmed.date && <div className="flex flex-wrap gap-x-1"><dt className="font-bold">{t('booking.confWhen')}:</dt><dd>{formatDate(confirmed.date, isAr, true)} {isAr ? 'الساعة' : 'at'} <Ltr>{formatClock(confirmed.time, isAr)}</Ltr></dd></div>}
+              {confirmed.car && <div className="flex flex-wrap gap-x-1"><dt className="font-bold">{t('booking.confCar')}:</dt><dd>{confirmed.car}</dd></div>}
             </dl>
           )}
           <p className="mt-4 text-green-800 dark:text-green-300">{t('booking.successNext')}</p>
@@ -199,6 +203,7 @@ export default function Booking() {
             onClick={() => {
               setState('idle')
               setForm({ ...form, preferred_date: '', preferred_time: '', notes: '' })
+              setDateKey((k) => k + 1)
             }}
             className="mt-6 rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-slate-950 hover:bg-amber-600"
           >
@@ -216,8 +221,8 @@ export default function Booking() {
         {required && <span className="text-red-700 dark:text-red-400"> *</span>}
       </label>
       <input className={inputClass} value={form[key]} onChange={set(key)} {...props} />
-      {hint && !errors[key] && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
-      {errors[key] && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors[key]}</p>}
+      {hint && !errors[key] && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400"><Bidi text={hint} /></p>}
+      {errors[key] && <p className="mt-1 text-sm text-red-700 dark:text-red-400"><Bidi text={errors[key]} /></p>}
     </div>
   )
 
@@ -243,7 +248,22 @@ export default function Booking() {
           {errors.service && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.service}</p>}
         </div>
 
-        {field('preferred_date', t('booking.date'), { type: 'date', min: todayStr() })}
+        <div>
+          <label className="mb-1 block text-sm font-semibold">
+            {t('booking.date')}
+            <span className="text-red-700 dark:text-red-400"> *</span>
+          </label>
+          <DateSelect
+            key={dateKey}
+            value={form.preferred_date}
+            onChange={(v) => { setForm((f) => ({ ...f, preferred_date: v, preferred_time: '' })) }}
+            isAr={isAr}
+            minYear={new Date().getFullYear()}
+            maxYear={new Date().getFullYear() + 1}
+            labels={isAr ? { day: 'اليوم', month: 'الشهر', year: 'السنة' } : { day: 'Day', month: 'Month', year: 'Year' }}
+            error={errors.preferred_date && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.preferred_date}</p>}
+          />
+        </div>
         <div className="sm:col-span-2">
           <label className="mb-1 block text-sm font-semibold">
             {t('booking.time')}
@@ -280,15 +300,15 @@ export default function Booking() {
                             : 'cursor-not-allowed border-slate-200 text-slate-500 dark:text-slate-400 line-through dark:border-slate-800'
                       }`}
                     >
-                      {s.time}
+                      <Ltr>{formatClock(s.time, isAr)}</Ltr>
                     </button>
                   )
                 })}
               </div>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {isAr
-                  ? `مواعيد العمل ${slots.open_time} — ${slots.close_time}. الأوقات المشطوبة مكتملة.`
-                  : `Working hours ${slots.open_time} — ${slots.close_time}. Crossed-out slots are full.`}
+                  ? <>مواعيد العمل من <Ltr>{formatClock(slots.open_time, true)}</Ltr> إلى <Ltr>{formatClock(slots.close_time, true)}</Ltr>. الأوقات المشطوبة مكتملة.</>
+                  : <>Working hours <Ltr>{formatClock(slots.open_time, false)}</Ltr> to <Ltr>{formatClock(slots.close_time, false)}</Ltr>. Crossed-out slots are full.</>}
               </p>
             </>
           )}
