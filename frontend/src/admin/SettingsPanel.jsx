@@ -6,6 +6,7 @@ import TimeSelect from './TimeSelect'
 import { useAddons } from './addons'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -211,7 +212,6 @@ export default function SettingsPanel() {
   const [form, setForm] = useState(null)
   const [state, setState] = useState('loading')
   const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState('')
   const [errors, setErrors] = useState({})
 
   const load = useCallback(async () => {
@@ -235,7 +235,6 @@ export default function SettingsPanel() {
   const save = async (e) => {
     e.preventDefault()
     setSaving(true)
-    setMsg('')
     setErrors({})
     try {
       const { data } = await api.patch('/admin/workshop/settings/', {
@@ -245,11 +244,11 @@ export default function SettingsPanel() {
         hours: form.hours,
       })
       setForm(data)
-      setMsg(L.saved)
+      showToast(L.saved)
     } catch (err) {
       const data = err?.response?.data
       setErrors(data && typeof data === 'object' ? data : {})
-      setMsg(L.error)
+      showToast(L.error, 'error')
     } finally {
       setSaving(false)
     }
@@ -354,11 +353,6 @@ export default function SettingsPanel() {
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">{L.slotNote}</p>
 
-        {msg && (
-          <p className={`text-sm font-semibold ${errors && Object.keys(errors).length ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
-            {msg}
-          </p>
-        )}
 
         <FormActions>
           <button

@@ -4,6 +4,7 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -46,7 +47,7 @@ export default function TechniciansPanel({ isAdmin }) {
   const [range, setRange] = useState({ from: '', to: '' })
   const [form, setForm] = useState(blank)
   const [editing, setEditing] = useState(null)
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
 
   const load = useCallback(() => {
     api.get('/admin/technicians/').then((r) => setList(r.data)).catch(() => {})
@@ -88,7 +89,6 @@ export default function TechniciansPanel({ isAdmin }) {
   return (
     <section>
       <p className="text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
-      {notice && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-800 dark:bg-red-950 dark:text-red-200">{notice}</p>}
 
       <h3 className="mt-5 text-base font-black">{L.techs}</h3>
       {isAdmin && (

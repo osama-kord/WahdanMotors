@@ -1083,6 +1083,24 @@ class DeleteAuditAndReversalTests(APITestCase):
             InvoicePayment.objects.filter(reversal_of=last).delete()
 
 
+    def test_reverse_wallet_and_mixed_method_payments(self):
+        """نفس بيانات اللايف: دفعتين محفظة، وكمان فاتورة فيها محفظة وكارت."""
+        for methods in (('wallet', 'wallet'), ('wallet', 'card')):
+            inv = Invoice.objects.create(customer=self.customer, status='sent')
+            InvoiceLine.objects.create(invoice=inv, description='شغل', quantity=1, unit_price=2000)
+            for m in methods:
+                r = self.client.post(f'/api/admin/invoices/{inv.id}/pay/', {'amount': 1000, 'method': m}, format='json')
+                self.assertEqual(r.status_code, 200, r.content)
+            inv.refresh_from_db()
+            self.assertEqual(inv.status, 'paid')
+            for pay in InvoicePayment.objects.filter(invoice=inv).order_by('-id'):
+                res = self.client.post(f'/api/admin/invoices/{inv.id}/payments/{pay.id}/reverse/', {'note': ''}, format='json')
+                self.assertEqual(res.status_code, 200, res.content)
+            inv.refresh_from_db()
+            self.assertEqual(inv.status, 'sent')
+            self.assertEqual(inv.amount_paid, Decimal('0'))
+
+
 class E2EFindingsTests(APITestCase):
     def setUp(self):
         from workshop.addons import set_all

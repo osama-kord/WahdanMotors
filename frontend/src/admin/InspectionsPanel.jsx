@@ -4,6 +4,7 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -113,7 +114,7 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
   const [orders, setOrders] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ customer: '', vehicle: '', stage: 'diagnosis', work_order: '' })
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
   const [details, setDetails] = useState({})
   const [newItem, setNewItem] = useState({ system: 'other', name: '' })
   const [view, setView] = useState('list')
@@ -180,7 +181,7 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
     act(async () => {
       const r = await api.patch(`/admin/inspections/${selected.id}/`, { ...details, mileage: details.mileage === '' ? null : Number(details.mileage) })
       setSel(r.data)
-      setNotice(L.saved)
+      setNotice(L.saved, 'success')
       load()
     })
   const setItem = (item, patch) =>
@@ -242,13 +243,13 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
       const r = await api.post(`/admin/inspections/${selected.id}/share/`)
       setSel(r.data)
       load()
-      try { await navigator.clipboard.writeText(link(r.data)); setNotice(L.copied) } catch { setNotice(link(r.data)) }
+      try { await navigator.clipboard.writeText(link(r.data)); setNotice(L.copied, 'success') } catch { setNotice(link(r.data)) }
     })
 
   // ---- قوائم الفحص
   const loadTpls = useCallback(() => api.get('/admin/inspection-templates/').then((r) => setTpls(r.data)).catch(() => setNotice(L.error)), [L.error])
   useEffect(() => { if (view === 'templates') loadTpls() }, [view, loadTpls])
-  const seed = () => act(async () => { const r = await api.post('/admin/inspection-templates/seed-defaults/'); setNotice(L.defaultsDone(r.data.created)); loadTpls() })
+  const seed = () => act(async () => { const r = await api.post('/admin/inspection-templates/seed-defaults/'); setNotice(L.defaultsDone(r.data.created), 'success'); loadTpls() })
   const addTpl = (e) => { e.preventDefault(); act(async () => { await api.post('/admin/inspection-templates/', tplForm); setTplForm({ name: '', vehicle_type: '' }); loadTpls() }) }
   const addTplItem = (t) => act(async () => {
     const f = tplItem[t.id] || {}
@@ -268,7 +269,6 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
           <button className={btnDark} onClick={seed}>{L.defaults}</button>
         </div>
         <p className="mt-2 text-xs text-slate-500">{L.adminOnly}</p>
-        {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
         <form onSubmit={addTpl} className="mt-3 flex flex-wrap gap-2">
           <input className={`${inputClass} sm:w-64`} placeholder={L.tplName} value={tplForm.name} onChange={(e) => setTplForm({ ...tplForm, name: e.target.value })} />
           <select className={`${inputClass} sm:w-48`} aria-label={L.vtype} value={tplForm.vehicle_type} onChange={(e) => setTplForm({ ...tplForm, vehicle_type: e.target.value })}>
@@ -345,7 +345,6 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
           <button type="button" onClick={() => setShowForm(false)} className={btn}>{L.cancel}</button></FormActions>
         </form>
       )}
-      {!selected && notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
       {state === 'loading' && <p className="mt-6 text-sm text-slate-500">...</p>}
       {state === 'error' && <p className="mt-6 text-sm text-red-700">{L.error}</p>}
       {state === 'ready' && list.length === 0 && <p className="mt-6 text-sm text-slate-500">{L.empty}</p>}
@@ -435,7 +434,6 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
                   </form>
                 )}
 
-                {notice && <p className="mt-3 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
                 <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-900">
                   <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{L.counts(selected.counts)}</span>
                   <span className="ms-auto" />

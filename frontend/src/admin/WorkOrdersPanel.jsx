@@ -9,6 +9,7 @@ import WorkOrderWarranty from './WorkOrderWarranty'
 import { useAddons } from './addons'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -180,7 +181,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const [saving, setSaving] = useState(false)
   const [itemForm, setItemForm] = useState({ description: '', quantity: 1, unit_price: '', warranty_days: '' })
   const [partForm, setPartForm] = useState({ part: '', quantity: 1, supplied: false })
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
 
   const load = useCallback(() => {
     setState('loading')
@@ -314,7 +315,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const makeInvoice = async () => {
     try {
       const res = await api.post(`/admin/work-orders/${selected.id}/invoice/`)
-      setNotice(`${L.invoiceDone}: ${res.data.number}`)
+      setNotice(`${L.invoiceDone}: ${res.data.number}`, 'success')
       refreshSelected(selected.id)
     } catch (err) {
       setNotice(err?.response?.data?.detail || L.error)
@@ -462,7 +463,6 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
             </button>
           </div>
-          {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
         </div>
       )
   )

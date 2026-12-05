@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { askText } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -35,7 +36,7 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
   const [candidates, setCandidates] = useState([])
   const [originId, setOriginId] = useState('')
   const [claim, setClaim] = useState({ warranty: '', complaint: '' })
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
   const closed = order.status === 'delivered' || order.status === 'cancelled'
   const load = useCallback(() => {
     api.get(`/admin/work-orders/${order.id}/warranty/`).then((r) => setD(r.data)).catch(() => setD(null))
@@ -133,7 +134,6 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
           )}
         </div>
       )}
-      {notice && <p role="alert" className="mt-2 text-sm font-bold text-red-700">{notice}</p>}
     </div>
   )
 }

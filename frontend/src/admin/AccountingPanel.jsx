@@ -4,6 +4,7 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -183,7 +184,7 @@ function ExpensesTab({ L, isAr }) {
   const [form, setForm] = useState(blank)
   const [editing, setEditing] = useState(null)
   const [catName, setCatName] = useState('')
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
   const [orders, setOrders] = useState([])
   const load = useCallback(() => {
     api.get('/admin/expense-categories/').then((r) => setCats(r.data)).catch(() => {})
@@ -237,7 +238,6 @@ function ExpensesTab({ L, isAr }) {
         {editing && <button className={btn} onClick={() => { setEditing(null); setForm(blank) }}>{L.cancel}</button>}
       </FormActions>
       </div>
-      {notice && <p role="alert" className="mt-2 text-sm font-bold text-red-700">{notice}</p>}
       <div className="mt-5 flex flex-wrap items-end gap-2">
         <label className="text-xs font-bold">{L.from}<input type="date" className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-xs font-bold">{L.to}<input type="date" className={inputClass} value={to} onChange={(e) => setTo(e.target.value)} /></label>
@@ -283,7 +283,7 @@ function SuppliersTab({ L, isAr }) {
   const [line, setLine] = useState({ part: '', quantity: 1, unit_cost: '' })
   const [pay, setPay] = useState({ amount: '', method: 'cash' })
   const [ret, setRet] = useState({ line: '', quantity: 1, reason: '' })
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
   const load = useCallback(() => {
     api.get('/admin/suppliers/').then((r) => setSups(r.data)).catch(() => {})
     api.get('/admin/purchases/').then((r) => { setPurchases(r.data); setSel((s) => (s ? r.data.find((p) => p.id === s.id) || null : s)) }).catch(() => {})
@@ -311,7 +311,6 @@ function SuppliersTab({ L, isAr }) {
   const supStatus = (s) => (PSTATUS[s] || [s, s])[isAr ? 0 : 1]
   return (
     <div>
-      {notice && <p role="alert" className="mb-3 text-sm font-bold text-red-700">{notice}</p>}
       <h4 className="text-sm font-black">{L.suppliersList}</h4>
       <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
         {sups.map((s) => (

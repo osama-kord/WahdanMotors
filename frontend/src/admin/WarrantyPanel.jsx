@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { askText } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700'
 
@@ -29,7 +30,7 @@ export default function WarrantyPanel({ isAdmin }) {
   const [warr, setWarr] = useState([])
   const [onlyPending, setOnlyPending] = useState(true)
   const [onlyActive, setOnlyActive] = useState(true)
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
   const load = useCallback(() => {
     api.get('/admin/warranty-claims/', { params: onlyPending ? { decision: 'pending' } : {} }).then((r) => setClaims(r.data)).catch(() => {})
     api.get('/admin/warranties/', { params: onlyActive ? { active: 1 } : {} }).then((r) => setWarr(r.data)).catch(() => {})
@@ -43,7 +44,6 @@ export default function WarrantyPanel({ isAdmin }) {
   return (
     <div>
       <p className="text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
-      {notice && <p role="alert" className="mt-2 text-sm font-bold text-red-700">{notice}</p>}
       <div className="mt-4 flex items-center gap-2">
         <h4 className="text-sm font-black">{L.claims}</h4>
         <button className={btn} onClick={() => setOnlyPending(!onlyPending)}>{onlyPending ? L.pending : L.all}</button>

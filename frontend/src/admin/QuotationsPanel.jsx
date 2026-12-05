@@ -4,6 +4,7 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -172,7 +173,7 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
   const [laborForm, setLaborForm] = useState({ description: '', details: '', quantity: 1, unit_price: '' })
   const [partForm, setPartForm] = useState({ part: '', quantity: 1, unit_price: '' })
   const [decide, setDecide] = useState({ channel: 'phone', note: '' })
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
 
   const load = useCallback(() => {
     setState('loading')
@@ -284,7 +285,7 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
       if (!await askConfirm(L.applyConfirm)) return
       const res = await api.post(`/admin/quotations/${selected.id}/apply/`)
       setSelected(res.data)
-      setNotice(`${L.applied}: ${res.data.work_order_number}`)
+      setNotice(`${L.applied}: ${res.data.work_order_number}`, 'success')
       load()
     })
   const remove = () =>
@@ -306,7 +307,7 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
   const copy = async (q) => {
     try {
       await navigator.clipboard.writeText(link(q))
-      setNotice(L.copied)
+      setNotice(L.copied, 'success')
     } catch {
       setNotice(link(q))
     }
@@ -429,7 +430,6 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
           </div>
         </div>
         {draft && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{L.sendHelp}</p>}
-        {notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
       </div>
     )
   }
@@ -463,7 +463,6 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
           <button type="button" onClick={() => setShowForm(false)} className="min-h-10 rounded-xl border border-slate-300 px-4 text-xs font-bold dark:border-slate-700">{L.cancel}</button></FormActions>
         </form>
       )}
-      {!selected && notice && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-amber-400">{notice}</p>}
 
       {state === 'loading' && <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">...</p>}
       {state === 'error' && <p className="mt-6 text-sm text-red-700 dark:text-red-400">{L.error}</p>}

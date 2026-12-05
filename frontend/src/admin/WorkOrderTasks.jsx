@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
+import { showToast } from '../components/Toast'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -34,7 +35,7 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
   const [tasks, setTasks] = useState([])
   const [form, setForm] = useState({ title: '', assignees: [], responsible: '', due_at: '' })
   const [review, setReview] = useState({ result: 'pass', notes: '' })
-  const [notice, setNotice] = useState('')
+  const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
   const closed = ['delivered', 'cancelled'].includes(order.status)
 
   const load = useCallback(() => {
@@ -85,7 +86,6 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
   return (
     <div className="mt-5 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <h4 className="text-sm font-black">{L.tasks}</h4>
-      {notice && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-800 dark:bg-red-950 dark:text-red-200">{notice}</p>}
 
       <div className="mt-2">
         <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.technician}</label>

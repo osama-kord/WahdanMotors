@@ -73,7 +73,6 @@ export default function SiteContentPanel() {
   const [data, setData] = useState(null)
   const [state, setState] = useState('loading')
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
 
   useEffect(() => {
     api
@@ -111,7 +110,6 @@ export default function SiteContentPanel() {
   const save = async (e) => {
     e.preventDefault()
     setSaving(true)
-    setError('')
     try {
       const { updated_at, ...payload } = data
       const res = await api.patch('/admin/site-content/', payload)
@@ -121,7 +119,7 @@ export default function SiteContentPanel() {
     } catch (err) {
       const body = err?.response?.data
       const first = body && typeof body === 'object' ? Object.values(body).flat()[0] : null
-      setError(typeof first === 'string' ? first : t('siteContent.saveError'))
+      showToast(typeof first === 'string' ? first : t('siteContent.saveError'), 'error')
     } finally {
       setSaving(false)
     }
@@ -179,7 +177,6 @@ export default function SiteContentPanel() {
         </div>
       </div>
 
-      {error && <p className="text-sm font-bold text-red-700 dark:text-red-400">{error}</p>}
       <FormActions>
         <button type="submit" disabled={saving}
           className="rounded-xl bg-amber-500 px-8 py-3 font-black text-slate-950 shadow-lg hover:bg-amber-600 disabled:opacity-60">
