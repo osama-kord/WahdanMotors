@@ -255,6 +255,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
       const res = await api.patch(`/admin/work-orders/${selected.id}/`, data)
       setSelected(res.data)
       load()
+      if (data.status) setNotice(i18n.language === 'ar' ? `الحالة اتغيّرت: ${L.statusLabels?.[data.status] || data.status}` : `Status changed: ${L.statusLabels?.[data.status] || data.status}`, 'success')
     } catch (err) {
       const d = err?.response?.data
       const msg = Array.isArray(d?.status) ? d.status[0] : null

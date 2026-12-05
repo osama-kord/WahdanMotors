@@ -17,6 +17,10 @@ const T = {
     claim: 'مطالبة ضمان', claimOn: 'الضمان', complaint: 'الشكوى', open: 'سجّل المطالبة', accept: 'اقبل', reject: 'ارفض',
     reasonQ: 'سبب القرار:', decision: 'القرار', noClaims: 'مفيش مطالبات', active: 'ساري', expired: 'منتهي',
     inside: 'داخل الضمان', outside: 'خارج الضمان', error: 'حصلت مشكلة، جرّب تاني', byAdmin: 'القرار للمدير',
+    linkedOk: 'اتربط بأمر الشغل السابق', unlinkedOk: 'اتفصل عن أمر الشغل السابق', claimOk: 'اتسجلت مطالبة الضمان',
+    acceptedOk: 'المطالبة اتقبلت', rejectedOk: 'المطالبة اترفضت', rejectTitle: 'سبب الرفض', acceptTitle: 'قبول المطالبة',
+    acceptExceptionTitle: 'سبب القبول (استثناء)', reasonLabel: 'السبب',
+    quoteHint: 'الشغل ده جاي من مقايسة، فمينفعش يتضاف عليه بند أو قطعة من هنا، ومقايسته مفيهاش خانة ضمان. الضمان على قطع الغيار بيتحدد من «مدة الضمان» المسجلة على القطعة نفسها في تبويب قطع الغيار، وبيتسجل لما العربية تتسلّم.',
   },
   en: {
     title: 'Warranty and after-sales', own: 'Warranties on this job', ownNone: 'No warranty on this job. Set a warranty period on a line or part before handover.',
@@ -25,6 +29,10 @@ const T = {
     claim: 'Warranty claim', claimOn: 'Warranty', complaint: 'Complaint', open: 'Record claim', accept: 'Accept', reject: 'Reject',
     reasonQ: 'Reason for the decision:', decision: 'Decision', noClaims: 'No claims', active: 'Active', expired: 'Expired',
     inside: 'Within warranty', outside: 'Outside warranty', error: 'Something went wrong, try again', byAdmin: 'Admin decides',
+    linkedOk: 'Linked to the earlier work order', unlinkedOk: 'Unlinked from the earlier work order', claimOk: 'Warranty claim recorded',
+    acceptedOk: 'Claim accepted', rejectedOk: 'Claim rejected', rejectTitle: 'Reason for rejecting', acceptTitle: 'Accept the claim',
+    acceptExceptionTitle: 'Reason for accepting (exception)', reasonLabel: 'Reason',
+    quoteHint: 'This job came from a quotation, so lines and parts cannot be added here, and quotation lines have no warranty field. Warranty on parts comes from the warranty days saved on the part itself (Parts tab) and is recorded at handover.',
   },
 }
 
@@ -50,18 +58,24 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
   }, [order.id, order.customer])
   const fail = (e) => setNotice(e?.response?.data?.detail || apiErrorMessage(e, L.error))
   const link = async (origin) => {
-    try { await api.post(`/admin/work-orders/${order.id}/link-origin/`, { origin }); setNotice(''); setOriginId(''); load(); onChanged?.() } catch (e) { fail(e) }
+    try { await api.post(`/admin/work-orders/${order.id}/link-origin/`, { origin }); setNotice(origin ? L.linkedOk : L.unlinkedOk, 'success'); setOriginId(''); load(); onChanged?.() } catch (e) { fail(e) }
   }
   const openClaim = async () => {
     try {
       await api.post(`/admin/work-orders/${order.id}/warranty-claims/`, claim)
-      setClaim({ warranty: '', complaint: '' }); setNotice(''); load(); onChanged?.()
+      setClaim({ warranty: '', complaint: '' }); setNotice(L.claimOk, 'success'); load(); onChanged?.()
     } catch (e) { fail(e) }
   }
-  const decide = async (id, decision) => {
-    const reason = await askText({ title: L.reasonQ.replace(/:$/, ''), label: L.reasonQ.replace(/:$/, ''), optional: true })
+  const decide = async (c, decision) => {
+    const reject = decision === 'rejected'
+    const exception = !reject && !c.within_warranty
+    const reason = await askText({
+      title: reject ? L.rejectTitle : exception ? L.acceptExceptionTitle : L.acceptTitle,
+      label: L.reasonLabel,
+      optional: !(reject || exception),
+    })
     if (reason === null) return
-    try { await api.post(`/admin/warranty-claims/${id}/decide/`, { decision, reason }); setNotice(''); load(); onChanged?.() } catch (e) { fail(e) }
+    try { await api.post(`/admin/warranty-claims/${c.id}/decide/`, { decision, reason }); setNotice(reject ? L.rejectedOk : L.acceptedOk, 'success'); load(); onChanged?.() } catch (e) { fail(e) }
   }
   if (!d) return null
   const tone = { covered: 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200', in_period: 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200', not_covered: 'bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-200', no_origin: 'bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-300' }[d.status]
@@ -72,7 +86,10 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
       <div className="mt-2">
         <p className="text-xs font-bold text-slate-500">{L.own}</p>
         {d.own_warranties.length === 0 ? (
-          <p className="text-xs text-slate-500">{L.ownNone}</p>
+          <>
+            {!(order.quotation && !closed) && <p className="text-xs text-slate-500">{L.ownNone}</p>}
+            {order.quotation && !closed && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200">{L.quoteHint}</p>}
+          </>
         ) : (
           <ul className="mt-1 text-xs">
             {d.own_warranties.map((w) => (
@@ -116,8 +133,8 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
               {c.reason && <span> · {c.reason}</span>}
               {c.decision === 'pending' && (isAdmin ? (
                 <span className="ms-2 inline-flex gap-2">
-                  <button className={btn} onClick={() => decide(c.id, 'accepted')}>{L.accept}</button>
-                  <button className={btn} onClick={() => decide(c.id, 'rejected')}>{L.reject}</button>
+                  <button className={btn} onClick={() => decide(c, 'accepted')}>{L.accept}</button>
+                  <button className={btn} onClick={() => decide(c, 'rejected')}>{L.reject}</button>
                 </span>
               ) : <span className="ms-2 text-slate-500">{L.byAdmin}</span>)}
             </div>
