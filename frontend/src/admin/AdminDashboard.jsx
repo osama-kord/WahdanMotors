@@ -8,7 +8,6 @@ import RemindersPanel from './RemindersPanel'
 import LocationPanel from './LocationPanel'
 import ServicesPanel from './ServicesPanel'
 import GalleryPanel from './GalleryPanel'
-import SiteContentPanel from './SiteContentPanel'
 import WorkOrdersPanel from './WorkOrdersPanel'
 import StatsPanel from './StatsPanel'
 import AuditPanel from './AuditPanel'
@@ -19,7 +18,7 @@ import InspectionsPanel from './InspectionsPanel'
 import TechniciansPanel from './TechniciansPanel'
 import AccountingPanel from './AccountingPanel'
 import WarrantyPanel from './WarrantyPanel'
-import SettingsPanel from './SettingsPanel'
+import SettingsSections from './SettingsSections'
 import AccountPanel from './AccountPanel'
 import { AddonsContext, OFF } from './addons'
 
@@ -146,7 +145,6 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
     ...(isAdmin
       ? [
           { key: 'accounting', label: t('admin.tabAccounting') },
-          { key: 'content', label: t('admin.tabContent') },
           { key: 'location', label: t('admin.tabLocation') },
           { key: 'services', label: t('admin.tabServices') },
           { key: 'gallery', label: t('admin.tabGallery') },
@@ -159,12 +157,13 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const addonTab = { inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting', stats: 'stats', audit: 'audit' }
   const tabs = allTabs.filter((tb) => !addonTab[tb.key] || addons[addonTab[tb.key]])
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
-  const tab = byKey[tabRaw] ? tabRaw : 'workOrders'
+  const tabKey = tabRaw === 'content' ? 'settings' : tabRaw
+  const tab = byKey[tabKey] ? tabKey : 'workOrders'
   const groups = [
     { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'inspections', 'technicians', 'quotations', 'warranty', 'bookings', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
     { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'accounting', 'stats'] },
-    { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'content', 'services', 'gallery'] },
+    { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'services', 'gallery'] },
     { label: isAr ? 'الإدارة' : 'Admin', keys: ['account', 'settings', 'audit'] },
   ]
     .map((g) => ({ ...g, items: g.keys.map((k) => byKey[k]).filter(Boolean) }))
@@ -296,11 +295,10 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       )}
       {tab === 'customers' && <CustomersPanel />}
       {tab === 'reminders' && <RemindersPanel />}
-      {tab === 'content' && <SiteContentPanel />}
       {tab === 'location' && <LocationPanel />}
       {tab === 'services' && <ServicesPanel />}
       {tab === 'gallery' && <GalleryPanel />}
-      {tab === 'settings' && <SettingsPanel />}
+      {tab === 'settings' && <SettingsSections initial={tabRaw === 'content' ? 'pageText' : 'general'} />}
       {tab === 'account' && <AccountPanel />}
       </div>
     </section>
