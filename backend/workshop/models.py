@@ -628,6 +628,7 @@ class WorkshopSettings(models.Model):
     addon_warranty = models.BooleanField('الضمان وما بعد البيع', default=False)
     addon_stats = models.BooleanField('الإحصائيات', default=False)
     addon_audit = models.BooleanField('سجل المراجعة', default=False)
+    addon_campaigns = models.BooleanField('الحملات الإعلانية', default=False)
 
     class Meta:
         verbose_name = 'إعدادات الورشة'

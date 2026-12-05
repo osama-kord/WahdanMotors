@@ -72,34 +72,29 @@ function PublishCard() {
   )
 }
 
-const ADDON_INFO = [
-  { key: 'quotations', ar: 'المقايسات', en: 'Quotations',
-    dar: 'عرض سعر للعميل قبل الشغل بنسخ وموافقة بند بند، ولينك يبعته للعميل.',
-    den: 'Priced quotes for the customer before work, with versions, per-line approval and a share link.' },
-  { key: 'inspections', ar: 'الفحص والتشخيص', en: 'Inspection',
-    dar: 'قوائم فحص وصور ولينك تقرير للعميل.',
-    den: 'Checklists, photos and a shareable report link.' },
-  { key: 'technicians', ar: 'الفنيين والمهام', en: 'Technicians and tasks',
-    dar: 'فنيين ومهام على أمر الشغل ومراجعة جودة قبل التسليم، ولازم المهام تتقفل قبل التسليم.',
-    den: 'Technicians, tasks per work order and a quality review before delivery. Open tasks block delivery.' },
-  { key: 'accounting', ar: 'الحسابات والمشتريات', en: 'Accounts and purchases',
-    dar: 'مصروفات وموردين وفواتير شراء وربح كل أمر شغل.',
-    den: 'Expenses, suppliers, purchase invoices and profit per work order.' },
-  { key: 'warranty', ar: 'الضمان وما بعد البيع', en: 'Warranty',
-    dar: 'مدة ضمان على الشغل والقطع، وربط الشكاوى بأمر سابق، وقرار قبول أو رفض المطالبة.',
-    den: 'Warranty periods on labour and parts, linking complaints to earlier jobs, and accept or reject decisions.' },
-  { key: 'stats', ar: 'الإحصائيات', en: 'Statistics',
-    dar: 'شاشة أرقام الورشة: الإيراد، أكتر خدمة وقطعة، والعملاء اللي بيرجعوا.',
-    den: 'The workshop numbers screen: revenue, top services and parts, returning customers.' },
-  { key: 'audit', ar: 'سجل المراجعة', en: 'Audit log',
-    dar: 'شاشة بتعرض مين عمل إيه ومتى. التسجيل شغال دايمًا حتى لو الشاشة مقفولة.',
-    den: 'A screen showing who did what and when. Recording always continues even while the screen is hidden.' },
-]
+const ADDONS_T = {
+  ar: {
+    title: 'الإضافات',
+    intro:
+      'النظام الأساسي شغال دايمًا: الحجوزات وأوامر الشغل والعملاء والفواتير وقطع الغيار. شغّل الإضافة اللي محتاجها بس. لما تقفلها بتختفي من الشاشات وبياناتها بتفضل محفوظة.',
+    saveError: 'ماقدرناش نحفظ التغيير',
+    loading: 'بنحمّل الإضافات...',
+  },
+  en: {
+    title: 'Add-ons',
+    intro:
+      'The core system is always on. Turn on only the add-ons you need. Switching one off hides it and keeps its data.',
+    saveError: 'Could not save the change',
+    loading: 'Loading add-ons...',
+  },
+}
 
+// القايمة بتيجي من السيرفر (الاسم والوصف والحالة)، فأي إضافة جديدة بتظهر هنا لوحدها.
 function AddonsCard() {
   const { i18n } = useTranslation()
   const ar = i18n.language === 'ar'
-  const { addons, reload } = useAddons()
+  const L = ADDONS_T[ar ? 'ar' : 'en']
+  const { addons, catalog, reload } = useAddons()
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const flip = async (key, next) => {
@@ -109,35 +104,32 @@ function AddonsCard() {
       await api.patch('/admin/addons/', { addons: { [key]: next } })
       await reload()
     } catch (e) {
-      setErr(e?.response?.data?.detail || (ar ? 'ماقدرناش نحفظ التغيير' : 'Could not save the change'))
+      setErr(e?.response?.data?.detail || L.saveError)
     } finally {
       setBusy('')
     }
   }
+  if (!catalog.length) return <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.loading}</p>
   return (
-    <div className="mt-6 max-w-3xl rounded-2xl lg:max-w-none border border-slate-200 p-4 dark:border-slate-800">
-      <h3 className="font-black">{ar ? 'الإضافات' : 'Add-ons'}</h3>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        {ar
-          ? 'النظام الأساسي شغال دايمًا: الحجوزات وأوامر الشغل والعملاء والفواتير وقطع الغيار. شغّل الإضافة اللي محتاجها بس. لما تقفلها بتختفي من الشاشات وبياناتها بتفضل محفوظة.'
-          : 'The core system is always on. Turn on only the add-ons you need. Switching one off hides it and keeps its data.'}
-      </p>
+    <div className="mt-6 max-w-3xl rounded-2xl border border-slate-200 p-4 dark:border-slate-800 lg:max-w-none">
+      <h3 className="font-black">{L.title}</h3>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{L.intro}</p>
       <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-        {ADDON_INFO.map((a) => {
-          const on = !!addons[a.key]
+        {catalog.map((f) => {
+          const on = !!addons[f.key]
           return (
-            <li key={a.key} className="flex items-center justify-between gap-4 py-3">
+            <li key={f.key} className="flex items-center justify-between gap-4 py-3">
               <div>
-                <p className="font-bold">{ar ? a.ar : a.en}</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{ar ? a.dar : a.den}</p>
+                <p className="font-bold">{ar ? f.ar : f.en}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{ar ? f.ar_desc : f.en_desc}</p>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={on}
-                aria-label={ar ? a.ar : a.en}
-                disabled={busy === a.key}
-                onClick={() => flip(a.key, !on)}
+                aria-label={ar ? f.ar : f.en}
+                disabled={busy === f.key}
+                onClick={() => flip(f.key, !on)}
                 dir="ltr"
                 className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? 'bg-green-600' : 'bg-slate-300 dark:bg-slate-700'}`}
               >

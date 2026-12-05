@@ -26,6 +26,10 @@ class CampaignAttributionTests(APITestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser('boss', password='x')
         self.service = Service.objects.create(name_ar='تغيير زيت', name_en='Oil change', price=300)
+        # الحملات إضافة مقفولة افتراضيًا، فبنفتحها عشان نقدر نقرا تقريرها
+        settings = WorkshopSettings.get_solo()
+        settings.addon_campaigns = True
+        settings.save()
 
     def book(self, **extra):
         day = next_working_day()

@@ -86,12 +86,17 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const [openOrderId, setOpenOrderId] = useState(null)
   const [role, setRole] = useState('staff')
   const [addons, setAddons] = useState(OFF)
+  const [catalog, setCatalog] = useState([])
   const stripRef = useRef(null)
   const activeTabRef = useRef(null)
+  // الإضافات من السيرفر: الحالة + الاسم والوصف. أي إضافة جديدة بتظهر في الإعدادات لوحدها.
   const reloadAddons = () =>
     api
       .get('/admin/addons/')
-      .then((res) => setAddons({ ...OFF, ...res.data.addons }))
+      .then((res) => {
+        setAddons({ ...OFF, ...res.data.addons })
+        setCatalog(res.data.catalog || [])
+      })
       .catch(() => {})
   // ?tab= بيفتح نفس التاب بعد الريلود وبيسهّل مشاركة اللينك،
   // ورابط تابات قديمة (?tab=vehicles) بيفضل شغال ويودّي لملف العملاء
@@ -178,7 +183,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       : []),
   ]
 
-  const addonTab = { inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting', stats: 'stats', audit: 'audit' }
+  const addonTab = { campaigns: 'campaigns', inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting', stats: 'stats', audit: 'audit' }
   const tabs = allTabs.filter((tb) => !addonTab[tb.key] || addons[addonTab[tb.key]])
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
   const tabKey = tabRaw === 'content' ? 'settings' : tabRaw
@@ -199,7 +204,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   }
 
   return (
-    <AddonsContext.Provider value={{ addons, reload: reloadAddons }}>
+    <AddonsContext.Provider value={{ addons, catalog, reload: reloadAddons }}>
     <section className="mx-auto max-w-6xl px-4 py-10 lg:flex lg:max-w-7xl lg:items-start lg:gap-8">
       <aside className="sticky top-6 hidden w-56 shrink-0 lg:block">
         <p className="px-3 text-lg font-black">{isAr ? 'وهدان موتورز' : 'Wahdan Motors'}</p>
