@@ -5,6 +5,9 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import DateSelect from '../components/DateSelect'
+import { formatDate, formatDateTime, dateSelectLabels } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -114,8 +117,8 @@ export default function TechniciansPanel({ isAdmin }) {
             <span>{spec[t.specialty]}</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold dark:bg-slate-800">{stat[t.status]}</span>
             {t.phone && <span dir="ltr" className="text-xs text-slate-500">{t.phone}</span>}
-            <span className="text-xs">{L.open}: <b>{t.open_tasks}</b></span>
-            {t.overdue_tasks > 0 && <span className="text-xs font-bold text-red-700">{L.overdue}: {t.overdue_tasks}</span>}
+            <span className="text-xs">{L.open}: <b><Num>{t.open_tasks}</Num></b></span>
+            {t.overdue_tasks > 0 && <span className="text-xs font-bold text-red-700">{L.overdue}: <Num>{t.overdue_tasks}</Num></span>}
             {isAdmin && (
               <span className="ms-auto flex gap-2">
                 <button className={btn} onClick={() => startEdit(t)}>{L.edit}</button>
@@ -131,7 +134,7 @@ export default function TechniciansPanel({ isAdmin }) {
         {late.length === 0 && <p className="text-sm text-slate-500">{L.noOverdue}</p>}
         {late.map((t) => (
           <div key={t.id} className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm dark:border-red-900 dark:bg-red-950">
-            <b>{t.title}</b> · {L.wo} {t.work_order_number} · {t.vehicle_label} · {t.responsible_name || '—'} · {L.due}: {new Date(t.due_at).toLocaleString()}
+            <b>{t.title}</b> · {L.wo} {t.work_order_number} · {t.vehicle_label} · {t.responsible_name || '—'} · {L.due}: <span className="whitespace-nowrap">{formatDateTime(t.due_at, isAr)}</span>
           </div>
         ))}
       </div>
@@ -142,9 +145,13 @@ export default function TechniciansPanel({ isAdmin }) {
       ) : (
         <>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <label>{L.from} <input type="date" className={`${inputClass} inline-block w-40`} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
-            <label>{L.to} <input type="date" className={`${inputClass} inline-block w-40`} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
-            {prod && <span className="text-slate-500">{prod.from} → {prod.to}</span>}
+            <label className="font-bold">{L.from}
+              <DateSelect className="mt-1 w-64" value={range.from} onChange={(v) => setRange({ ...range, from: v })} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear()} />
+            </label>
+            <label className="font-bold">{L.to}
+              <DateSelect className="mt-1 w-64" value={range.to} onChange={(v) => setRange({ ...range, to: v })} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear()} />
+            </label>
+            {prod && <span className="text-slate-500">{formatDate(prod.from, isAr)} → {formatDate(prod.to, isAr)}</span>}
           </div>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-sm">
@@ -158,10 +165,10 @@ export default function TechniciansPanel({ isAdmin }) {
               <tbody>
                 {(prod?.technicians || []).map((r) => (
                   <tr key={r.id} className="border-t border-slate-200 dark:border-slate-800">
-                    <td className="px-2 py-2 font-bold">{r.name}</td><td className="px-2 py-2">{r.tasks_done}</td>
-                    <td className="px-2 py-2">{r.avg_minutes ?? '—'}</td><td className="px-2 py-2">{r.on_time}</td>
-                    <td className="px-2 py-2">{r.late}</td><td className="px-2 py-2">{r.on_time_pct != null ? `${r.on_time_pct}%` : '—'}</td>
-                    <td className="px-2 py-2">{r.open_tasks}</td><td className="px-2 py-2">{r.overdue_tasks}</td>
+                    <td className="px-2 py-2 font-bold">{r.name}</td><td className="px-2 py-2"><Num>{r.tasks_done}</Num></td>
+                    <td className="px-2 py-2"><Num>{r.avg_minutes ?? '—'}</Num></td><td className="px-2 py-2"><Num>{r.on_time}</Num></td>
+                    <td className="px-2 py-2"><Num>{r.late}</Num></td><td className="px-2 py-2">{r.on_time_pct != null ? <Num>{r.on_time_pct}%</Num> : '—'}</td>
+                    <td className="px-2 py-2"><Num>{r.open_tasks}</Num></td><td className="px-2 py-2"><Num>{r.overdue_tasks}</Num></td>
                   </tr>
                 ))}
               </tbody>

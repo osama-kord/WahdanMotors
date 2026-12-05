@@ -5,6 +5,8 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import { formatDate } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -454,7 +456,7 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
                   {!locked && <button className="min-h-10 rounded-xl border border-red-300 px-3 text-xs font-bold text-red-700" onClick={remove}>{L.delete}</button>}
                 </div>
                 {!locked && <p className="mt-1 text-xs text-slate-500">{L.completeHelp}</p>}
-                {selected.shared_at && <p className="mt-1 text-xs text-slate-500">{L.sharedOn}: {selected.shared_at.slice(0, 10)}</p>}
+                {selected.shared_at && <p className="mt-1 text-xs text-slate-500">{L.sharedOn}: {formatDate(selected.shared_at, isAr)}</p>}
               </div>
             )}
           </div>

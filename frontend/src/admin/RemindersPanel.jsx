@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { isMobilePhone, waLink } from '../utils/whatsapp'
+import { formatDate } from '../utils/dates'
+import { Num } from '../utils/bidi'
 
 export default function RemindersPanel() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const X = isAr
     ? {
-        every: (m, k) => `كل ${m} شهر · كل ${Number(k).toLocaleString()} كم`,
+        every: (m, k) => <>كل <Num>{m}</Num> شهر · كل <Num>{Number(k).toLocaleString()}</Num> كم</>,
         dateOver: (d) => `فات الميعاد بـ ${Math.abs(d)} يوم`,
         today: 'الميعاد النهارده',
         inDays: (d) => `باقي ${d} يوم`,
@@ -20,7 +22,7 @@ export default function RemindersPanel() {
         last: 'آخر صيانة عند',
       }
     : {
-        every: (m, k) => `every ${m} months · every ${Number(k).toLocaleString()} km`,
+        every: (m, k) => <>every <Num>{m}</Num> months · every <Num>{Number(k).toLocaleString()}</Num> km</>,
         dateOver: (d) => `${Math.abs(d)} days overdue`,
         today: 'Due today',
         inDays: (d) => `${d} days left`,
@@ -116,7 +118,7 @@ export default function RemindersPanel() {
             <p className="mt-2 text-sm">
               {t('reminders.dueDate')}:{' '}
               {c.next_maintenance_date ? (
-                <span dir="ltr" className="font-bold">{c.next_maintenance_date}</span>
+                <span className="font-bold">{formatDate(c.next_maintenance_date, isAr)}</span>
               ) : (
                 <span className="font-bold">{X.noDate}</span>
               )}

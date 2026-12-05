@@ -6,6 +6,7 @@ import api from '../api/client'
 import RecoveryCodeBox from '../components/RecoveryCodeBox'
 import { errorText } from '../utils/passwordErrors'
 import FormActions from '../components/FormActions'
+import { formatDate } from '../utils/dates'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -228,9 +229,7 @@ export default function AccountPanel() {
     )
 
   const general = fieldErrors('detail')
-  const lastCode = recovery?.created_at
-    ? new Date(recovery.created_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-GB')
-    : ''
+  const lastCode = recovery?.created_at ? formatDate(recovery.created_at, isAr) : ''
 
   return (
     <div className="max-w-3xl lg:max-w-none">

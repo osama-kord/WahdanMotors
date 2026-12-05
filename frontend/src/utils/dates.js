@@ -41,3 +41,38 @@ export function formatDateTimeISO(value, isAr) {
   if (Number.isNaN(d.getTime())) return String(value)
   return new Intl.DateTimeFormat(isAr ? AR : EN, { day: 'numeric', month: 'long', year: 'numeric' }).format(d).replace(/،/g, '')
 }
+
+// تاريخ + وقت مع بعض: "7 ديسمبر 2026 · 9:00 ص" / "7 December 2026 · 9:00 AM".
+// الأوقات جاية من السيرفر ISO بالـUTC، فبنحوّلها لتوقيت الجهاز زي ما كانت.
+export function formatDateTime(value, isAr) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return formatDate(value, isAr)
+  const loc = isAr ? AR : EN
+  const day = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'long', year: 'numeric' }).format(d)
+  const time = new Intl.DateTimeFormat(loc, { hour: 'numeric', minute: '2-digit', hour12: true }).format(d)
+  return `${day.replace(/،/g, '')} · ${time}`
+}
+
+// في الجداول الزحمة: يوم وشهر بس ("7 ديسمبر")، والسنة موجودة في عنوان الصفحة/الفلتر
+export function formatDayMonth(value, isAr) {
+  const d = parse(value)
+  if (!d) return value ? String(value) : ''
+  const s = new Intl.DateTimeFormat(isAr ? AR : EN, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d)
+  return isAr ? s.replace(/،/g, '') : s
+}
+
+// عناوين مدخلات التاريخ (يوم / شهر / سنة)
+export function dateSelectLabels(isAr) {
+  return isAr ? { day: 'اليوم', month: 'الشهر', year: 'السنة' } : { day: 'Day', month: 'Month', year: 'Year' }
+}
+
+// فترة تقرير: "2026-12-07" → تاريخ كامل، "2026-12" → "ديسمبر 2026"
+export function formatPeriod(value, isAr) {
+  const s = String(value ?? '')
+  if (/^\d{4}-\d{2}$/.test(s)) {
+    const d = new Date(Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, 1))
+    return new Intl.DateTimeFormat(isAr ? AR : EN, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d).replace(/،/g, '')
+  }
+  return formatDate(s, isAr)
+}
