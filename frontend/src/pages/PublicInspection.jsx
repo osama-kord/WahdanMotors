@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
+import { Ltr } from '../utils/bidi'
+import { formatDate } from '../utils/dates'
 
 const COND = {
   ok: ['سليم', 'bg-emerald-100 text-emerald-800'],
@@ -50,11 +52,11 @@ export default function PublicInspection() {
       <Link to="/" className="no-print text-sm font-bold text-slate-500">وهدان موتورز</Link>
       <div className="print-doc mt-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">تقرير {data.stage_label}</h1>
-        <p className="text-sm text-slate-500">{data.number} · {data.date}</p>
+        <p className="text-sm text-slate-500"><Ltr>{data.number}</Ltr> · {formatDate(data.date, true)}</p>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><dt className="text-xs font-bold text-slate-500">العميل</dt><dd className="font-bold">{data.customer_name}</dd></div>
           <div><dt className="text-xs font-bold text-slate-500">العربية</dt><dd className="font-bold">{data.vehicle_label}</dd></div>
-          {data.mileage != null && <div><dt className="text-xs font-bold text-slate-500">العداد</dt><dd className="font-bold" dir="ltr">{Number(data.mileage).toLocaleString('en-US')} km</dd></div>}
+          {data.mileage != null && <div><dt className="text-xs font-bold text-slate-500">العداد</dt><dd className="font-bold"><Ltr>{Number(data.mileage).toLocaleString('en-US')} km</Ltr></dd></div>}
           {data.fuel_label && <div><dt className="text-xs font-bold text-slate-500">البنزين</dt><dd className="font-bold">{data.fuel_label}</dd></div>}
           {data.warning_lights && <div className="col-span-2"><dt className="text-xs font-bold text-slate-500">لمبات التحذير</dt><dd>{data.warning_lights}</dd></div>}
           {data.exterior_notes && <div className="col-span-2"><dt className="text-xs font-bold text-slate-500">حالة الهيكل الخارجي</dt><dd className="whitespace-pre-line">{data.exterior_notes}</dd></div>}

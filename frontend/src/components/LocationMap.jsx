@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLocationDot, faMapLocationDot } from '@fortawesome/free-solid-svg-icons'
+import { Bidi, Ltr } from '../utils/bidi'
 import { loadSiteInfo, openingHoursLines } from '../utils/siteInfo'
 
 const cardClass =
@@ -61,13 +62,13 @@ export default function LocationMap() {
             <div className="font-semibold">{name}</div>
             <div className="text-slate-600 dark:text-slate-300 text-sm">{address}</div>
             {phone && (
-              <div className="mt-1 text-slate-600 dark:text-slate-300 text-sm dir-ltr">
-                {phone}
+              <div className="mt-1 text-slate-600 dark:text-slate-300 text-sm">
+                <Ltr>{phone}</Ltr>
               </div>
             )}
             {hoursLines.length > 0 && (
               <div className="mt-2 text-slate-600 dark:text-slate-300 text-sm">
-                {hoursLines.map((l) => <div key={l}>{l}</div>)}
+                {hoursLines.map((l) => <div key={l}><Bidi text={l} /></div>)}
               </div>
             )}
           </div>

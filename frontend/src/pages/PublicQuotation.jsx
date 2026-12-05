@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
 
+import { Ltr } from '../utils/bidi'
+import { formatDateTimeISO } from '../utils/dates'
 const money = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const KIND = { labor: 'أجرة', part: 'قطعة غيار' }
 
@@ -73,7 +75,7 @@ export default function PublicQuotation() {
       <article className="print-doc rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
           <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white">مقايسة {q.number}</h1>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white">مقايسة <Ltr>{q.number}</Ltr></h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">النسخة {q.version}</p>
           </div>
           <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{q.status_label}</span>
@@ -110,9 +112,9 @@ export default function PublicQuotation() {
                       {l.description}
                     </p>
                     {l.details && <p className="text-sm text-slate-600 dark:text-slate-300">{l.details}</p>}
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{Number(l.quantity)} × {money(l.unit_price)}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400"><Ltr>{Number(l.quantity)} × {money(l.unit_price)}</Ltr></p>
                   </div>
-                  <p className="font-black text-slate-900 dark:text-white">{money(l.total)} EGP</p>
+                  <p className="font-black text-slate-900 dark:text-white"><Ltr>{money(l.total)} EGP</Ltr></p>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {l.decision === 'pending' && q.can_decide ? (
@@ -123,7 +125,7 @@ export default function PublicQuotation() {
                   ) : (
                     <span className={`rounded-lg px-2 py-1 text-xs font-bold ${badge[l.decision]}`}>
                       {l.decision_label}
-                      {l.decided_at && ` · ${new Date(l.decided_at).toLocaleDateString('en-GB')}`}
+                      {l.decided_at && ` · ${formatDateTimeISO(l.decided_at, true)}`}
                     </span>
                   )}
                 </div>
@@ -135,7 +137,7 @@ export default function PublicQuotation() {
         <section className="mt-5 ms-auto w-full max-w-xs space-y-1.5 text-sm">
           <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>الأجرة</span><span>{money(q.labor_total)}</span></div>
           <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>قطع الغيار</span><span>{money(q.parts_total)}</span></div>
-          <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-black text-slate-900 dark:border-slate-800 dark:text-white"><span>الإجمالي</span><span>{money(q.total)} EGP</span></div>
+          <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-black text-slate-900 dark:border-slate-800 dark:text-white"><span>الإجمالي</span><span><Ltr>{money(q.total)} EGP</Ltr></span></div>
           <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400"><span>المعتمد</span><span>{money(q.approved_total)}</span></div>
         </section>
 
