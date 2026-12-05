@@ -67,10 +67,10 @@ export default function PublicQuotation() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-4">
+      <div className="no-print mb-4">
         <Link to="/" className="text-sm font-bold text-slate-500 hover:text-orange-700 dark:text-amber-400">وهدان موتورز</Link>
       </div>
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+      <article className="print-doc rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
           <div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white">مقايسة {q.number}</h1>
@@ -116,10 +116,10 @@ export default function PublicQuotation() {
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {l.decision === 'pending' && q.can_decide ? (
-                    <>
+                    <div className="no-print flex flex-wrap items-center gap-2">
                       <button onClick={() => pick(l.id, 'approved')} aria-pressed={current === 'approved'} className={`min-h-11 rounded-xl px-4 text-sm font-bold ${current === 'approved' ? 'bg-emerald-700 text-white' : 'border border-slate-300 dark:border-slate-700 dark:text-white'}`}>موافق</button>
                       <button onClick={() => pick(l.id, 'rejected')} aria-pressed={current === 'rejected'} className={`min-h-11 rounded-xl px-4 text-sm font-bold ${current === 'rejected' ? 'bg-red-700 text-white' : 'border border-slate-300 dark:border-slate-700 dark:text-white'}`}>مرفوض</button>
-                    </>
+                    </div>
                   ) : (
                     <span className={`rounded-lg px-2 py-1 text-xs font-bold ${badge[l.decision]}`}>
                       {l.decision_label}
@@ -140,7 +140,7 @@ export default function PublicQuotation() {
         </section>
 
         {q.can_decide && (
-          <section className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <section className="no-print mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة للورشة (اختياري)" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
             <button onClick={submit} disabled={saving || chosen.length === 0} className="mt-3 min-h-11 w-full rounded-xl bg-amber-500 px-4 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-50">
               {saving ? '...' : `تأكيد قراري (${chosen.length})`}
@@ -148,7 +148,7 @@ export default function PublicQuotation() {
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">قرارك على كل بند بيتسجل بتاريخه ومينفعش يتغيّر من هنا بعد التأكيد. لو محتاج تغيير كلّم الورشة.</p>
           </section>
         )}
-        {error && <p className="mt-3 text-sm font-semibold text-red-700 dark:text-red-400">{error}</p>}
+        {error && <p className="no-print mt-3 text-sm font-semibold text-red-700 dark:text-red-400">{error}</p>}
         {!q.can_decide && !q.superseded && pending.length === 0 && (
           <p className="mt-5 text-center text-sm font-bold text-emerald-700 dark:text-emerald-400">شكرًا، قراراتك اتسجلت عند الورشة.</p>
         )}

@@ -204,3 +204,11 @@ button:disabled {
 .dark .map-embed {
   filter: invert(0.92) hue-rotate(180deg) saturate(0.85);
 }
+
+/* Printed documents (invoice, quotation, inspection report): app chrome never prints. */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .print-doc { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .print-doc, .print-doc * { color: #111 !important; }
+}

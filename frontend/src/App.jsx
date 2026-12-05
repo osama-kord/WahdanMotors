@@ -87,7 +87,7 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-white flex flex-col ${hideBar ? '' : 'pb-14 md:pb-0'}`}>
-      {!published && <div className="w-full bg-amber-500 px-3 py-1.5 text-center text-[11px] font-bold leading-tight text-slate-950 sm:text-xs">
+      {!published && <div className="no-print w-full bg-amber-500 px-3 py-1.5 text-center text-[11px] font-bold leading-tight text-slate-950 sm:text-xs">
         نسخة تجريبية للعرض — البيانات كلها وهمية ومش بيانات الورشة الحقيقية
         <span className="mx-2 opacity-40">|</span>
         Demo preview — all data is sample data

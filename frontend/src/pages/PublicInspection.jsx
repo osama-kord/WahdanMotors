@@ -47,8 +47,8 @@ export default function PublicInspection() {
   const c = data.counts
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">
-      <Link to="/" className="text-sm font-bold text-slate-500">وهدان موتورز</Link>
-      <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <Link to="/" className="no-print text-sm font-bold text-slate-500">وهدان موتورز</Link>
+      <div className="print-doc mt-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">تقرير {data.stage_label}</h1>
         <p className="text-sm text-slate-500">{data.number} · {data.date}</p>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
