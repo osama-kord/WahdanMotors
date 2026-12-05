@@ -11,7 +11,7 @@ from .models import SiteContent
 
 SITE_NAME = 'وهدان موتورز'
 PUBLIC_ROUTES = ['/', '/services', '/booking', '/contact']
-PRIVATE_PREFIXES = ('/admin', '/login', '/invoice', '/quote', '/inspection')
+PRIVATE_PREFIXES = ('/admin', '/login', '/forgot', '/invoice', '/quote', '/inspection')
 DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 
@@ -36,7 +36,7 @@ def is_private(path):
 def robots_txt(request):
     content = SiteContent.get_solo()
     if content.is_published:
-        body = ('User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /login\nDisallow: /invoice\nDisallow: /quote\nDisallow: /inspection\n'
+        body = ('User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /login\nDisallow: /forgot\nDisallow: /invoice\nDisallow: /quote\nDisallow: /inspection\n'
                 f'Disallow: /api/\n\nSitemap: {base_url(request)}/sitemap.xml\n')
     else:
         body = 'User-agent: *\nDisallow: /\n'
