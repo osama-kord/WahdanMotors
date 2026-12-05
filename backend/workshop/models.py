@@ -133,6 +133,10 @@ class WorkOrder(models.Model):
     tax_rate = models.DecimalField('نسبة الضريبة %', max_digits=5, decimal_places=2, default=0)
     opened_at = models.DateTimeField('تاريخ الفتح', auto_now_add=True)
     closed_at = models.DateTimeField('تاريخ الإغلاق', null=True, blank=True)
+    # مصدر الحملة: بيتنسخ من الحجز وقت ما أمر الشغل يتربط بيه، فيفضل موجود حتى لو الحجز اتمسح
+    source = models.CharField('مصدر الحملة', max_length=60, blank=True, default='')
+    utm_medium = models.CharField(max_length=60, blank=True, default='')
+    utm_campaign = models.CharField('اسم الحملة', max_length=80, blank=True, default='')
 
     class Meta:
         ordering = ['-opened_at']
@@ -169,6 +173,7 @@ class WorkOrder(models.Model):
             self.number = next_number(WorkOrder, 'WO')
         if self.status in (self.Status.DONE, self.Status.DELIVERED) and not self.closed_at:
             self.closed_at = timezone.now()
+        self.copy_attribution_from_booking()
         super().save(*args, **kwargs)
         closing_now = (self.status in self.CLOSED_STATUSES
                        and previous_status not in self.CLOSED_STATUSES)
@@ -178,6 +183,15 @@ class WorkOrder(models.Model):
             self.create_warranties()
         if self.status == self.Status.CANCELLED and previous_status != self.Status.CANCELLED:
             self.return_parts()
+
+    def copy_attribution_from_booking(self):
+        """نسخ مصدر الحملة من الحجز مرة واحدة، من غير ما نكتب فوق مصدر اتسجّل قبل كده."""
+        if self.source or self.utm_campaign or not self.booking_id:
+            return
+        booking = self.booking
+        self.source = booking.source or ''
+        self.utm_medium = booking.utm_medium or ''
+        self.utm_campaign = booking.utm_campaign or ''
 
     def create_warranties(self):
         """التسليم = بداية الضمان. بيتعمل سجل ضمان لكل بند أجرة أو قطعة ليها مدة ضمان (القطع اللي من العميل مالهاش ضمان)."""
@@ -362,6 +376,10 @@ class Invoice(models.Model):
     discount = models.DecimalField('خصم', max_digits=10, decimal_places=2, default=0)
     amount_paid = models.DecimalField('المدفوع', max_digits=10, decimal_places=2, default=0)
     notes = models.TextField('ملاحظات', blank=True)
+    # مصدر الحملة: بيتنسخ من أمر الشغل وقت إنشاء الفاتورة، فيفضل موجود حتى لو الحجز اتمسح
+    source = models.CharField('مصدر الحملة', max_length=60, blank=True, default='')
+    utm_medium = models.CharField(max_length=60, blank=True, default='')
+    utm_campaign = models.CharField('اسم الحملة', max_length=80, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -378,6 +396,9 @@ class Invoice(models.Model):
         if not self.public_token:
             import uuid
             self.public_token = uuid.uuid4().hex
+        if self.work_order_id and not (self.source or self.utm_campaign):
+            wo = self.work_order
+            self.source, self.utm_medium, self.utm_campaign = wo.source, wo.utm_medium, wo.utm_campaign
         super().save(*args, **kwargs)
 
     @property

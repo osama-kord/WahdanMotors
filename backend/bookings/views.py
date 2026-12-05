@@ -9,13 +9,15 @@ from common.permissions import IsStaffUser
 from customers.models import Customer
 from workshop.models import Vehicle
 from common.whatsapp import notify_owner
+from .campaigns import clean_text
 from .models import Booking
 from .serializers import BookingAdminSerializer, BookingSerializer
 
 
 def clean_source(value):
     """توحيد اسم المصدر: حروف صغيرة، من غير مسافات زيادة، وبحد أقصى ٦٠ حرف."""
-    return (value or '').strip().lower()[:60]
+    from .campaigns import clean_text
+    return clean_text(value, 60)
 
 
 def link_customer_and_vehicle(booking, car_type='', car_model='', plate_number=''):
@@ -83,7 +85,7 @@ class BookingCreateView(generics.CreateAPIView):
         ) or 'direct'
         booking.source = source
         booking.utm_medium = clean_source(data.get('utm_medium') or params.get('utm_medium'))
-        booking.utm_campaign = (data.get('utm_campaign') or params.get('utm_campaign') or '').strip().lower()[:80]
+        booking.utm_campaign = clean_text(data.get('utm_campaign') or params.get('utm_campaign'), 80)
         booking.save(update_fields=['source', 'utm_medium', 'utm_campaign'])
         car = getattr(booking, '_car', {}) or {}
         link_customer_and_vehicle(booking, car.get('car_type', ''),

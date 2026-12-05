@@ -9,6 +9,7 @@ import LocationPanel from './LocationPanel'
 import ServicesPanel from './ServicesPanel'
 import GalleryPanel from './GalleryPanel'
 import WorkOrdersPanel from './WorkOrdersPanel'
+import CampaignsPanel from './CampaignsPanel'
 import StatsPanel from './StatsPanel'
 import AuditPanel from './AuditPanel'
 import PartsPanel from './PartsPanel'
@@ -143,7 +144,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
 
   const isAdmin = role === 'admin'
   const allTabs = [
-    ...(isAdmin ? [{ key: 'stats', label: t('admin.tabStats') }] : []),
+    ...(isAdmin ? [{ key: 'campaigns', label: t('admin.tabCampaigns') }, { key: 'stats', label: t('admin.tabStats') }] : []),
     { key: 'workOrders', label: t('admin.tabWorkOrders') },
     { key: 'inspections', label: t('admin.tabInspections') },
     { key: 'technicians', label: t('admin.tabTechnicians') },
@@ -175,7 +176,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const groups = [
     { label: isAr ? 'التشغيل' : 'Operations', keys: ['workOrders', 'inspections', 'technicians', 'quotations', 'warranty', 'bookings', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
-    { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['parts', 'invoices', 'accounting', 'stats'] },
+    { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['campaigns', 'parts', 'invoices', 'accounting', 'stats'] },
     { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'services', 'gallery'] },
     { label: isAr ? 'الإدارة' : 'Admin', keys: ['account', 'settings', 'audit'] },
   ]
@@ -289,6 +290,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         />
       </div>
 
+      {tab === 'campaigns' && isAdmin && <CampaignsPanel />}
       {tab === 'stats' && <StatsPanel />}
       {tab === 'audit' && <AuditPanel />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} isAdmin={isAdmin} />}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import api from '../api/client'
 import { loadSiteInfo } from '../utils/siteInfo'
+import { getAttribution } from '../utils/attribution'
 import { normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
 
 const inputClass =
@@ -17,13 +18,6 @@ export default function Booking() {
   const { t, i18n } = useTranslation()
   const [params] = useSearchParams()
   const isAr = i18n.language === 'ar'
-
-  // مصدر الحجز: باراميترات الحملة اللي اللينك اتفتح بيها (فيسبوك وغيره)
-  const utm = {
-    source: (params.get('utm_source') || '').trim(),
-    utm_medium: (params.get('utm_medium') || '').trim(),
-    utm_campaign: (params.get('utm_campaign') || '').trim(),
-  }
 
   const [services, setServices] = useState([])
   const [form, setForm] = useState({
@@ -117,7 +111,7 @@ export default function Booking() {
     setState('submitting')
     setSubmitError('')
     try {
-      const res = await api.post('/bookings/', { ...form, ...utm })
+      const res = await api.post('/bookings/', { ...form, ...getAttribution(window.location.search) })
       setBookingId(res.data.id)
       const svc = services.find((x) => String(x.id) === String(form.service))
       setConfirmed({

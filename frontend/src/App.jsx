@@ -16,6 +16,7 @@ import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import PublicInvoice from './pages/PublicInvoice'
 import PublicQuotation from './pages/PublicQuotation'
+import { captureAttribution } from './utils/attribution'
 import PublicInspection from './pages/PublicInspection'
 import Services from './pages/Services'
 
@@ -48,6 +49,9 @@ export default function App() {
       window.removeEventListener('site-info-change', load)
     }
   }, [i18n.language])
+
+  // لينك الحملة ممكن يفتح الرئيسية أو الخدمات مش الحجز، فبنحفظ المصدر أول ما يوصل ونستخدمه وقت الحجز
+  useEffect(() => { captureAttribution(location.search) }, [location.search])
 
   // العنوان بيتغيّر مع كل صفحة (السيرفر بيحطه في أول تحميل)
   useEffect(() => {

@@ -386,8 +386,9 @@ class WorkOrderSerializer(serializers.ModelSerializer, BilingualMessages):
                   'complaint', 'diagnosis', 'notes', 'discount', 'tax_rate', 'opened_at',
                   'closed_at', 'items', 'part_usages', 'labor_total', 'parts_total', 'subtotal',
                   'tax_amount', 'total', 'invoice_count', 'allowed_next', 'quotation', 'inspections', 'technician_ref',
-                  'technician_name', 'tasks', 'quality', 'origin_work_order', 'origin_number', 'warranty_covered']
-        read_only_fields = ['id', 'number', 'opened_at', 'closed_at', 'origin_work_order']
+                  'technician_name', 'tasks', 'quality', 'origin_work_order', 'origin_number', 'warranty_covered',
+                  'source', 'utm_campaign']
+        read_only_fields = ['id', 'number', 'opened_at', 'closed_at', 'origin_work_order', 'source', 'utm_campaign']
 
 
 class InvoiceLineSerializer(serializers.ModelSerializer):
@@ -431,9 +432,9 @@ class InvoiceSerializer(serializers.ModelSerializer, BilingualMessages):
                   'customer_phone', 'vehicle', 'vehicle_label', 'issued_at', 'due_at', 'status',
                   'status_label', 'tax_rate', 'discount', 'amount_paid', 'notes', 'quotation',
                   'quotation_label', 'lines',
-                  'payments', 'subtotal', 'tax_amount', 'total', 'balance', 'created_at']
+                  'payments', 'subtotal', 'tax_amount', 'total', 'balance', 'created_at', 'source', 'utm_campaign']
         # المدفوع بيتحسب من الدفعات، فمش بيتكتب من الـ API
-        read_only_fields = ['id', 'number', 'created_at', 'amount_paid', 'quotation']
+        read_only_fields = ['id', 'number', 'created_at', 'amount_paid', 'quotation', 'source', 'utm_campaign']
 
     def get_quotation_label(self, obj):
         q = obj.quotation
