@@ -419,10 +419,14 @@ export default function PartsPanel() {
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input className={`${inputClass} sm:w-72`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
-          {L.low}
-        </label>
+        <button
+          type="button"
+          aria-pressed={lowOnly}
+          onClick={() => setLowOnly(!lowOnly)}
+          className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${lowOnly ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+        >
+          {lowOnly ? '✓ ' : ''}{L.low}
+        </button>
       </div>
 
       {state === 'error' && <p className="mt-4 text-sm text-red-700 dark:text-red-400">{L.error}</p>}
