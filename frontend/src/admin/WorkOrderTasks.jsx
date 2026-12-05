@@ -16,6 +16,7 @@ const T = {
     started: 'بدأت', finished: 'خلصت', overdue: 'متأخرة', mins: 'دقيقة', technician: 'الفني (سجل)', noneTech: 'من غير فني',
     quality: 'مراجعة الجودة قبل التسليم', noReview: 'لسه مفيش مراجعة. التسليم محتاج مراجعة «مقبول».', pass: 'مقبول', fail: 'مرفوض',
     notes: 'ملاحظات', submit: 'سجّل المراجعة', last: 'آخر مراجعة', pickResp: 'اختار المسؤول', error: 'حصلت مشكلة، جرّب تاني',
+    addedTask: 'المهمة اتضافت', statusSaved: 'اتحدّثت حالة المهمة', reviewSaved: 'اتسجلت مراجعة الجودة', techSaved: 'اتحدّث الفني المسؤول',
   },
   en: {
     tasks: 'Tasks and technicians', none: 'No tasks yet', title: 'Task', assignees: 'Technicians', responsible: 'Responsible',
@@ -23,6 +24,7 @@ const T = {
     started: 'Started', finished: 'Finished', overdue: 'Overdue', mins: 'min', technician: 'Technician (record)', noneTech: 'No technician',
     quality: 'Quality review before handover', noReview: 'No review yet. Handover needs a passing review.', pass: 'Pass', fail: 'Fail',
     notes: 'Notes', submit: 'Record review', last: 'Last review', pickResp: 'Pick responsible', error: 'Something went wrong, try again',
+    addedTask: 'Task added', statusSaved: 'Task status updated', reviewSaved: 'Quality review recorded', techSaved: 'Responsible technician updated',
   },
 }
 
@@ -72,14 +74,16 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
       if (form.due_at) body.due_at = form.due_at
       await api.post(`/admin/work-orders/${order.id}/tasks/`, body)
       setForm({ title: '', assignees: [], responsible: '', due_at: '' })
+      setNotice(L.addedTask, 'success')
     })
   }
-  const setStatus = (t, status) => run(() => api.post(`/admin/tasks/${t.id}/status/`, { status }))
+  const setStatus = (t, status) => run(async () => { await api.post(`/admin/tasks/${t.id}/status/`, { status }); setNotice(L.statusSaved, 'success') })
   const submitReview = (e) => {
     e.preventDefault()
     run(async () => {
       await api.post(`/admin/work-orders/${order.id}/quality/`, review)
       setReview({ result: 'pass', notes: '' })
+      setNotice(L.reviewSaved, 'success')
     })
   }
 
@@ -93,7 +97,7 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
           className={`${inputClass} sm:w-64`}
           value={order.technician_ref || ''}
           disabled={order.status === 'delivered'}
-          onChange={(e) => run(() => api.patch(`/admin/work-orders/${order.id}/`, { technician_ref: e.target.value ? Number(e.target.value) : null }))}
+          onChange={(e) => run(async () => { await api.patch(`/admin/work-orders/${order.id}/`, { technician_ref: e.target.value ? Number(e.target.value) : null }); setNotice(L.techSaved, 'success') })}
         >
           <option value="">{L.noneTech}</option>
           {techs.filter((t) => t.status === 'active' || t.id === order.technician_ref).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
