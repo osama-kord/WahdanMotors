@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { workOrderStatusText } from '../utils/statusLabels'
 import { apiErrorMessage } from '../utils/apiErrors'
@@ -173,7 +173,11 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const [customers, setCustomers] = useState([])
   const [vehicles, setVehicles] = useState([])
   const [parts, setParts] = useState([])
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelectedState] = useState(null)
+  // the id the user last asked for: a response for any other id is stale and is dropped
+  const wantedId = useRef(null)
+  const setSelected = (o) => { wantedId.current = o ? o.id : null; setSelectedState(o) }
+  const showOrder = (data) => { if (wantedId.current === data.id) setSelectedState(data) }
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ customer: '', vehicle: '', technician_ref: '', mileage_in: '', complaint: '' })
   const [techList, setTechList] = useState([])
@@ -207,12 +211,12 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   }, [])
 
   const refreshSelected = (id) => {
-    api.get(`/admin/work-orders/${id}/`).then((r) => setSelected(r.data)).catch(() => {})
+    api.get(`/admin/work-orders/${id}/`).then((r) => showOrder(r.data)).catch(() => {})
     load()
   }
 
   useEffect(() => {
-    if (openId) refreshSelected(openId)
+    if (openId) { wantedId.current = Number(openId); refreshSelected(openId) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId])
 
@@ -249,11 +253,17 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
     }
   }
 
+  const toggleOrder = (o) => {
+    if (wantedId.current === o.id) { setSelected(null); return }
+    setSelected(o)
+    refreshSelected(o.id)
+  }
+
   const patch = async (data) => {
     if (!selected) return
     try {
       const res = await api.patch(`/admin/work-orders/${selected.id}/`, data)
-      setSelected(res.data)
+      showOrder(res.data)
       load()
       if (data.status) setNotice(i18n.language === 'ar' ? `الحالة اتغيّرت: ${L.statusLabels?.[data.status] || data.status}` : `Status changed: ${L.statusLabels?.[data.status] || data.status}`, 'success')
     } catch (err) {
@@ -547,7 +557,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{workOrderStatusText(o, i18n.language)}</span>
                 <span className="text-sm font-bold">{Number(o.total).toLocaleString()} EGP</span>
                 <button
-                  onClick={() => { setNotice(''); setSelected(selected?.id === o.id ? null : o); refreshSelected(o.id) }}
+                  onClick={() => { setNotice(''); toggleOrder(o) }}
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
                 >
                   {selected?.id === o.id ? L.close : L.details}
@@ -586,7 +596,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                   <td className="px-3 py-3 text-end">
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <button
-                        onClick={() => { setNotice(''); setSelected(selected?.id === o.id ? null : o); refreshSelected(o.id) }}
+                        onClick={() => { setNotice(''); toggleOrder(o) }}
                         className="min-h-9 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold dark:border-slate-700"
                       >
                         {selected?.id === o.id ? L.close : L.details}
