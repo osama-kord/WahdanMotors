@@ -14,10 +14,7 @@ class BookingSerializer(serializers.ModelSerializer, BilingualMessages):
 
     service_name_ar = serializers.CharField(source='service.name_ar', read_only=True)
     service_name_en = serializers.CharField(source='service.name_en', read_only=True)
-    vehicle_label = serializers.CharField(source='vehicle.label', read_only=True, default='')
-    car_type = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=80)
-    car_model = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=80)
-    plate_number = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=20)
+    vehicle_label = serializers.SerializerMethodField()
 
     class Meta:
         model = Booking
@@ -29,14 +26,18 @@ class BookingSerializer(serializers.ModelSerializer, BilingualMessages):
         # المصدر بيتسجّل من الـ view بعد تنضيفه وقصّه، فمش بيتراجع هنا (اسم حملة طويل ماينفعش يضيّع حجز)
         read_only_fields = ['id', 'status', 'created_at', 'vehicle', 'source', 'utm_medium', 'utm_campaign']
 
-    def create(self, validated_data):
-        car = {key: validated_data.pop(key, '') for key in ('car_type', 'car_model', 'plate_number')}
-        booking = super().create(validated_data)
-        booking._car = car
-        validated_data['_car'] = car
-        return booking
+    def get_vehicle_label(self, obj):
+        """العربية المعروضة للحجز: السجل المربوط، أو اللي العميل كتبه لو لسه مش مربوط."""
+        if obj.vehicle_id and obj.vehicle:
+            return obj.vehicle.label
+        name = ' '.join(p.strip() for p in (obj.car_type, obj.car_model) if p and p.strip())
+        plate = (obj.plate_number or '').strip()
+        if plate:
+            return f'{name} - {plate}' if name else plate
+        return name
 
     def update(self, instance, validated_data):
+        # بيانات العربية بتتغيّر من سجل العربية نفسه، مش من الحجز
         for key in ('car_type', 'car_model', 'plate_number'):
             validated_data.pop(key, None)
         return super().update(instance, validated_data)

@@ -15,6 +15,11 @@ class Booking(models.Model):
     customer_name = models.CharField(max_length=120)
     phone = models.CharField(max_length=20)
     notes = models.TextField(blank=True)
+    # بيانات العربية زي ما العميل كتبها في فورم الحجز. السجل الرسمي للعربية هو جدول
+    # السيارات، ودي نسخة وقت الحجز بنستخدمها لو الحجز مالوش عربية مربوطة وقت التحويل.
+    car_type = models.CharField(max_length=60, blank=True, default='')
+    car_model = models.CharField(max_length=60, blank=True, default='')
+    plate_number = models.CharField(max_length=20, blank=True, default='')
     preferred_date = models.DateField()
     preferred_time = models.TimeField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)

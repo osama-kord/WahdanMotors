@@ -23,9 +23,13 @@ def clean_source(value):
 def link_customer_and_vehicle(booking, car_type='', car_model='', plate_number=''):
     """ربط الحجز بعميل وسيارة في السجلات (بالبحث بالموبايل واللوحة).
 
-    العربية متخزنة في مكان واحد بس: جدول السيارات. الحجز بيبعت بيانات العربية
-    اللي العميل كتبها في الفورم، والربط ده هو اللي بيحوّلها لسجل حقيقي.
+    العربية متخزنة في مكان واحد بس: جدول السيارات. الحجز بيحتفظ ببيانات العربية
+    اللي العميل كتبها في الفورم، والربط ده هو اللي بيحوّلها لسجل حقيقي. بيشتغل
+    وقت الحجز ووقت التحويل لأمر شغل، فحجز مالوش عربية مربوطة بيتعملها سجل وقت التحويل.
     """
+    car_type = (car_type or booking.car_type or '').strip()
+    car_model = (car_model or booking.car_model or '').strip()
+    plate_number = (plate_number or booking.plate_number or '').strip()
     if booking.customer_id and booking.vehicle_id:
         return
     customer = Customer.objects.filter(pk=booking.customer_id).first() if booking.customer_id else None
@@ -47,6 +51,10 @@ def link_customer_and_vehicle(booking, car_type='', car_model='', plate_number='
             vehicle = Vehicle.objects.create(
                 customer=customer, make=car_type or '—', model=car_model or '—', plate_number=plate,
             )
+        elif vehicle is not None and plate and not vehicle.plate_number:
+            # عربية موجودة من غير لوحة، والعميل كتب اللوحة في الحجز: نكمّلها
+            vehicle.plate_number = plate
+            vehicle.save(update_fields=['plate_number'])
 
     booking.customer = customer
     booking.vehicle = vehicle
@@ -87,9 +95,7 @@ class BookingCreateView(generics.CreateAPIView):
         booking.utm_medium = clean_source(data.get('utm_medium') or params.get('utm_medium'))
         booking.utm_campaign = clean_text(data.get('utm_campaign') or params.get('utm_campaign'), 80)
         booking.save(update_fields=['source', 'utm_medium', 'utm_campaign'])
-        car = getattr(booking, '_car', {}) or {}
-        link_customer_and_vehicle(booking, car.get('car_type', ''),
-                                  car.get('car_model', ''), car.get('plate_number', ''))
+        link_customer_and_vehicle(booking)
         # إشعار واتساب لصاحب الورشة
         msg = (
             f"🔔 حجز جديد!\n"
