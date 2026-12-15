@@ -1,0 +1,355 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Invoice;
+use App\Models\InvoiceLine;
+use App\Models\InvoicePayment;
+use App\Services\AuditLogger;
+use App\Support\Money;
+use App\Support\Serializers;
+use App\Support\UiLang;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+class InvoiceController extends Controller
+{
+    public function __construct(private AuditLogger $audit)
+    {
+    }
+
+    private function tr(Request $request, string $ar, string $en): string
+    {
+        return UiLang::lang($request) === 'en' ? $en : $ar;
+    }
+
+    private function lockedMessage(Request $request): string
+    {
+        return $this->tr($request,
+            'بنود الفاتورة اتقفلت بعد ما اتعلّمت مرسلة أو مدفوعة أو ملغية. لو لازم تعدّل، رجّعها مسودة الأول (لو مفيش دفعات عليها).',
+            'The invoice lines are locked once it is marked sent, paid or void. If you must change it, set it back to draft first (when no payments are recorded on it).');
+    }
+
+    private function normalizedData(Request $request): array
+    {
+        $data = $request->all();
+        foreach (['customer' => 'customer_id', 'vehicle' => 'vehicle_id', 'work_order' => 'work_order_id'] as $alias => $field) {
+            if (array_key_exists($alias, $data) && ! array_key_exists($field, $data)) {
+                $data[$field] = $data[$alias];
+            }
+        }
+
+        return $data;
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $query = Invoice::with(['customer', 'vehicle', 'workOrder'])->orderByDesc('created_at')->orderByDesc('id');
+        $status = $request->query('status');
+        if (in_array($status, Invoice::STATUSES, true)) {
+            $query->where('status', $status);
+        }
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('number', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        return response()->json($query->get()->map(fn ($i) => Serializers::invoice($i))->values());
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validator = Validator::make($this->normalizedData($request), [
+            'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'vehicle_id' => ['nullable', 'integer', 'exists:vehicles,id'],
+            'work_order_id' => ['nullable', 'integer', 'exists:work_orders,id'],
+            'issued_at' => ['nullable', 'date'],
+            'due_at' => ['nullable', 'date'],
+            'status' => ['nullable', 'string', 'in:'.implode(',', Invoice::STATUSES)],
+            'tax_rate' => ['nullable', 'numeric', 'min:0'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json($validator->errors()->toArray(), 400);
+        }
+
+        $v = $validator->validated();
+        $invoice = Invoice::create([
+            'customer_id' => $v['customer_id'],
+            'vehicle_id' => $v['vehicle_id'] ?? null,
+            'work_order_id' => $v['work_order_id'] ?? null,
+            'issued_at' => $v['issued_at'] ?? null,
+            'due_at' => $v['due_at'] ?? null,
+            'status' => $v['status'] ?? 'draft',
+            'tax_rate' => $v['tax_rate'] ?? 0,
+            'discount' => $v['discount'] ?? 0,
+            'notes' => $v['notes'] ?? '',
+        ]);
+
+        return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])), 201);
+    }
+
+    public function show(Invoice $invoice): JsonResponse
+    {
+        return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])));
+    }
+
+    public function update(Request $request, Invoice $invoice): JsonResponse
+    {
+        $data = $this->normalizedData($request);
+        if (array_key_exists('amount_paid', $data)) {
+            return response()->json(['detail' => $this->tr($request,
+                'المدفوع بيتحسب من الدفعات المسجلة على الفاتورة، فمينفعش يتكتب هنا. سجّل دفعة من زرار "تسجيل دفع".',
+                'The paid amount comes from the payments recorded on the invoice, so it cannot be typed here. Record a payment with the "Record payment" button.')], 400);
+        }
+
+        if ($invoice->status !== Invoice::STATUS_DRAFT
+            && array_intersect(array_keys($data), ['tax_rate', 'discount', 'customer_id', 'vehicle_id', 'work_order_id'])) {
+            return response()->json(['detail' => $this->lockedMessage($request)], 400);
+        }
+
+        $newStatus = $data['status'] ?? null;
+        if ($newStatus === Invoice::STATUS_SENT && ! $invoice->lines()->exists()) {
+            return response()->json(['detail' => $this->tr($request,
+                'الفاتورة فاضية. ضيف بند واحد على الأقل قبل ما تعلّمها مرسلة.',
+                'The invoice is empty. Add at least one line before marking it sent.')], 400);
+        }
+        if (in_array($newStatus, [Invoice::STATUS_VOID, Invoice::STATUS_DRAFT], true)
+            && (float) $invoice->recordedPayments() > 0) {
+            $msg = $newStatus === Invoice::STATUS_VOID
+                ? $this->tr($request, 'الفاتورة دي عليها دفعات مسجلة، فمينفعش تتلغي.', 'This invoice has recorded payments, so it cannot be voided.')
+                : $this->tr($request, 'الفاتورة دي عليها دفعات مسجلة، فمينفعش ترجع مسودة.', 'This invoice has recorded payments, so it cannot go back to draft.');
+
+            return response()->json(['detail' => $msg], 400);
+        }
+        if ($newStatus === Invoice::STATUS_DRAFT
+            && in_array($invoice->status, [Invoice::STATUS_PAID, Invoice::STATUS_VOID], true)) {
+            return response()->json(['detail' => $this->tr($request,
+                'الفاتورة المدفوعة أو الملغية مينفعش ترجع مسودة.',
+                'A paid or void invoice cannot go back to draft.')], 400);
+        }
+        if ($newStatus === Invoice::STATUS_PAID) {
+            $recorded = $invoice->recordedPayments();
+            if ((float) $recorded < (float) $invoice->total) {
+                return response()->json(['status' => [$this->tr($request,
+                    "الفاتورة مابقتش مدفوعة من غير دفعات مسجلة. سجّل الدفعة الأول (المسجل {$recorded} من {$invoice->total}).",
+                    "The invoice cannot be paid without recorded payments. Record the payment first ({$recorded} of {$invoice->total} recorded).")]], 400);
+            }
+        }
+
+        $validator = Validator::make($data, [
+            'customer_id' => ['sometimes', 'integer', 'exists:customers,id'],
+            'vehicle_id' => ['sometimes', 'nullable', 'integer', 'exists:vehicles,id'],
+            'work_order_id' => ['sometimes', 'nullable', 'integer', 'exists:work_orders,id'],
+            'issued_at' => ['sometimes', 'nullable', 'date'],
+            'due_at' => ['sometimes', 'nullable', 'date'],
+            'status' => ['sometimes', 'string', 'in:'.implode(',', Invoice::STATUSES)],
+            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'discount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'notes' => ['sometimes', 'nullable', 'string'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json($validator->errors()->toArray(), 400);
+        }
+
+        $invoice->fill($validator->validated());
+        $invoice->save();
+
+        return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])));
+    }
+
+    public function linesIndex(Invoice $invoice): JsonResponse
+    {
+        return response()->json($invoice->lines()->get()
+            ->map(fn ($l) => Serializers::invoiceLine($l))->values());
+    }
+
+    public function linesStore(Request $request, Invoice $invoice): JsonResponse
+    {
+        if ($invoice->status !== Invoice::STATUS_DRAFT) {
+            return response()->json(['detail' => $this->lockedMessage($request)], 400);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'description' => ['required', 'string', 'max:200'],
+            'quantity' => ['nullable', 'numeric'],
+            'unit_price' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json($validator->errors()->toArray(), 400);
+        }
+        $v = $validator->validated();
+
+        $line = InvoiceLine::create([
+            'invoice_id' => $invoice->id,
+            'description' => $v['description'],
+            'quantity' => $v['quantity'] ?? 1,
+            'unit_price' => $v['unit_price'] ?? 0,
+        ]);
+
+        return response()->json(Serializers::invoiceLine($line), 201);
+    }
+
+    public function lineDestroy(Request $request, Invoice $invoice, int $line): JsonResponse
+    {
+        $row = InvoiceLine::where('id', $line)->where('invoice_id', $invoice->id)->firstOrFail();
+        if ($invoice->status !== Invoice::STATUS_DRAFT) {
+            return response()->json(['detail' => $this->lockedMessage($request)], 400);
+        }
+        $label = "{$invoice->number}: {$row->description}";
+        $before = ['label' => $label, 'quantity' => Money::fmt($row->quantity), 'unit_price' => Money::fmt($row->unit_price)];
+        $row->delete();
+        $this->audit->log($request, 'delete', $row, $label, $before,
+            objectType: 'invoiceline', objectId: $row->id);
+
+        return response()->json(null, 204);
+    }
+
+    public function pay(Request $request, Invoice $invoice): JsonResponse
+    {
+        if ($invoice->status === Invoice::STATUS_VOID) {
+            return response()->json(['detail' => $this->tr($request,
+                'الفاتورة دي ملغية، مينفعش يتسجل عليها دفع',
+                'This invoice is void, so no payment can be recorded on it')], 400);
+        }
+        if ($invoice->status === Invoice::STATUS_DRAFT) {
+            return response()->json(['detail' => $this->tr($request,
+                'الفاتورة لسه مسودة. علّمها مرسلة الأول وبعدها سجّل الدفع',
+                'The invoice is still a draft. Mark it sent first, then record the payment')], 400);
+        }
+
+        $balance = $invoice->balance;
+        if ((float) $balance <= 0) {
+            return response()->json(['detail' => $this->tr($request,
+                'الفاتورة مدفوعة بالكامل بالفعل',
+                'The invoice is already fully paid')], 400);
+        }
+
+        $raw = $request->input('amount');
+        if ($raw === null || $raw === '') {
+            $amount = $balance;
+        } elseif (! is_numeric($raw)) {
+            return response()->json(['detail' => $this->tr($request, 'المبلغ غير صحيح', 'Invalid amount')], 400);
+        } else {
+            $amount = Money::fmt($raw);
+        }
+        if ((float) $amount <= 0) {
+            return response()->json(['detail' => $this->tr($request,
+                'المبلغ لازم يكون أكبر من صفر',
+                'The amount must be greater than zero')], 400);
+        }
+        if ((float) $amount > (float) $balance) {
+            return response()->json(['detail' => $this->tr($request,
+                "المبلغ أكبر من المتبقي على الفاتورة ({$balance})",
+                "The amount is more than the balance left on the invoice ({$balance})")], 400);
+        }
+
+        $method = (string) ($request->input('method') ?: 'cash');
+        if (! in_array($method, InvoicePayment::METHODS, true)) {
+            return response()->json(['detail' => $this->tr($request,
+                'طريقة الدفع غير صحيحة', 'Invalid payment method')], 400);
+        }
+
+        $paidBefore = Money::fmt($invoice->amount_paid);
+        $statusBefore = $invoice->status;
+        InvoicePayment::create([
+            'invoice_id' => $invoice->id,
+            'amount' => $amount,
+            'method' => $method,
+            'note' => mb_substr((string) ($request->input('note') ?? ''), 0, 200),
+        ]);
+        $invoice->recalcAmountPaid();
+        $this->audit->log($request, 'payment_create', $invoice, $invoice->number,
+            ['amount_paid' => $paidBefore, 'status' => $statusBefore],
+            ['amount_paid' => Money::fmt($invoice->amount_paid), 'status' => $invoice->status,
+                'payment' => $amount, 'method' => $method]);
+
+        return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])));
+    }
+
+    public function reversePayment(Request $request, Invoice $invoice, int $paymentId): JsonResponse
+    {
+        $payment = InvoicePayment::where('id', $paymentId)->where('invoice_id', $invoice->id)->firstOrFail();
+
+        if ((float) $payment->amount <= 0 || $payment->reversal_of_id) {
+            return response()->json(['detail' => $this->tr($request,
+                'ده قيد عكسي بالفعل، مينفعش يتعكس.',
+                'This is already a reversal entry, so it cannot be reversed.')], 400);
+        }
+        if ($payment->reversedBy()->exists()) {
+            return response()->json(['detail' => $this->tr($request,
+                'الدفعة دي اتعكست قبل كده.',
+                'This payment was already reversed.')], 400);
+        }
+
+        $reason = mb_substr(trim((string) ($request->input('note') ?? '')), 0, 120);
+        $note = "عكس دفعة #{$payment->id}".($reason !== '' ? ": {$reason}" : '');
+        $paidBefore = Money::fmt($invoice->amount_paid);
+        $statusBefore = $invoice->status;
+
+        $reversal = DB::transaction(function () use ($request, $invoice, $payment, $note) {
+            $reversal = InvoicePayment::create([
+                'invoice_id' => $invoice->id,
+                'amount' => Money::fmt(-(float) $payment->amount),
+                'note' => $note,
+                'method' => $payment->method,
+                'reversal_of_id' => $payment->id,
+            ]);
+            $invoice->recalcAmountPaid();
+
+            return $reversal;
+        });
+
+        $this->audit->log($request, 'payment_reverse', $invoice, $invoice->number,
+            ['amount_paid' => $paidBefore, 'status' => $statusBefore,
+                'payment_id' => $payment->id, 'payment_amount' => Money::fmt($payment->amount)],
+            ['amount_paid' => Money::fmt($invoice->amount_paid), 'status' => $invoice->status,
+                'reversal_id' => $reversal->id, 'note' => $note]);
+
+        return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])));
+    }
+
+    /** لينك عام للعميل — قراءة فقط، من غير تسجيل دخول. */
+    public function publicShow(string $token): JsonResponse
+    {
+        $invoice = Invoice::with(['customer', 'vehicle', 'workOrder'])->where('public_token', $token)->first();
+        if ($invoice === null
+            || $invoice->status === Invoice::STATUS_VOID
+            || $invoice->status === Invoice::STATUS_DRAFT) {
+            abort(404);
+        }
+
+        return response()->json([
+            'number' => $invoice->number,
+            'issued_at' => $invoice->issued_at?->format('Y-m-d'),
+            'due_at' => $invoice->due_at?->format('Y-m-d'),
+            'status' => $invoice->status,
+            'status_label' => Invoice::STATUS_LABELS[$invoice->status] ?? $invoice->status,
+            'customer_name' => $invoice->customer?->name,
+            'customer_phone' => $invoice->customer?->phone,
+            'vehicle_label' => $invoice->vehicle?->label ?? '',
+            'work_order_number' => $invoice->workOrder?->number ?? '',
+            'lines' => $invoice->lines()->get()->map(fn ($l) => [
+                'description' => $l->description,
+                'quantity' => Money::fmt($l->quantity),
+                'unit_price' => Money::fmt($l->unit_price),
+                'total' => $l->total,
+            ])->values(),
+            'subtotal' => $invoice->subtotal,
+            'tax_rate' => Money::fmt($invoice->tax_rate),
+            'tax_amount' => $invoice->tax_amount,
+            'discount' => Money::fmt($invoice->discount),
+            'amount_paid' => Money::fmt($invoice->amount_paid),
+            'total' => $invoice->total,
+            'balance' => $invoice->balance,
+            'notes' => $invoice->notes,
+        ]);
+    }
+}

@@ -231,10 +231,17 @@ class ApiContractTest extends TestCase
         $customer = $this->actingAs($staff)->postJson('/api/admin/customers/', [
             'name' => 'محمد علي',
             'phone' => '01001234567',
-            'car_type' => 'Kia',
-            'car_model' => 'Cerato',
-            'plate_number' => 'XYZ1',
             'notes' => '',
+        ])->assertStatus(201)
+            ->assertJsonPath('phone_kind', 'mobile')
+            ->assertJsonPath('vehicle_count', 0);
+
+        // العربية بقت سجل منفصل، والتذكير بيتبني عليها
+        $vehicle = $this->actingAs($staff)->postJson('/api/admin/vehicles/', [
+            'customer' => $customer->json('id'),
+            'make' => 'Kia',
+            'model' => 'Cerato',
+            'plate_number' => 'XYZ1',
             'next_maintenance_date' => $yesterday,
         ])->assertStatus(201);
 
@@ -242,11 +249,23 @@ class ApiContractTest extends TestCase
             ->getJson('/api/admin/reminders/?days=30')
             ->assertOk()
             ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $customer->json('id'))
+            ->assertJsonPath('0.id', $vehicle->json('id'))
+            ->assertJsonPath('0.customer_id', $customer->json('id'))
             ->assertJsonPath('0.overdue', true);
 
         $this->actingAs($staff)
             ->getJson('/api/admin/customers/?search=محمد')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.vehicles.0.plate_number', 'XYZ1');
+
+        $this->actingAs($staff)
+            ->patchJson('/api/admin/customers/'.$customer->json('id').'/', ['is_favorite' => true])
+            ->assertOk()
+            ->assertJsonPath('is_favorite', true);
+
+        $this->actingAs($staff)
+            ->getJson('/api/admin/customers/?favorite=1')
             ->assertOk()
             ->assertJsonCount(1);
 

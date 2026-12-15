@@ -186,7 +186,15 @@ class WorkshopFoundationTest extends TestCase
         $this->postJson('/api/bookings/', $this->bookingPayload($service, $monday, '10:00'))
             ->assertStatus(201);
 
+        // نفس الموبايل والميعاد بالظبط = إعادة الحجز الأول (حماية الضغطتين)، مش خطأ سعة
         $this->postJson('/api/bookings/', $this->bookingPayload($service, $monday, '10:00'))
+            ->assertOk()
+            ->assertJsonPath('status', 'pending');
+
+        // عميل تاني في نفس الميعاد المليان = خطأ سعة
+        $third = $this->bookingPayload($service, $monday, '10:00');
+        $third['phone'] = '01098765432';
+        $this->postJson('/api/bookings/', $third)
             ->assertStatus(400)
             ->assertJsonPath('preferred_time.0', 'الميعاد ده مكتمل، اختار وقت تاني');
 

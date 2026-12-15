@@ -1,17 +1,25 @@
 <?php
 
+use App\Http\Controllers\Api\AddonsController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\CampaignsController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\GalleryController;
+use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\LocationController;
+use App\Http\Controllers\Api\PartController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\SiteContentController;
 use App\Http\Controllers\Api\SiteInfoController;
+use App\Http\Controllers\Api\StatsController;
+use App\Http\Controllers\Api\VehicleController;
 use App\Http\Controllers\Api\WhatsAppController;
+use App\Http\Controllers\Api\WorkOrderController;
+use App\Http\Controllers\Api\WorkshopSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->group(function () {
@@ -26,6 +34,7 @@ Route::prefix('api')->group(function () {
     Route::post('bookings/', [BookingController::class, 'store']);
     Route::get('site-info/', [SiteInfoController::class, 'show']);
     Route::get('availability/', [AvailabilityController::class, 'show']);
+    Route::get('invoices/{token}/', [InvoiceController::class, 'publicShow']);
 
     // ── Auth ────────────────────────────────────────────────
     Route::get('auth/csrf/', [AuthController::class, 'csrf']);
@@ -52,14 +61,57 @@ Route::prefix('api')->group(function () {
         Route::delete('favorites/{favorite}/', [FavoriteController::class, 'destroy']);
 
         Route::get('admin/bookings/', [BookingController::class, 'adminIndex']);
+        Route::get('admin/bookings/sources/', [BookingController::class, 'sources']);
         Route::get('admin/bookings/{booking}/', [BookingController::class, 'show']);
         Route::patch('admin/bookings/{booking}/', [BookingController::class, 'update']);
+        Route::post('admin/bookings/{booking}/convert/', [BookingController::class, 'convert']);
 
         Route::get('admin/customers/', [CustomerController::class, 'index']);
         Route::post('admin/customers/', [CustomerController::class, 'store']);
+        Route::get('admin/customers/{customer}/history/', [CustomerController::class, 'history']);
         Route::get('admin/customers/{customer}/', [CustomerController::class, 'show']);
         Route::patch('admin/customers/{customer}/', [CustomerController::class, 'update']);
         Route::delete('admin/customers/{customer}/', [CustomerController::class, 'destroy']);
+
+        Route::get('admin/vehicles/', [VehicleController::class, 'index']);
+        Route::post('admin/vehicles/', [VehicleController::class, 'store']);
+        Route::get('admin/vehicles/{vehicle}/history/', [VehicleController::class, 'history']);
+        Route::get('admin/vehicles/{vehicle}/', [VehicleController::class, 'show']);
+        Route::patch('admin/vehicles/{vehicle}/', [VehicleController::class, 'update']);
+        Route::delete('admin/vehicles/{vehicle}/', [VehicleController::class, 'destroy']);
+
+        Route::get('admin/parts/', [PartController::class, 'index']);
+        Route::post('admin/parts/', [PartController::class, 'store']);
+        Route::get('admin/parts/{part}/', [PartController::class, 'show']);
+        Route::patch('admin/parts/{part}/', [PartController::class, 'update']);
+        Route::delete('admin/parts/{part}/', [PartController::class, 'destroy']);
+        Route::post('admin/parts/{part}/adjust/', [PartController::class, 'adjust']);
+        Route::get('admin/parts/{part}/movements/', [PartController::class, 'movements']);
+
+        Route::get('admin/work-orders/', [WorkOrderController::class, 'index']);
+        Route::post('admin/work-orders/', [WorkOrderController::class, 'store']);
+        Route::get('admin/work-orders/{workOrder}/', [WorkOrderController::class, 'show']);
+        Route::patch('admin/work-orders/{workOrder}/', [WorkOrderController::class, 'update']);
+        Route::get('admin/work-orders/{workOrder}/items/', [WorkOrderController::class, 'itemsIndex']);
+        Route::post('admin/work-orders/{workOrder}/items/', [WorkOrderController::class, 'itemsStore']);
+        Route::delete('admin/work-orders/{workOrder}/items/{item}/', [WorkOrderController::class, 'itemDestroy']);
+        Route::get('admin/work-orders/{workOrder}/parts/', [WorkOrderController::class, 'partsIndex']);
+        Route::post('admin/work-orders/{workOrder}/parts/', [WorkOrderController::class, 'partsStore']);
+        Route::delete('admin/work-orders/{workOrder}/parts/{usageId}/', [WorkOrderController::class, 'partDestroy']);
+        Route::post('admin/work-orders/{workOrder}/invoice/', [WorkOrderController::class, 'invoiceStore']);
+
+        Route::get('admin/invoices/', [InvoiceController::class, 'index']);
+        Route::post('admin/invoices/', [InvoiceController::class, 'store']);
+        Route::get('admin/invoices/{invoice}/', [InvoiceController::class, 'show']);
+        Route::patch('admin/invoices/{invoice}/', [InvoiceController::class, 'update']);
+        Route::get('admin/invoices/{invoice}/lines/', [InvoiceController::class, 'linesIndex']);
+        Route::post('admin/invoices/{invoice}/lines/', [InvoiceController::class, 'linesStore']);
+        Route::delete('admin/invoices/{invoice}/lines/{line}/', [InvoiceController::class, 'lineDestroy']);
+        Route::post('admin/invoices/{invoice}/pay/', [InvoiceController::class, 'pay']);
+        Route::post('admin/invoices/{invoice}/payments/{paymentId}/reverse/', [InvoiceController::class, 'reversePayment']);
+
+        Route::get('admin/addons/', [AddonsController::class, 'index']);
+        Route::get('admin/workshop/stats/', [StatsController::class, 'show']);
 
         Route::get('admin/reminders/', [CustomerController::class, 'reminders']);
         Route::post('admin/send-whatsapp/', [WhatsAppController::class, 'send']);
@@ -89,6 +141,10 @@ Route::prefix('api')->group(function () {
         Route::get('admin/site-content/', [SiteContentController::class, 'show']);
         Route::patch('admin/site-content/', [SiteContentController::class, 'update']);
         Route::get('admin/audit-log/', [AuditLogController::class, 'index']);
+        Route::get('admin/workshop/settings/', [WorkshopSettingsController::class, 'show']);
+        Route::patch('admin/workshop/settings/', [WorkshopSettingsController::class, 'update']);
+        Route::patch('admin/addons/', [AddonsController::class, 'update']);
+        Route::get('admin/campaigns/', [CampaignsController::class, 'index']);
     });
 });
 
