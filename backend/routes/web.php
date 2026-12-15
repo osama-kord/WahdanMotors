@@ -1,12 +1,16 @@
 <?php
 
+use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\GalleryController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\ServiceController;
+use App\Http\Controllers\Api\SiteContentController;
+use App\Http\Controllers\Api\SiteInfoController;
 use App\Http\Controllers\Api\WhatsAppController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +24,8 @@ Route::prefix('api')->group(function () {
     Route::get('gallery/', [GalleryController::class, 'index']);
     Route::get('locations/', [LocationController::class, 'index']);
     Route::post('bookings/', [BookingController::class, 'store']);
+    Route::get('site-info/', [SiteInfoController::class, 'show']);
+    Route::get('availability/', [AvailabilityController::class, 'show']);
 
     // ── Auth ────────────────────────────────────────────────
     Route::get('auth/csrf/', [AuthController::class, 'csrf']);
@@ -29,10 +35,16 @@ Route::prefix('api')->group(function () {
     Route::post('auth/forgot-password/', [AuthController::class, 'forgotPassword'])->middleware('throttle:forgot-password');
     Route::post('auth/verify-reset-code/', [AuthController::class, 'verifyResetCode'])->middleware('throttle:verify-reset-code');
     Route::post('auth/reset-password/', [AuthController::class, 'resetPassword'])->middleware('throttle:reset-password');
+    Route::post('auth/recovery/reset/', [AuthController::class, 'recoveryReset']);
     Route::get('auth/me/', [AuthController::class, 'me']);
 
     // ── Staff (any logged-in user) ──────────────────────────
     Route::middleware('staff')->group(function () {
+        Route::get('auth/account/', [AuthController::class, 'account']);
+        Route::post('auth/account/', [AuthController::class, 'account']);
+        Route::get('auth/recovery/', [AuthController::class, 'recoveryStatus']);
+        Route::post('auth/recovery/issue/', [AuthController::class, 'recoveryIssue']);
+
         Route::get('favorites/', [FavoriteController::class, 'index']);
         Route::post('favorites/', [FavoriteController::class, 'store']);
         Route::get('favorites/{favorite}/', [FavoriteController::class, 'show']);
@@ -73,6 +85,10 @@ Route::prefix('api')->group(function () {
         Route::get('admin/locations/{location}/', [LocationController::class, 'show']);
         Route::patch('admin/locations/{location}/', [LocationController::class, 'update']);
         Route::delete('admin/locations/{location}/', [LocationController::class, 'destroy']);
+
+        Route::get('admin/site-content/', [SiteContentController::class, 'show']);
+        Route::patch('admin/site-content/', [SiteContentController::class, 'update']);
+        Route::get('admin/audit-log/', [AuditLogController::class, 'index']);
     });
 });
 

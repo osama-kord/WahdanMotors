@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Location extends Model
 {
     protected $fillable = [
-        'name_ar', 'name_en', 'address_ar', 'address_en', 'phone',
+        'name_ar', 'name_en', 'address_ar', 'address_en', 'phone', 'whatsapp',
         'latitude', 'longitude', 'google_maps_url', 'is_active', 'sort_order',
     ];
 

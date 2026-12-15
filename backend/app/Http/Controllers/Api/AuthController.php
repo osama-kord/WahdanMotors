@@ -4,10 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\PasswordResetCode;
+use App\Models\RecoveryCode;
 use App\Models\User;
+use App\Services\AuditLogger;
+use App\Support\PasswordRules;
+use App\Support\RecoveryCodes;
+use App\Support\UiLang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -17,6 +23,10 @@ use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    public function __construct(private AuditLogger $audit)
+    {
+    }
+
     public function csrf(Request $request): JsonResponse
     {
         return response()->json(['csrfToken' => csrf_token()]);
@@ -70,42 +80,14 @@ class AuthController extends Controller
 
     public function register(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'username' => ['required', 'string', 'max:150', 'unique:users,username'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'password' => ['required', 'string', 'min:8'],
-        ], [
-            'username.required' => 'اسم المستخدم مطلوب',
-            'username.unique' => 'اسم المستخدم مستخدم من قبل',
-            'email.required' => 'الإيميل مطلوب',
-            'email.email' => 'إيميل غير صحيح',
-            'email.unique' => 'الإيميل مستخدم من قبل',
-            'password.required' => 'كلمة المرور مطلوبة',
-            'password.min' => 'كلمة المرور 8 أحرف على الأقل',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors()->toArray(), 400);
-        }
-
-        $data = $validator->validated();
-
-        $user = User::create([
-            'name' => $data['username'],
-            'username' => $data['username'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
-            'role' => 'staff',
-            'password' => $data['password'],
-        ]);
-
+        // التسجيل العام مقفول. الحسابات بتتعمل من إدارة الورشة فقط.
         return response()->json([
-            'id' => $user->id,
-            'username' => $user->username,
-            'email' => $user->email,
-            'role' => $user->role,
-        ], 201);
+            'detail' => UiLang::tr(
+                $request,
+                'التسجيل العام مقفول. الحسابات بتتعمل من إدارة الورشة فقط.',
+                'Public signup is closed. Accounts are created from the workshop dashboard only.'
+            ),
+        ], 403);
     }
 
     public function forgotPassword(Request $request): JsonResponse
@@ -262,5 +244,241 @@ class AuthController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    // ===== حساب المستخدم وكود الاستعادة (نفس نسخة GitHub) =====
+
+    public function account(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($request->isMethod('GET')) {
+            return response()->json([
+                'username' => $user->username,
+                'role' => $user->role,
+                'password_min_length' => PasswordRules::MIN_LENGTH,
+            ]);
+        }
+
+        $lang = UiLang::fromData($request, $request->all());
+        $data = $request->all();
+        $currentPassword = (string) ($data['current_password'] ?? '');
+        $newUsername = trim((string) ($data['username'] ?? ''));
+        $newPassword = (string) ($data['password'] ?? '');
+        $confirmPassword = (string) ($data['confirm_password'] ?? '');
+
+        $usernameChanged = array_key_exists('username', $data) && $newUsername !== $user->username;
+        $passwordChanged = $newPassword !== '';
+
+        $errors = [];
+        // كلمة المرور الحالية مطلوبة قبل أي تغيير
+        if ($currentPassword === '') {
+            $errors['current_password'] = [PasswordRules::err('current_password_required')];
+        } elseif (! Hash::check($currentPassword, $user->password)) {
+            $errors['current_password'] = [PasswordRules::err('wrong_current_password')];
+        }
+
+        if (! $usernameChanged && ! $passwordChanged && ! $errors) {
+            $errors['detail'] = [PasswordRules::err('nothing_to_change')];
+        }
+
+        if ($usernameChanged) {
+            $found = $this->usernameErrors($user, $newUsername);
+            if ($found) {
+                $errors['username'] = $found;
+            }
+        }
+
+        if ($passwordChanged) {
+            $found = PasswordRules::errorsFor($user, $newPassword, $confirmPassword, $lang);
+            if ($found) {
+                $errors['password'] = $found;
+            }
+        }
+
+        if ($errors) {
+            return response()->json(['errors' => $errors], 400);
+        }
+
+        $before = ['username' => $user->username];
+        $changed = [];
+        if ($usernameChanged) {
+            $user->username = $newUsername;
+            $changed[] = 'username';
+        }
+        if ($passwordChanged) {
+            $user->password = $newPassword;
+            $changed[] = 'password';
+        }
+        $user->save();
+
+        $newCode = null;
+        if ($passwordChanged) {
+            // من غير السطر ده الجلسة الحالية هتتقفل بعد تغيير الباسورد
+            $request->session()->put('password_hash_web', $user->password);
+            // مع كل تغيير باسورد بنطلع كود استعادة جديد، بيظهر للمستخدم مرة واحدة
+            [, $rawCode] = RecoveryCodes::issue($user);
+            $newCode = RecoveryCodes::formatCode($rawCode);
+        }
+
+        $this->audit->log($request, 'account_update', $user, $user->username, $before, [
+            'username' => $user->username,
+            'password_changed' => $passwordChanged,
+        ]);
+
+        return response()->json([
+            'username' => $user->username,
+            'changed' => $changed,
+            'recovery_code' => $newCode,
+        ]);
+    }
+
+    /** @return array<int, array{code: string, message: string}> */
+    private function usernameErrors(User $user, string $username): array
+    {
+        if ($username === '') {
+            return [PasswordRules::err('username_required')];
+        }
+        if (mb_strlen($username) > 150) {
+            return [PasswordRules::err('username_too_long')];
+        }
+        if (! preg_match('/^[\w.@+-]+$/u', $username)) {
+            return [PasswordRules::err('username_invalid')];
+        }
+        $taken = User::whereRaw('LOWER(username) = ?', [mb_strtolower($username)])
+            ->where('id', '!=', $user->id)
+            ->exists();
+        if ($taken) {
+            return [PasswordRules::err('username_taken')];
+        }
+
+        return [];
+    }
+
+    public function recoveryStatus(Request $request): JsonResponse
+    {
+        $row = RecoveryCode::where('user_id', $request->user()->id)->first();
+
+        return response()->json([
+            'has_code' => $row !== null,
+            'created_at' => $row?->created_at?->toIso8601String(),
+            'last_used_at' => $row?->used_at?->toIso8601String(),
+        ]);
+    }
+
+    public function recoveryIssue(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $current = (string) $request->input('current_password', '');
+
+        if ($current === '') {
+            return response()->json(['errors' => [
+                'current_password' => [PasswordRules::err('current_password_required')],
+            ]], 400);
+        }
+        if (! Hash::check($current, $user->password)) {
+            return response()->json(['errors' => [
+                'current_password' => [PasswordRules::err('wrong_current_password')],
+            ]], 400);
+        }
+
+        [$row, $raw] = RecoveryCodes::issue($user);
+        $this->audit->log($request, 'recovery_issue', $user, $user->username);
+
+        return response()->json([
+            'code' => RecoveryCodes::formatCode($raw),
+            'created_at' => $row->created_at?->toIso8601String(),
+        ]);
+    }
+
+    public function recoveryReset(Request $request): JsonResponse
+    {
+        $data = $request->all();
+        $lang = UiLang::fromData($request, $data);
+        $username = trim((string) ($data['username'] ?? ''));
+        $rawCode = RecoveryCodes::normalize($data['code'] ?? null);
+        $password = (string) ($data['password'] ?? '');
+        $confirm = (string) ($data['confirm_password'] ?? '');
+
+        $ipKey = 'recovery-attempts:'.($request->ip() ?: 'unknown');
+        if ((int) (Cache::get($ipKey) ?? 0) >= RecoveryCodes::IP_MAX_ATTEMPTS) {
+            return response()->json(['errors' => [
+                'detail' => [PasswordRules::err('too_many_attempts')],
+            ]], 429);
+        }
+
+        $countIpAttempt = function () use ($ipKey): void {
+            try {
+                Cache::put($ipKey, (int) (Cache::get($ipKey) ?? 0) + 1, RecoveryCodes::IP_WINDOW_SECONDS);
+            } catch (\Throwable) {
+                // الكاش مش جزء من الأمان الأساسي
+            }
+        };
+
+        $user = $username !== ''
+            ? User::whereRaw('LOWER(username) = ?', [mb_strtolower($username)])
+                ->whereIn('role', ['admin', 'staff'])->first()
+            : null;
+        $row = $user ? RecoveryCode::where('user_id', $user->id)->first() : null;
+
+        if ($row === null) {
+            // نفس الرد ونفس التكلفة تقريبًا لو الاسم مش موجود أو مالوش كود
+            RecoveryCodes::dummyCheck($rawCode);
+            $countIpAttempt();
+            $this->audit->log($request, 'recovery_failed', $user, $username !== '' ? $username : '-',
+                objectType: 'user', objectId: $user?->id);
+
+            return response()->json(['errors' => [
+                'code' => [PasswordRules::err('invalid_code')],
+            ]], 400);
+        }
+
+        if ($row->isLocked()) {
+            $retry = max(1, $row->locked_until->getTimestamp() - now()->getTimestamp() + 1);
+
+            return response()->json([
+                'errors' => ['detail' => [PasswordRules::err('too_many_attempts')]],
+                'retry_after' => $retry,
+            ], 429);
+        }
+
+        if ($rawCode === '' || ! RecoveryCodes::check($row, $rawCode)) {
+            $row->failed_attempts++;
+            if ($row->failed_attempts >= RecoveryCodes::MAX_FAILED) {
+                $row->locked_until = now()->addMinutes(RecoveryCodes::LOCK_MINUTES);
+                $row->failed_attempts = 0;
+                $action = 'recovery_lock';
+            } else {
+                $action = 'recovery_failed';
+            }
+            $row->save();
+            $countIpAttempt();
+            $this->audit->log($request, $action, $user, $user->username, after: [
+                'failed_attempts' => $row->failed_attempts,
+                'locked' => $row->isLocked(),
+            ], objectType: 'user', objectId: $user->id);
+
+            return response()->json(['errors' => [
+                'code' => [PasswordRules::err('invalid_code')],
+            ]], 400);
+        }
+
+        $found = PasswordRules::errorsFor($user, $password, $confirm, $lang);
+        if ($found) {
+            return response()->json(['errors' => ['password' => $found]], 400);
+        }
+
+        $user->password = $password;
+        $user->save();
+        [$newRow, $rawNew] = RecoveryCodes::issue($user);
+        $newRow->used_at = now();
+        $newRow->save();
+        $this->audit->log($request, 'recovery_reset', $user, $user->username, objectType: 'user', objectId: $user->id);
+
+        return response()->json([
+            'username' => $user->username,
+            'code' => RecoveryCodes::formatCode($rawNew),
+            'created_at' => $newRow->created_at?->toIso8601String(),
+        ]);
     }
 }

@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Services\Availability;
 use App\Services\WhatsAppService;
 use App\Support\PhoneNumber;
+use App\Support\UiLang;
+use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,7 +16,7 @@ use Illuminate\Support\Facades\Validator;
 
 class BookingController extends Controller
 {
-    public function __construct(private WhatsAppService $whatsapp)
+    public function __construct(private WhatsAppService $whatsapp, private Availability $availability)
     {
     }
 
@@ -79,6 +82,16 @@ class BookingController extends Controller
         }
 
         $v = $validator->validated();
+
+        // الميعاد لازم يكون جوه مواعيد العمل وفيه سعة (نفس check_slot في نسخة Django)
+        [$slotOk, $slotReason] = $this->availability->checkSlot(
+            Carbon::parse((string) $v['preferred_date']),
+            substr((string) $v['preferred_time'], 0, 5),
+            UiLang::lang($request)
+        );
+        if (! $slotOk) {
+            return response()->json(['preferred_time' => [$slotReason]], 400);
+        }
 
         $booking = Booking::create([
             'service_id' => (int) $v['service'],

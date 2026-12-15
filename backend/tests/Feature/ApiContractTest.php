@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\PasswordResetCode;
 use App\Models\Service;
 use App\Models\User;
+use App\Models\WorkshopSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -24,11 +25,20 @@ class ApiContractTest extends TestCase
     {
         parent::setUp();
 
+        $this->withHeader('Accept-Language', 'ar');
+
         config([
             'services.callmebot.apikey' => '',
             'services.whatsapp.api_url' => '',
             'services.whatsapp.token' => '',
         ]);
+
+        // مواعيد عمل مفتوحة كل يوم عشان اختبارات الحجز ما تتأثرش بيوم الأسبوع
+        $settings = WorkshopSettings::getSolo();
+        $settings->hours = collect(range(0, 6))
+            ->map(fn ($day) => ['day' => $day, 'closed' => false, 'open' => '09:00', 'close' => '18:00'])
+            ->all();
+        $settings->save();
     }
 
     private function makeUser(string $role, string $username): User
@@ -452,31 +462,18 @@ class ApiContractTest extends TestCase
         ])->assertStatus(400);
     }
 
-    public function test_register_flat_errors_and_staff_login(): void
+    public function test_register_is_closed_to_public(): void
     {
-        $this->makeUser('staff', 'taken');
-
-        $this->postJson('/api/auth/register/', [
-            'username' => 'taken',
-            'email' => 'taken@test.com',
-            'phone' => '',
-            'password' => 'password123',
-        ])->assertStatus(400)
-            ->assertJsonPath('username.0', 'اسم المستخدم مستخدم من قبل')
-            ->assertJsonPath('email.0', 'الإيميل مستخدم من قبل');
-
+        // التسجيل العام مقفول (نفس نسخة GitHub): الحسابات بتتعمل من إدارة الورشة فقط
         $this->postJson('/api/auth/register/', [
             'username' => 'newstaff',
             'email' => 'newstaff@test.com',
             'phone' => '01001112233',
             'password' => 'password123',
-        ])->assertStatus(201)
-            ->assertJsonPath('role', 'staff');
+        ])->assertStatus(403)
+            ->assertJsonPath('detail', 'التسجيل العام مقفول. الحسابات بتتعمل من إدارة الورشة فقط.');
 
-        $this->postJson('/api/auth/login/', [
-            'username' => 'newstaff',
-            'password' => 'password123',
-        ])->assertOk()->assertJsonPath('role', 'staff');
+        $this->assertDatabaseMissing('users', ['username' => 'newstaff']);
     }
 
     public function test_admin_toggle_service_active(): void

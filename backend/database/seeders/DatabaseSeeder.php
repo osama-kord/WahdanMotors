@@ -5,7 +5,9 @@ namespace Database\Seeders;
 use App\Models\GalleryItem;
 use App\Models\Location;
 use App\Models\Service;
+use App\Models\SiteContent;
 use App\Models\User;
+use App\Models\WorkshopSettings;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -61,5 +63,8 @@ class DatabaseSeeder extends Seeder
                 'password' => 'admin1234',
             ]
         );
+
+        WorkshopSettings::getSolo();
+        SiteContent::getSolo();
     }
 }
