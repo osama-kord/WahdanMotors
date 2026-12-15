@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
+import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
 const emptyForm = {
   name_ar: '',
@@ -11,6 +17,7 @@ const emptyForm = {
   address_ar: '',
   address_en: '',
   phone: '',
+  whatsapp: '',
   latitude: '',
   longitude: '',
   google_maps_url: '',
@@ -59,6 +66,7 @@ export default function LocationPanel() {
       address_ar: l.address_ar,
       address_en: l.address_en || '',
       phone: l.phone || '',
+      whatsapp: l.whatsapp || '',
       latitude: l.latitude || '',
       longitude: l.longitude || '',
       google_maps_url: l.google_maps_url || '',
@@ -90,33 +98,46 @@ export default function LocationPanel() {
       }
       setShowForm(false)
       load()
-    } catch {
-      setFormError(t('location.saveError'))
+    } catch (err) {
+      setFormError(apiErrorMessage(err, t('location.saveError')))
     } finally {
       setSaving(false)
     }
   }
 
   const remove = async (l) => {
-    if (!window.confirm(t('location.confirmDelete', { name: l.name_ar }))) return
-    await api.delete(`/admin/locations/${l.id}/`)
-    load()
+    if (!await askConfirm(t('location.confirmDelete', { name: l.name_ar }))) return
+    const snapshot = locations
+    setLocations((list) => list.filter((row) => row.id !== l.id))
+    showToast(isAr ? 'تم حذف الموقع' : 'Location deleted')
+    try {
+      await api.delete(`/admin/locations/${l.id}/`)
+    } catch {
+      setLocations(snapshot)
+      showToast(isAr ? 'مش قادرين نحذف الموقع' : 'Could not delete the location', 'error')
+    }
   }
 
   const toggleActive = async (l) => {
-    await api.patch(`/admin/locations/${l.id}/`, { is_active: !l.is_active })
-    load()
+    const next = !l.is_active
+    setLocations((list) => list.map((row) => (row.id === l.id ? { ...row, is_active: next } : row)))
+    showToast(next ? (isAr ? 'تم إظهار الموقع' : 'Location shown') : (isAr ? 'تم إخفاء الموقع' : 'Location hidden'))
+    try {
+      await api.patch(`/admin/locations/${l.id}/`, { is_active: next })
+    } catch {
+      setLocations((list) => list.map((row) => (row.id === l.id ? { ...row, is_active: !next } : row)))
+      showToast(isAr ? 'مش قادرين نحفظ التغيير' : 'Could not save the change', 'error')
+    }
   }
 
   return (
-    <section className="mx-auto max-w-4xl px-4 py-12">
-      <h1 className="text-3xl font-black mb-6">{t('location.title')}</h1>
+    <section className="mx-auto max-w-4xl px-4 py-12 lg:max-w-none lg:px-0 lg:py-0">
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('location.subtitle')}</p>
 
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
+          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
         >
           {t('location.add')}
         </button>
@@ -163,6 +184,13 @@ export default function LocationPanel() {
           />
           <input
             className={inputClass}
+            placeholder={t('location.whatsapp')}
+            dir="ltr"
+            value={form.whatsapp}
+            onChange={set('whatsapp')}
+          />
+          <input
+            className={inputClass}
             placeholder={t('location.googleMaps')}
             value={form.google_maps_url}
             onChange={set('google_maps_url')}
@@ -181,12 +209,12 @@ export default function LocationPanel() {
               {t('location.showOnSite')}
             </label>
           </div>
-          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-2">
+          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
+          <FormActions className="sm:col-span-2">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
             >
               {saving ? t('location.saving') : t('location.save')}
             </button>
@@ -197,85 +225,70 @@ export default function LocationPanel() {
             >
               {t('location.cancel')}
             </button>
-          </div>
+          </FormActions>
         </form>
       )}
 
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
+      {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
       {listState === 'ready' && locations.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('location.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('location.empty')}</p>
       )}
 
-      {listState === 'ready' && locations.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
-            <thead className="bg-slate-50 dark:bg-slate-900">
-              <tr>
-                {['name', 'address', 'phone', 'maps', 'active', 'actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-start font-bold">
-                    {t(`location.${h}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {locations.map((l) => (
-                <tr key={l.id} className="bg-white dark:bg-slate-950">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{isAr ? l.name_ar : (l.name_en || l.name_ar)}</div>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                    {isAr ? l.address_ar : (l.address_en || l.address_ar)}
-                  </td>
-                  <td className="px-4 py-3 dir-ltr">{l.phone || '—'}</td>
-                  <td className="px-4 py-3">
+            {listState === 'ready' && locations.length > 0 && (
+        <div className="mt-6 grid gap-3">
+          {locations.map((l) => (
+            <div key={l.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="min-w-0">
+                <div className="text-base font-black leading-tight">{isAr ? l.name_ar : (l.name_en || l.name_ar)}</div>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('location.address')}</dt>
+                  <dd className="mt-0.5">{isAr ? l.address_ar : (l.address_en || l.address_ar)}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('location.phone')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.phone || '—'}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('location.whatsapp')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.whatsapp || l.phone || '—'}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('location.maps')}</dt>
+                  <dd className="mt-0.5">
                     {l.google_maps_url ? (
-                      <a
-                        href={l.google_maps_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-amber-600 hover:underline dark:text-amber-400"
-                      >
-                        {t('location.openMaps')}
-                      </a>
-                    ) : (
-                      <span className="text-xs text-slate-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <label className="flex items-center gap-2 cursor-pointer">
+                      <a href={l.google_maps_url} target="_blank" rel="noreferrer" className="text-sm text-orange-700 hover:underline dark:text-amber-400">{t('location.openMaps')}</a>
+                    ) : ('—')}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('location.active')}</dt>
+                  <dd className="mt-1">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
                       <input
                         type="checkbox"
                         checked={l.is_active}
                         onChange={() => toggleActive(l)}
-                        className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
+                        className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
                       />
                       {l.is_active ? t('location.yes') : t('location.no')}
                     </label>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        onClick={() => openEdit(l)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700"
-                      >
-                        {t('location.edit')}
-                      </button>
-                      <button
-                        onClick={() => remove(l)}
-                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900"
-                      >
-                        {t('location.delete')}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <button onClick={() => openEdit(l)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{t('location.edit')}</button>
+                <button onClick={() => remove(l)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900">{t('location.delete')}</button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
+
     </section>
   )
 }

@@ -190,3 +190,34 @@ button:disabled {
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* ── Mobile text floor ──
+   The dashboard's smallest labels are 12px, which is hard to read on a phone.
+   Lift them a notch below the sm breakpoint without changing desktop density. */
+@media (max-width: 639px) {
+  .text-xs { font-size: 0.8125rem; line-height: 1.2rem; }
+}
+
+/* ── Map embed in dark mode ──
+   Google's embed only serves light tiles, so invert and rotate the hue to match
+   the dark cards instead of a white rectangle in the middle of the page. */
+.dark .map-embed {
+  filter: invert(0.92) hue-rotate(180deg) saturate(0.85);
+}
+
+/* Printed documents (invoice, quotation, inspection report): app chrome never prints. */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .print-doc { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .print-doc, .print-doc * { color: #111 !important; }
+}
+
+/* ── Action sheet + toast ── */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheet-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes toast-drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+.sheet-panel { animation: sheet-up 0.25s cubic-bezier(0.16,1,0.3,1) both; }
+@media (min-width: 640px) { .sheet-panel { animation: sheet-pop 0.18s ease-out both; } }
+.toast-in { animation: toast-drop 0.25s cubic-bezier(0.16,1,0.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .sheet-panel, .toast-in { animation: none; } }

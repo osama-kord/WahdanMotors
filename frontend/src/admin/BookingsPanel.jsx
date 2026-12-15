@@ -1,54 +1,151 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
+import { formatDate, formatClock } from '../utils/dates'
+import { Ltr } from '../utils/bidi'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
+const CONVERTED_AR = 'اتحوّل لأمر شغل'
 
 const badgeClass = {
   pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
   confirmed: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
   completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
   cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300',
+  converted: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
 }
 
-export default function BookingsPanel() {
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
+
+const SOURCE_AR = {
+  direct: 'مباشر',
+  facebook: 'فيسبوك',
+  instagram: 'إنستجرام',
+  whatsapp: 'واتساب',
+  google: 'جوجل',
+}
+
+function sourceLabel(value, isAr) {
+  const key = (value || 'direct').trim().toLowerCase() || 'direct'
+  if (isAr) return SOURCE_AR[key] || key
+  return key === 'direct' ? 'Direct' : key
+}
+
+export default function BookingsPanel({ onOpenWorkOrder }) {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [bookings, setBookings] = useState([])
   const [filter, setFilter] = useState('all')
   const [listState, setListState] = useState('loading')
+  const [sources, setSources] = useState([])
+  const [converting, setConverting] = useState(null)
 
-  const load = useCallback(() => {
-    setListState('loading')
-    const query = filter === 'all' ? '' : `?status=${filter}`
-    api
-      .get(`/admin/bookings/${query}`)
-      .then((res) => {
-        setBookings(res.data.results ?? res.data)
+  const [total, setTotal] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const pages = useRef(1)
+  const statusQuery = filter === 'all' ? '' : `status=${filter}&`
+
+  const fetchPages = useCallback(async (upTo) => {
+    let all = []
+    let count = 0
+    for (let p = 1; p <= upTo; p += 1) {
+      const res = await api.get(`/admin/bookings/?${statusQuery}page=${p}`)
+      const data = res.data
+      if (Array.isArray(data)) return { all: data, count: data.length, pages: 1 }
+      all = all.concat(data.results)
+      count = data.count
+      if (!data.next) return { all, count, pages: p }
+    }
+    return { all, count, pages: upTo }
+  }, [statusQuery])
+
+  // الفلتر بيرجّع لأول صفحة، وأي تحديث بعد تغيير حالة بيحافظ على اللي اتفتح من صفحات
+  const load = useCallback((opts = {}) => {
+    if (!opts.silent) {
+      setListState('loading')
+      pages.current = 1
+    }
+    fetchPages(pages.current)
+      .then(({ all, count, pages: got }) => {
+        pages.current = got
+        setBookings(all)
+        setTotal(count)
         setListState('ready')
       })
       .catch(() => setListState('error'))
-  }, [filter])
+  }, [fetchPages])
+
+  const loadMore = async () => {
+    setLoadingMore(true)
+    try {
+      const res = await api.get(`/admin/bookings/?${statusQuery}page=${pages.current + 1}`)
+      pages.current += 1
+      setBookings((list) => {
+        const seen = new Set(list.map((b) => b.id))
+        return list.concat(res.data.results.filter((b) => !seen.has(b.id)))
+      })
+      setTotal(res.data.count)
+    } catch {
+      showToast(isAr ? 'مش قادرين نحمّل باقي الحجوزات' : 'Could not load more bookings', 'error')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   useEffect(() => {
     load()
   }, [load])
 
+  useEffect(() => {
+    api
+      .get('/admin/bookings/sources/')
+      .then((res) => setSources(res.data.sources || []))
+      .catch(() => setSources([]))
+  }, [bookings])
+
   const changeStatus = async (id, status) => {
-    await api.patch(`/admin/bookings/${id}/`, { status })
-    load()
+    const previous = bookings.find((b) => b.id === id)?.status
+    // الحالة بتتغير في الكارت على طول، والطلب بيمشي في الخلفية
+    setBookings((list) => list.map((b) => (b.id === id ? { ...b, status } : b)))
+    showToast(isAr ? 'تم تحديث حالة الحجز' : 'Booking status updated')
+    try {
+      await api.patch(`/admin/bookings/${id}/`, { status })
+      load({ silent: true })
+    } catch {
+      setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: previous } : b)))
+      showToast(isAr ? 'مش قادرين نحدّث حالة الحجز' : 'Could not update the booking status', 'error')
+    }
+  }
+
+  const statusLabel = (st) => (st === 'converted' ? (isAr ? CONVERTED_AR : 'Converted to work order') : t(`admin.${st}`))
+
+  const convert = async (b) => {
+    setConverting(b.id)
+    try {
+      const res = await api.post(`/admin/bookings/${b.id}/convert/`)
+      showToast(isAr ? `تم إنشاء أمر الشغل ${res.data.number}` : `Work order ${res.data.number} created`)
+      load({ silent: true })
+      onOpenWorkOrder?.(res.data.id)
+    } catch (err) {
+      const msg = err?.response?.data?.detail
+      showToast(msg || (isAr ? 'مش قادرين نحوّل الحجز' : 'Could not convert the booking'), 'error')
+      load({ silent: true })
+    } finally {
+      setConverting(null)
+    }
   }
 
   return (
     <div>
       <div className="mt-6 flex flex-wrap gap-2">
-        {['all', ...STATUSES].map((s) => (
+        {['all', ...STATUSES, 'converted'].map((s) => (
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+            className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
               filter === s
-                ? 'bg-amber-500 text-white'
+                ? 'bg-orange-700 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
             }`}
           >
@@ -57,63 +154,195 @@ export default function BookingsPanel() {
         ))}
       </div>
 
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {sources.length > 0 && (
+        <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className={labelClass}>{isAr ? 'الحجوزات حسب المصدر' : 'Bookings by source'}</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {sources.map((s) => (
+              <span
+                key={s.source}
+                className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200"
+              >
+                {sourceLabel(s.source, isAr)} · {s.count}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
+      {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
       {listState === 'ready' && bookings.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('admin.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.empty')}</p>
       )}
 
       {listState === 'ready' && bookings.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-900">
+        <>
+        <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {isAr ? 'عرض ' : 'Showing '}<bdi dir="ltr">{bookings.length}</bdi>{isAr ? ' من ' : ' of '}<bdi dir="ltr">{total}</bdi>{isAr ? ' حجز' : ' bookings'}
+        </p>
+        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
-                {['customer', 'car', 'service', 'appointment', 'status', 'actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-start font-bold">
-                    {t(`admin.${h}`)}
-                  </th>
-                ))}
+                <th className="px-3 py-2.5 text-start">{t('admin.customer', { defaultValue: isAr ? 'العميل' : 'Customer' })}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.car')}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.service')}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.appointment')}</th>
+                <th className="px-3 py-2.5 text-start">{isAr ? 'الحالة' : 'Status'}</th>
+                <th className="px-3 py-2.5 text-start">{t('admin.actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody>
               {bookings.map((b) => (
-                <tr key={b.id} className="bg-white dark:bg-slate-950">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{b.customer_name}</div>
-                    <div dir="ltr" className="text-slate-500">{b.phone}</div>
+                <tr key={b.id} className="border-t border-slate-100 align-middle dark:border-slate-800">
+                  <td className="px-3 py-3">
+                    <div className="font-black">{b.customer_name}</div>
+                    <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500 dark:text-slate-400">{b.phone}</div>
                   </td>
-                  <td className="px-4 py-3">
-                    {b.car_type} {b.car_model}
-                    {b.plate_number && <div className="text-slate-500">{b.plate_number}</div>}
+                  <td className="px-3 py-3 text-slate-700 dark:text-slate-300">{b.vehicle_label || '—'}</td>
+                  <td className="px-3 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
+                  <td className="px-3 py-3">
+                    <span className="whitespace-nowrap">{formatDate(b.preferred_date, isAr)}</span>{' '}
+                    <Ltr className="whitespace-nowrap text-slate-500 dark:text-slate-400">{formatClock(b.preferred_time, isAr)}</Ltr>
                   </td>
-                  <td className="px-4 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
-                  <td className="px-4 py-3">
-                    <div dir="ltr">{b.preferred_date}</div>
-                    <div dir="ltr" className="text-slate-500">{b.preferred_time?.slice(0, 5)}</div>
+                  <td className="px-3 py-3">
+                    <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}>{statusLabel(b.status)}</span>
+                    <div className="mt-1 whitespace-nowrap text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {sourceLabel(b.source, isAr)}{b.utm_campaign ? <> · <Ltr>{b.utm_campaign}</Ltr></> : ''}
+                    </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}>
-                      {t(`admin.${b.status}`)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900"
-                      value={b.status}
-                      onChange={(e) => changeStatus(b.id, e.target.value)}
-                    >
-                      {STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {t(`admin.${s}`)}
-                        </option>
-                      ))}
-                    </select>
+                  <td className="px-3 py-3">
+                    {b.status === 'converted' ? (
+                      <button
+                        onClick={() => b.work_order_id && onOpenWorkOrder?.(b.work_order_id)}
+                        className="min-h-9 whitespace-nowrap rounded-lg border border-purple-300 px-3 py-1.5 text-xs font-bold text-purple-700 dark:border-purple-800 dark:text-purple-300"
+                      >
+                        {isAr ? `افتح ${b.work_order_number || 'أمر الشغل'}` : `Open ${b.work_order_number || 'work order'}`}
+                      </button>
+                    ) : (
+                      <div className="flex flex-nowrap items-center gap-2">
+                        <select
+                          className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          value={b.status}
+                          onChange={(e) => changeStatus(b.id, e.target.value)}
+                        >
+                          {STATUSES.map((st) => (
+                            <option key={st} value={st}>{t(`admin.${st}`)}</option>
+                          ))}
+                        </select>
+                        {b.status !== 'cancelled' && b.status !== 'completed' && (
+                          <button
+                            disabled={converting === b.id}
+                            onClick={() => convert(b)}
+                            className="min-h-9 whitespace-nowrap rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
+                          >
+                            {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <div className="mt-6 grid gap-3 lg:hidden">
+          {bookings.map((b) => (
+            <div
+              key={b.id}
+              className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-base font-black leading-tight">{b.customer_name}</div>
+                  <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500 dark:text-slate-400">
+                    {b.phone}
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span
+                    className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}
+                  >
+                    {statusLabel(b.status)}
+                  </span>
+                  <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    {sourceLabel(b.source, isAr)}
+                    {b.utm_campaign ? ` · ${b.utm_campaign}` : ''}
+                  </span>
+                </div>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('admin.car')}</dt>
+                  <dd className="mt-0.5">{b.vehicle_label || '—'}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('admin.service')}</dt>
+                  <dd className="mt-0.5">{isAr ? b.service_name_ar : b.service_name_en}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('admin.appointment')}</dt>
+                  <dd className="mt-0.5 whitespace-nowrap">
+                    {formatDate(b.preferred_date, isAr)}
+                    <Ltr className="ms-1 text-slate-500 dark:text-slate-400">{formatClock(b.preferred_time, isAr)}</Ltr>
+                  </dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('admin.actions')}</dt>
+                  <dd className="mt-1">
+                    {b.status === 'converted' ? (
+                      <button
+                        onClick={() => b.work_order_id && onOpenWorkOrder?.(b.work_order_id)}
+                        className="w-full rounded-lg border border-purple-300 px-2 py-2 text-sm font-bold text-purple-700 dark:border-purple-800 dark:text-purple-300"
+                      >
+                        {isAr ? `افتح ${b.work_order_number || 'أمر الشغل'}` : `Open ${b.work_order_number || 'work order'}`}
+                      </button>
+                    ) : (
+                      <div className="grid gap-2">
+                        <select
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                          value={b.status}
+                          onChange={(e) => changeStatus(b.id, e.target.value)}
+                        >
+                          {STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {t(`admin.${s}`)}
+                            </option>
+                          ))}
+                        </select>
+                        {b.status !== 'cancelled' && b.status !== 'completed' && (
+                          <button
+                            disabled={converting === b.id}
+                            onClick={() => convert(b)}
+                            className="w-full rounded-lg bg-amber-500 px-2 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
+                          >
+                            {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ))}
+        </div>
+        {bookings.length < total && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="min-h-11 rounded-full bg-slate-100 px-6 py-2 text-sm font-bold text-slate-800 hover:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-100"
+            >
+              {loadingMore ? (isAr ? 'بنحمّل...' : 'Loading...') : isAr ? <>حمّل الباقي (<bdi dir="ltr">{total - bookings.length}</bdi>)</> : `Load the other ${total - bookings.length}`}
+            </button>
+          </div>
+        )}
+        </>
       )}
     </div>
   )

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
+import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -71,7 +75,7 @@ export default function GalleryPanel() {
       is_active: item.is_active,
       sort_order: item.sort_order,
     })
-    setImagePreview(item.image || null)
+    setImagePreview(item.thumb_url || item.url || null)
     setEditingId(item.id)
     setFormError('')
     setShowForm(true)
@@ -96,7 +100,7 @@ export default function GalleryPanel() {
     fd.append('title_en', form.title_en || '')
     fd.append('video_url', form.video_url || '')
     fd.append('is_active', form.is_active)
-    fd.append('sort_order', form.sort_order)
+    if (form.sort_order !== '' && form.sort_order != null) fd.append('sort_order', form.sort_order)
     if (form.image) fd.append('image', form.image)
 
     try {
@@ -111,33 +115,46 @@ export default function GalleryPanel() {
       }
       setShowForm(false)
       load()
-    } catch {
-      setFormError(t('gallery.saveError'))
+    } catch (err) {
+      setFormError(apiErrorMessage(err, t('gallery.saveError')))
     } finally {
       setSaving(false)
     }
   }
 
   const remove = async (item) => {
-    if (!window.confirm(t('gallery.confirmDelete', { name: item.title_ar }))) return
-    await api.delete(`/admin/gallery/${item.id}/`)
-    load()
+    if (!await askConfirm(t('gallery.confirmDelete', { name: item.title_ar }))) return
+    const snapshot = items
+    setItems((list) => list.filter((row) => row.id !== item.id))
+    showToast(isAr ? 'تم حذف العنصر' : 'Item deleted')
+    try {
+      await api.delete(`/admin/gallery/${item.id}/`)
+    } catch {
+      setItems(snapshot)
+      showToast(isAr ? 'مش قادرين نحذف العنصر' : 'Could not delete the item', 'error')
+    }
   }
 
   const toggleActive = async (item) => {
-    await api.patch(`/admin/gallery/${item.id}/`, { is_active: !item.is_active })
-    load()
+    const next = !item.is_active
+    setItems((list) => list.map((row) => (row.id === item.id ? { ...row, is_active: next } : row)))
+    showToast(next ? (isAr ? 'تم إظهار العنصر' : 'Item shown') : (isAr ? 'تم إخفاء العنصر' : 'Item hidden'))
+    try {
+      await api.patch(`/admin/gallery/${item.id}/`, { is_active: next })
+    } catch {
+      setItems((list) => list.map((row) => (row.id === item.id ? { ...row, is_active: !next } : row)))
+      showToast(isAr ? 'مش قادرين نحفظ التغيير' : 'Could not save the change', 'error')
+    }
   }
 
   return (
-    <section className="mx-auto max-w-5xl px-4 py-12">
-      <h1 className="text-3xl font-black mb-6">{t('gallery.title')}</h1>
+    <section className="mx-auto max-w-5xl px-4 py-12 lg:max-w-none lg:px-0 lg:py-0">
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('gallery.subtitle')}</p>
 
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
+          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
         >
           {t('gallery.add')}
         </button>
@@ -220,12 +237,12 @@ export default function GalleryPanel() {
               {t('gallery.showOnSite')}
             </label>
           </div>
-          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-2">
+          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
+          <FormActions className="sm:col-span-2">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
             >
               {saving ? t('gallery.saving') : t('gallery.save')}
             </button>
@@ -236,18 +253,18 @@ export default function GalleryPanel() {
             >
               {t('gallery.cancel')}
             </button>
-          </div>
+          </FormActions>
         </form>
       )}
 
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
+      {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
       {listState === 'ready' && items.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('gallery.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('gallery.empty')}</p>
       )}
 
       {listState === 'ready' && items.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
           <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
@@ -274,16 +291,16 @@ export default function GalleryPanel() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    {item.kind === 'photo' && item.image ? (
+                    {item.kind === 'photo' && item.url ? (
                       <img
-                        src={item.image}
+                        src={item.thumb_url || item.url}
                         alt="preview"
                         className="h-12 w-16 rounded object-cover"
                       />
                     ) : item.kind === 'video' ? (
-                      <span className="text-xs text-amber-600 dark:text-amber-400">YouTube</span>
+                      <span className="text-xs text-orange-700 dark:text-amber-400">YouTube</span>
                     ) : (
-                      <span className="text-xs text-slate-400">—</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3">

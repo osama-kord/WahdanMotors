@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
+import { showToast } from '../components/Toast'
+import { fmtMoney as money } from '../utils/money'
+import FormActions from '../components/FormActions'
+import { askConfirm } from '../components/ActionSheet'
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+
+const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
 const emptyForm = {
   name_ar: '',
@@ -87,33 +94,46 @@ export default function ServicesPanel() {
       }
       setShowForm(false)
       load()
-    } catch {
-      setFormError(t('service.saveError'))
+    } catch (err) {
+      setFormError(apiErrorMessage(err, t('service.saveError')))
     } finally {
       setSaving(false)
     }
   }
 
   const remove = async (s) => {
-    if (!window.confirm(t('service.confirmDelete', { name: s.name_ar }))) return
-    await api.delete(`/admin/services/${s.id}/`)
-    load()
+    if (!await askConfirm(t('service.confirmDelete', { name: s.name_ar }))) return
+    const snapshot = services
+    setServices((list) => list.filter((row) => row.id !== s.id))
+    showToast(isAr ? 'تم حذف الخدمة' : 'Service deleted')
+    try {
+      await api.delete(`/admin/services/${s.id}/`)
+    } catch (err) {
+      setServices(snapshot)
+      showToast(err?.response?.data?.detail || (isAr ? 'مش قادرين نحذف الخدمة' : 'Could not delete the service'), 'error')
+    }
   }
 
   const toggleActive = async (s) => {
-    await api.patch(`/admin/services/${s.id}/`, { is_active: !s.is_active })
-    load()
+    const next = !s.is_active
+    setServices((list) => list.map((row) => (row.id === s.id ? { ...row, is_active: next } : row)))
+    showToast(next ? (isAr ? 'تم إظهار الخدمة' : 'Service shown') : (isAr ? 'تم إخفاء الخدمة' : 'Service hidden'))
+    try {
+      await api.patch(`/admin/services/${s.id}/`, { is_active: next })
+    } catch {
+      setServices((list) => list.map((row) => (row.id === s.id ? { ...row, is_active: !next } : row)))
+      showToast(isAr ? 'مش قادرين نحفظ التغيير' : 'Could not save the change', 'error')
+    }
   }
 
   return (
-    <section className="mx-auto max-w-4xl px-4 py-12">
-      <h1 className="text-3xl font-black mb-6">{t('service.title')}</h1>
+    <section className="mx-auto max-w-4xl px-4 py-12 lg:max-w-none lg:px-0 lg:py-0">
       <p className="mb-6 text-slate-600 dark:text-slate-300">{t('service.subtitle')}</p>
 
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-white hover:bg-amber-600"
+          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
         >
           {t('service.add')}
         </button>
@@ -181,12 +201,12 @@ export default function ServicesPanel() {
               {t('service.showOnSite')}
             </label>
           </div>
-          {formError && <p className="text-sm text-red-500 sm:col-span-2">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-2">
+          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
+          <FormActions className="sm:col-span-2">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
             >
               {saving ? t('service.saving') : t('service.save')}
             </button>
@@ -197,61 +217,47 @@ export default function ServicesPanel() {
             >
               {t('service.cancel')}
             </button>
-          </div>
+          </FormActions>
         </form>
       )}
 
-      {listState === 'loading' && <p className="mt-8 text-slate-500">{t('admin.loading')}</p>}
-      {listState === 'error' && <p className="mt-8 text-red-500">{t('admin.error')}</p>}
+      {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
+      {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
       {listState === 'ready' && services.length === 0 && (
-        <p className="mt-8 text-slate-500">{t('service.empty')}</p>
+        <p className="mt-8 text-slate-500 dark:text-slate-400">{t('service.empty')}</p>
       )}
 
-      {listState === 'ready' && services.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
-            <thead className="bg-slate-50 dark:bg-slate-900">
+            {listState === 'ready' && services.length > 0 && (
+        <>
+        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
-                {['name', 'duration', 'price', 'active', 'actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-start font-bold">
-                    {t(`service.${h}`)}
-                  </th>
-                ))}
+                <th className="px-3 py-2.5 text-start">{isAr ? 'الخدمة' : 'Service'}</th>
+                <th className="px-3 py-2.5 text-start">{t('service.duration')}</th>
+                <th className="px-3 py-2.5 text-start">{t('service.price')}</th>
+                <th className="px-3 py-2.5 text-start">{isAr ? 'الحالة' : 'Status'}</th>
+                <th className="px-3 py-2.5 text-end">{isAr ? 'إجراءات' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody>
               {services.map((s) => (
-                <tr key={s.id} className="bg-white dark:bg-slate-950">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</div>
+                <tr key={s.id} className="border-t border-slate-100 align-middle dark:border-slate-800">
+                  <td className="px-3 py-3 font-black">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{s.duration_minutes} {t('service.minutes')}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{s.price ? money(s.price) + ' ج.م' : '—'}</td>
+                  <td className="px-3 py-3">
+                    <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${s.is_active ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                      {s.is_active ? (isAr ? 'شغالة' : 'Active') : (isAr ? 'متوقفة' : 'Paused')}
+                    </span>
                   </td>
-                  <td className="px-4 py-3">{s.duration_minutes} {t('service.minutes')}</td>
-                  <td className="px-4 py-3 dir-ltr">{s.price ? s.price + ' ج.م' : '—'}</td>
-                  <td className="px-4 py-3">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={s.is_active}
-                        onChange={() => toggleActive(s)}
-                        className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
-                      />
-                      {s.is_active ? t('service.yes') : t('service.no')}
-                    </label>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        onClick={() => openEdit(s)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700"
-                      >
-                        {t('service.edit')}
+                  <td className="px-3 py-3">
+                    <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                      <button onClick={() => toggleActive(s)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">
+                        {s.is_active ? (isAr ? 'إيقاف' : 'Pause') : (isAr ? 'تشغيل' : 'Activate')}
                       </button>
-                      <button
-                        onClick={() => remove(s)}
-                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900"
-                      >
-                        {t('service.delete')}
-                      </button>
+                      <button onClick={() => openEdit(s)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{t('service.edit')}</button>
+                      <button onClick={() => remove(s)} className="min-h-9 whitespace-nowrap rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-400">{t('service.delete')}</button>
                     </div>
                   </td>
                 </tr>
@@ -259,7 +265,48 @@ export default function ServicesPanel() {
             </tbody>
           </table>
         </div>
+        <div className="mt-6 grid gap-3 lg:hidden">
+          {services.map((s) => (
+            <div key={s.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="min-w-0">
+                <div className="text-base font-black leading-tight">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</div>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                <div>
+                  <dt className={labelClass}>{t('service.duration')}</dt>
+                  <dd className="mt-0.5">{s.duration_minutes} {t('service.minutes')}</dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('service.price')}</dt>
+                  <dd className="mt-0.5">{s.price ? money(s.price) + ' ج.م' : '—'}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className={labelClass}>{t('service.active')}</dt>
+                  <dd className="mt-1">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={s.is_active}
+                        onChange={() => toggleActive(s)}
+                        className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
+                      />
+                      {s.is_active ? t('service.yes') : t('service.no')}
+                    </label>
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <button onClick={() => openEdit(s)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{t('service.edit')}</button>
+                <button onClick={() => remove(s)} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-900">{t('service.delete')}</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        </>
       )}
+
     </section>
   )
 }
