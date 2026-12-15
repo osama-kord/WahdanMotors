@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons'
 import BookingsPanel from './BookingsPanel'
 import CustomersPanel from './CustomersPanel'
 import Favorites from '../pages/Favorites'
@@ -14,8 +17,9 @@ const inputClass =
 
 function LoginForm({ onLogin }) {
   const { t } = useTranslation()
-  const [username, setUsername] = useState('')
+  const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [state, setState] = useState('idle')
 
   const submit = async (e) => {
@@ -36,19 +40,30 @@ function LoginForm({ onLogin }) {
       <form onSubmit={submit} className="mt-6 grid gap-4">
         <input
           className={inputClass}
-          placeholder={t('admin.username')}
+          dir="ltr"
+          placeholder="admin"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           autoComplete="username"
         />
-        <input
-          className={inputClass}
-          type="password"
-          placeholder={t('admin.password')}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="current-password"
-        />
+        <div
+          className="relative"
+          onMouseEnter={() => setShowPassword(true)}
+          onMouseLeave={() => setShowPassword(false)}
+        >
+          <input
+            className={`${inputClass} pe-11`}
+            dir="ltr"
+            type={showPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+          />
+          <span className="absolute end-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+            <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} />
+          </span>
+        </div>
         {state === 'error' && <p className="text-sm text-red-500">{t('admin.loginError')}</p>}
         <button
           type="submit"
@@ -57,6 +72,14 @@ function LoginForm({ onLogin }) {
         >
           {state === 'loading' ? t('admin.loggingIn') : t('admin.login')}
         </button>
+        <div className="text-end">
+          <Link
+            to="/forgot-password"
+            className="text-sm font-semibold text-amber-600 hover:text-amber-500 dark:text-amber-400 dark:hover:text-amber-300"
+          >
+            {t('admin.forgotPassword')}
+          </Link>
+        </div>
       </form>
     </section>
   )

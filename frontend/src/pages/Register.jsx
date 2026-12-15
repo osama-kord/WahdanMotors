@@ -63,7 +63,7 @@ export default function Register() {
         password: form.password,
       })
       setState('success')
-      setTimeout(() => navigate('/login'), 2500)
+      setTimeout(() => navigate('/admin'), 2500)
     } catch (err) {
       const data = err.response?.data
       if (data?.username) setErrors((p) => ({ ...p, username: Array.isArray(data.username) ? data.username[0] : data.username }))
@@ -193,7 +193,7 @@ export default function Register() {
                   placeholder="••••••••"
                   autoComplete="new-password"
                 />
-                <button type="button" onClick={() => setShowPass(!showPass)} className="absolute end-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400 transition-colors" tabIndex={-1}>
+                <button type="button" onMouseEnter={() => setShowPass(true)} onMouseLeave={() => setShowPass(false)} className="absolute end-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400 transition-colors" tabIndex={-1}>
                   <FontAwesomeIcon icon={showPass ? faEyeSlash : faEye} />
                 </button>
               </div>
@@ -227,7 +227,7 @@ export default function Register() {
                   placeholder="••••••••"
                   autoComplete="new-password"
                 />
-                <button type="button" onClick={() => setShowConfirm(!showConfirm)} className="absolute end-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400 transition-colors" tabIndex={-1}>
+                <button type="button" onMouseEnter={() => setShowConfirm(true)} onMouseLeave={() => setShowConfirm(false)} className="absolute end-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400 transition-colors" tabIndex={-1}>
                   <FontAwesomeIcon icon={showConfirm ? faEyeSlash : faEye} />
                 </button>
               </div>
@@ -264,7 +264,7 @@ export default function Register() {
           {/* footer */}
           <div className="mt-6 text-center text-sm text-slate-400">
             {isAr ? 'عندك حساب بالفعل؟' : 'Already have an account?'}{' '}
-            <Link to="/login" className="font-bold text-amber-400 hover:text-amber-300 transition-colors">
+            <Link to="/admin" className="font-bold text-amber-400 hover:text-amber-300 transition-colors">
               {isAr ? 'سجّل دخولك' : 'Sign in'}
             </Link>
           </div>

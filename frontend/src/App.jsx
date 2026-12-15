@@ -8,12 +8,12 @@ import Booking from './pages/Booking'
 import Contact from './pages/Contact'
 import Favorites from './pages/Favorites'
 import Home from './pages/Home'
-import Login from './pages/Login'
+import ForgotPassword from './pages/ForgotPassword'
 import Register from './pages/Register'
 import Services from './pages/Services'
 
-const NO_FOOTER_PATHS = ['/login', '/register', '/admin']
-const NO_NAVBAR_PATHS = ['/login', '/register']
+const NO_FOOTER_PATHS = ['/register', '/admin', '/forgot-password']
+const NO_NAVBAR_PATHS = ['/register', '/forgot-password']
 
 export default function App() {
   const { i18n } = useTranslation()
@@ -46,7 +46,7 @@ export default function App() {
           <Route path="/contact"   element={<Contact />} />
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/admin"     element={<AdminDashboard />} />
-          <Route path="/login"     element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/register"  element={<Register />} />
         </Routes>
       </main>
