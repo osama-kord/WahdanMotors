@@ -58,22 +58,6 @@ export default function App() {
     document.title = known || 'الصفحة مش موجودة | وهدان موتورز'
   }, [location.pathname])
 
-  // البانر التجريبي ظاهر ومحركات البحث ممنوعة لحد ما "الموقع جاهز للنشر" يتشغّل
-  const published = site?.published === true
-  useEffect(() => {
-    let tag = document.querySelector('meta[name="robots"]')
-    if (published) {
-      tag?.remove()
-      return
-    }
-    if (!tag) {
-      tag = document.createElement('meta')
-      tag.name = 'robots'
-      document.head.appendChild(tag)
-    }
-    tag.content = 'noindex, nofollow'
-  }, [published])
-
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     localStorage.setItem('theme', theme)
@@ -90,11 +74,6 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-white flex flex-col ${hideBar ? '' : 'pb-14 md:pb-0'}`}>
-      {!published && <div className="no-print w-full bg-amber-500 px-3 py-1.5 text-center text-[11px] font-bold leading-tight text-slate-950 sm:text-xs">
-        نسخة تجريبية للعرض — البيانات كلها وهمية ومش بيانات الورشة الحقيقية
-        <span className="mx-2 opacity-40">|</span>
-        Demo preview — all data is sample data
-      </div>}
       {!hideNavbar && (
         <div className={location.pathname.startsWith('/admin') ? 'contents lg:hidden' : 'contents'}>
           <Navbar theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />

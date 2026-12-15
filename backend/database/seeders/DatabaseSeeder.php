@@ -65,6 +65,10 @@ class DatabaseSeeder extends Seeder
         );
 
         WorkshopSettings::getSolo();
-        SiteContent::getSolo();
+        if (! SiteContent::exists()) {
+            $content = SiteContent::getSolo();
+            $content->is_published = true;
+            $content->save();
+        }
     }
 }
