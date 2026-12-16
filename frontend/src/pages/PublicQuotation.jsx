@@ -5,6 +5,7 @@ import { fmtMoney } from '../utils/money'
 
 import { Ltr } from '../utils/bidi'
 import { formatDateTimeISO } from '../utils/dates'
+import { VehicleTag } from '../components/Plate'
 const money = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const KIND = { labor: 'أجرة', part: 'قطعة غيار' }
 
@@ -39,8 +40,8 @@ export default function PublicQuotation() {
   if (state === 'error')
     return (
       <div className="mx-auto max-w-2xl px-4 py-20 text-center">
-        <h1 className="text-2xl font-black text-slate-800 dark:text-white">{error}</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">اتأكد من اللينك اللي وصلك، أو كلّم الورشة.</p>
+        <h1 className="text-2xl font-extrabold text-slate-800 dark:text-white">{error}</h1>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">اتأكد من اللينك اللي وصلك، أو كلّم المركز.</p>
       </div>
     )
 
@@ -69,14 +70,14 @@ export default function PublicQuotation() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div dir="rtl" className="mx-auto max-w-3xl px-4 py-8">
       <div className="no-print mb-4">
-        <Link to="/" className="text-sm font-bold text-slate-500 hover:text-orange-700 dark:text-amber-400">وهدان موتورز</Link>
+        <Link to="/" className="text-sm font-bold text-slate-500 hover:text-plate-700 dark:text-signal-400">وهدان موتورز</Link>
       </div>
       <article className="print-doc rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
           <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white">مقايسة <Ltr>{q.number}</Ltr></h1>
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">مقايسة <Ltr>{q.number}</Ltr></h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">النسخة {q.version}</p>
           </div>
           <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{q.status_label}</span>
@@ -85,7 +86,7 @@ export default function PublicQuotation() {
         {q.superseded && (
           <div className="mt-4 rounded-xl bg-amber-100 p-3 text-sm font-bold text-amber-900">
             دي نسخة قديمة من المقايسة.{' '}
-            {q.latest_token ? <Link className="underline" to={`/quote/${q.latest_token}`}>افتح النسخة الأحدث</Link> : 'اطلب من الورشة اللينك الجديد.'}
+            {q.latest_token ? <Link className="underline" to={`/quote/${q.latest_token}`}>افتح النسخة الأحدث</Link> : 'اطلب من المركز اللينك الجديد.'}
           </div>
         )}
 
@@ -96,7 +97,7 @@ export default function PublicQuotation() {
           </div>
           <div>
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400">العربية</p>
-            <p className="font-bold text-slate-900 dark:text-white">{q.vehicle_label || '—'}</p>
+            <p className="mt-1 font-bold text-slate-900 dark:text-white"><VehicleTag label={q.vehicle_label} plate={q.vehicle_plate} size="sm" /></p>
           </div>
         </section>
         {q.notes && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{q.notes}</p>}
@@ -115,7 +116,7 @@ export default function PublicQuotation() {
                     {l.details && <p className="text-sm text-slate-600 dark:text-slate-300">{l.details}</p>}
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400"><Ltr>{Number(l.quantity)} × {money(l.unit_price)}</Ltr></p>
                   </div>
-                  <p className="font-black text-slate-900 dark:text-white"><Ltr>{money(l.total)} EGP</Ltr></p>
+                  <p className="font-extrabold text-slate-900 dark:text-white"><Ltr>{money(l.total)} EGP</Ltr></p>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {l.decision === 'pending' && q.can_decide ? (
@@ -138,22 +139,22 @@ export default function PublicQuotation() {
         <section className="mt-5 ms-auto w-full max-w-xs space-y-1.5 text-sm">
           <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>الأجرة</span><span>{money(q.labor_total)}</span></div>
           <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>قطع الغيار</span><span>{money(q.parts_total)}</span></div>
-          <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-black text-slate-900 dark:border-slate-800 dark:text-white"><span>الإجمالي</span><span><Ltr>{money(q.total)} EGP</Ltr></span></div>
+          <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-extrabold text-slate-900 dark:border-slate-800 dark:text-white"><span>الإجمالي</span><span><Ltr>{money(q.total)} EGP</Ltr></span></div>
           <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400"><span>المعتمد</span><span>{money(q.approved_total)}</span></div>
         </section>
 
         {q.can_decide && (
           <section className="no-print mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة للورشة (اختياري)" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-            <button onClick={submit} disabled={saving || chosen.length === 0} className="mt-3 min-h-11 w-full rounded-xl bg-amber-500 px-4 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-50">
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة للمركز (اختياري)" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+            <button onClick={submit} disabled={saving || chosen.length === 0} className="mt-3 min-h-11 w-full rounded-lg bg-signal-500 px-4 text-sm font-bold text-white hover:bg-signal-600 disabled:opacity-50">
               {saving ? '...' : `تأكيد قراري (${chosen.length})`}
             </button>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">قرارك على كل بند بيتسجل بتاريخه ومينفعش يتغيّر من هنا بعد التأكيد. لو محتاج تغيير كلّم الورشة.</p>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">قرارك على كل بند بيتسجل بتاريخه ومينفعش يتغيّر من هنا بعد التأكيد. لو محتاج تغيير كلّم المركز.</p>
           </section>
         )}
         {error && <p className="no-print mt-3 text-sm font-semibold text-red-700 dark:text-red-400">{error}</p>}
         {!q.can_decide && !q.superseded && pending.length === 0 && (
-          <p className="mt-5 text-center text-sm font-bold text-emerald-700 dark:text-emerald-400">شكرًا، قراراتك اتسجلت عند الورشة.</p>
+          <p className="mt-5 text-center text-sm font-bold text-emerald-700 dark:text-emerald-400">شكرًا، قراراتك اتسجلت عند المركز.</p>
         )}
       </article>
     </div>

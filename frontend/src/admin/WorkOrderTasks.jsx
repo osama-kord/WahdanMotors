@@ -10,7 +10,7 @@ import { formatDateTime, dateSelectLabels } from '../utils/dates'
 import { Num } from '../utils/bidi'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700'
 
 const T = {
@@ -93,8 +93,8 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
   }
 
   return (
-    <div className="mt-5 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-      <h4 className="text-sm font-black">{L.tasks}</h4>
+    <div className="mt-5 rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <h4 className="text-sm font-extrabold">{L.tasks}</h4>
 
       <div className="mt-2">
         <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.technician}</label>
@@ -160,17 +160,17 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
                 labels={dateSelectLabels(isAr)}
                 minYear={new Date().getFullYear() - 1}
                 maxYear={new Date().getFullYear() + 2}
-                className="w-full sm:w-64"
+                className="w-full sm:w-72"
               />
               <div className="mt-1"><TimeSelect value={form.due_at ? form.due_at.slice(11, 16) : '17:00'} isAr={isAr} label={L.due}
                 onChange={(v) => setForm({ ...form, due_at: `${form.due_at ? form.due_at.slice(0, 10) : new Date().toISOString().slice(0, 10)}T${v}` })} /></div>
             </div>
-            <FormActions><button className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.add}</button></FormActions>
+            <FormActions><button className="min-h-10 rounded-xl bg-plate-700 px-4 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.add}</button></FormActions>
           </div>
         </form>
       )}
 
-      <h4 className="mt-5 text-sm font-black">{L.quality}</h4>
+      <h4 className="mt-5 text-sm font-extrabold">{L.quality}</h4>
       {order.quality ? (
         <p className={`mt-2 rounded-lg px-3 py-2 text-xs font-bold ${order.quality.result === 'pass' ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900'}`}>
           {L.last}: {order.quality.result_label} · <span className="whitespace-nowrap">{fmt(order.quality.reviewed_at)}</span>{order.quality.notes ? ` · ${order.quality.notes}` : ''}
@@ -185,7 +185,7 @@ export default function WorkOrderTasks({ order, isAdmin, onChanged }) {
             <option value="fail">{L.fail}</option>
           </select>
           <input className={`${inputClass} flex-1`} placeholder={L.notes} aria-label={L.notes} value={review.notes} onChange={(e) => setReview({ ...review, notes: e.target.value })} />
-          <FormActions className="w-full"><button className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.submit}</button></FormActions>
+          <FormActions className="w-full"><button className="min-h-10 rounded-xl bg-plate-700 px-4 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.submit}</button></FormActions>
         </form>
       )}
     </div>

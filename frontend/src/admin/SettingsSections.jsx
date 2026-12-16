@@ -24,7 +24,7 @@ export default function SettingsSections({ initial = 'general' }) {
             onClick={() => setSection(it.key)}
             className={`min-h-10 rounded-full px-4 py-2 text-sm font-bold transition ${
               section === it.key
-                ? 'bg-amber-500 text-slate-950'
+                ? 'bg-signal-500 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
             }`}
           >

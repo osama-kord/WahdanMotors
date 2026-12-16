@@ -4,6 +4,8 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import { useAddons } from './addons'
 import api from '../api/client'
 import FormActions from '../components/FormActions'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 import { openSheet } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 import { formatDateTime } from '../utils/dates'
@@ -11,7 +13,7 @@ import { Num } from '../utils/bidi'
 import { fmtMoney } from '../utils/money'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
@@ -133,7 +135,6 @@ export default function PartsPanel() {
   const [moveForm, setMoveForm] = useState({ kind: 'in', quantity: 1, reason: '' })
   const [history, setHistory] = useState({ state: 'idle', rows: [] })
   const moveRef = useRef(null)
-  const formRef = useRef(null)
 
   const load = useCallback((quiet) => {
     if (!quiet) setState('loading')
@@ -175,14 +176,6 @@ export default function PartsPanel() {
   }
 
   const closeForm = () => setShowForm(false)
-
-  useEffect(() => {
-    if (showForm && formRef.current) {
-      formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      const first = formRef.current.querySelector('input')
-      if (first && window.matchMedia('(min-width: 1024px)').matches) first.focus({ preventScroll: true })
-    }
-  }, [showForm, editingId])
 
   const removePart = async () => {
     if (!editingId) return
@@ -278,9 +271,9 @@ export default function PartsPanel() {
   const lowCount = parts.filter((p) => p.low_stock).length
 
   const renderMove = (p) => move?.id !== p.id ? null : (
-                <div ref={(el) => { if (el && el.offsetParent) moveRef.current = el }} className="mt-4 rounded-xl border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+                <div ref={(el) => { if (el && el.offsetParent) moveRef.current = el }} className="mt-4 rounded-xl border border-signal-300 bg-signal-50/60 p-3 dark:border-signal-800 dark:bg-signal-950/30">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-black">{L.adjust} · {p.name_ar}</p>
+                    <p className="text-sm font-extrabold">{L.adjust} · {p.name_ar}</p>
                     <button onClick={() => setMove(null)} className="shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">{L.cancel}</button>
                   </div>
 
@@ -327,24 +320,24 @@ export default function PartsPanel() {
                   {formError && <p className="mt-2 text-sm text-red-700 dark:text-red-400">{formError}</p>}
 
                   <FormActions className="mt-3">
-                    <button onClick={applyMove} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950">{L.apply}</button>
-                    <button onClick={() => setMove(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">{L.cancel}</button>
+                    <button onClick={applyMove} className="rounded-lg bg-signal-500 px-4 py-2 text-xs font-bold text-white">{L.apply}</button>
+                    <button onClick={() => setMove(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700">{L.cancel}</button>
                   </FormActions>
 
-                  <div className="mt-4 border-t border-amber-200 pt-2 dark:border-amber-900">
-                    <p className="text-xs font-black text-slate-600 dark:text-slate-300">{L.history}</p>
+                  <div className="mt-4 border-t border-signal-200 pt-2 dark:border-signal-900">
+                    <p className="text-xs font-extrabold text-slate-600 dark:text-slate-300">{L.history}</p>
                     {history.state === 'loading' && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.historyLoading}</p>}
                     {history.state === 'error' && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{L.error}</p>}
                     {history.state === 'ready' && history.rows.length === 0 && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.noHistory}</p>}
                     {history.state === 'ready' && history.rows.length > 0 && (
-                      <ul className="mt-1 divide-y divide-amber-100 dark:divide-amber-900">
+                      <ul className="mt-1 divide-y divide-signal-100 dark:divide-signal-900">
                         {history.rows.map((m) => (
                           <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-xs">
                             <span className="whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">{fmtWhen(m.created_at)}</span>
                             <span className={`rounded-full px-2 py-0.5 font-bold ${m.kind === 'in' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : m.kind === 'out' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
                               {kindText(m.kind)}
                             </span>
-                            <span className="font-black">{m.kind === 'in' ? '+' : m.kind === 'out' ? '−' : '='}{m.quantity}</span>
+                            <span className="font-extrabold">{m.kind === 'in' ? '+' : m.kind === 'out' ? '−' : '='}{m.quantity}</span>
                             <span className="min-w-0 flex-1 text-slate-600 dark:text-slate-300">{m.reason || '—'}</span>
                             {m.work_order_number && <span dir="ltr" className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{m.work_order_number}</span>}
                           </li>
@@ -359,56 +352,81 @@ export default function PartsPanel() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black">{L.title}</h2>
+          <h2 className="text-xl font-extrabold">{L.title}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
         </div>
-        <button onClick={openAdd} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600">
+        <button onClick={openAdd} className="rounded-lg bg-signal-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-signal-600">
           {L.add}
         </button>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+        <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900">
           <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.totalValue}</p>
-          <p className="text-2xl font-black">{fmtMoney(totalValue)} EGP</p>
+          <p className="text-2xl font-extrabold">{fmtMoney(totalValue)} EGP</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+        <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900">
           <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.lowCount}</p>
-          <p className={`text-2xl font-black ${lowCount ? 'text-red-700 dark:text-red-400' : ''}`}>{lowCount}</p>
+          <p className={`text-2xl font-extrabold ${lowCount ? 'text-red-700 dark:text-red-400' : ''}`}>{lowCount}</p>
         </div>
       </div>
 
-      {showForm && (
-        <form ref={formRef} onSubmit={submit} className="mt-4 grid scroll-mt-20 gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50/50 p-4 dark:border-amber-700 dark:bg-amber-950/20 sm:grid-cols-3">
-          <div className="flex items-center justify-between gap-2 sm:col-span-3">
-            <p className="text-base font-black">{editingId ? `${L.editTitle} · ${form.name_ar}` : L.newTitle}</p>
-            <button type="button" onClick={closeForm} aria-label={L.close} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-300 text-lg font-bold dark:border-slate-700">×</button>
-          </div>
-          <input className={inputClass} placeholder={L.code} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-          <input className={inputClass} placeholder={L.name} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
-          <input className={inputClass} placeholder={L.unit} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
-          <input className={inputClass} type="number" step="0.01" placeholder={L.cost} value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
-          <input className={inputClass} type="number" step="0.01" placeholder={L.price} value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
+      <Drawer
+        open={showForm}
+        onClose={closeForm}
+        title={editingId ? `${L.editTitle} · ${form.name_ar}` : L.newTitle}
+        onSubmit={submit}
+        footer={
+          <>
+            <button type="submit" className={drawerBtn.primary}>{L.save}</button>
+            <button type="button" onClick={closeForm} className={drawerBtn.secondary}>{L.cancel}</button>
+            {editingId && <button type="button" onClick={removePart} className={drawerBtn.danger}>{L.del}</button>}
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={L.code} required>
+            <input className={fieldClass} dir="ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+          </Field>
+          <Field label={L.name} required>
+            <input className={fieldClass} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
+          </Field>
+          <Field label={L.cost} hint={isAr ? 'اشتريتها بكام (بالجنيه)' : 'What you paid (EGP)'}>
+            <input className={fieldClass} type="number" step="0.01" min="0" inputMode="decimal" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
+          </Field>
+          <Field label={L.price} hint={isAr ? 'هتتحسب على العميل بكام (بالجنيه)' : 'What the customer pays (EGP)'}>
+            <input className={fieldClass} type="number" step="0.01" min="0" inputMode="decimal" value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} />
+          </Field>
           {editingId ? (
-            <div className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.stock}: </span>
-              <b>{form.stock_qty}</b>
-              <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{L.stockLocked}</span>
+            <div className="grid content-start gap-1.5">
+              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{L.stock}</span>
+              <p className="flex min-h-11 items-center rounded-lg border border-dashed border-slate-300 px-3 text-sm dark:border-slate-700">
+                <b>{form.stock_qty}</b>
+                <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{L.stockLocked}</span>
+              </p>
             </div>
           ) : (
-            <input className={inputClass} type="number" placeholder={L.stock} value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
+            <Field label={L.stock} hint={isAr ? 'العدد اللي عندك دلوقتي' : 'How many you have now'}>
+              <input className={fieldClass} type="number" min="0" inputMode="numeric" value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
+            </Field>
           )}
-          <input className={inputClass} type="number" placeholder={L.reorder} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
-          {addons.warranty && <input className={inputClass} type="number" min="0" aria-label="warranty" placeholder={document.documentElement.dir === 'ltr' ? 'Warranty (days)' : 'الضمان (يوم)'} title="warranty days" value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} />}
-          <input className={inputClass} placeholder={L.location} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
-          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-3">{formError}</p>}
-          <FormActions className="sm:col-span-3">
-            <button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600">{L.save}</button>
-            <button type="button" onClick={closeForm} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button>
-            {editingId && <button type="button" onClick={removePart} className="ms-auto rounded-xl border border-red-400 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50 dark:border-red-800 dark:text-red-400">{L.del}</button>}
-          </FormActions>
-        </form>
-      )}
+          <Field label={L.unit} hint={isAr ? 'مثلًا: قطعة، لتر، طقم' : 'e.g. piece, litre, set'}>
+            <input className={fieldClass} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
+          </Field>
+          <Field label={L.reorder} hint={isAr ? 'لما الرصيد يوصل للرقم ده هتظهر في «الرصيد قليل»' : 'When stock reaches this number it shows under low stock'}>
+            <input className={fieldClass} type="number" min="0" inputMode="numeric" value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
+          </Field>
+          <Field label={L.location} hint={isAr ? 'فين في المخزن، مثلًا: رف ٣' : 'Where in the store, e.g. shelf 3'}>
+            <input className={fieldClass} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+          </Field>
+          {addons.warranty && (
+            <Field label={isAr ? 'الضمان (يوم)' : 'Warranty (days)'} hint={isAr ? 'سيبه ٠ لو القطعة مالهاش ضمان' : 'Leave 0 if there is no warranty'}>
+              <input className={fieldClass} type="number" min="0" inputMode="numeric" value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} />
+            </Field>
+          )}
+        </div>
+        {formError && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">{formError}</p>}
+      </Drawer>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input className={`${inputClass} sm:w-72`} placeholder={L.search} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -416,7 +434,7 @@ export default function PartsPanel() {
           type="button"
           aria-pressed={lowOnly}
           onClick={() => setLowOnly(!lowOnly)}
-          className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${lowOnly ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+          className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${lowOnly ? 'bg-plate-700 text-white dark:bg-band dark:text-slate-950' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
         >
           {lowOnly ? '✓ ' : ''}{L.low}
         </button>
@@ -427,7 +445,7 @@ export default function PartsPanel() {
 
             {state === 'ready' && parts.length > 0 && (
         <>
-        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+        <div className="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 lg:block dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
@@ -445,7 +463,7 @@ export default function PartsPanel() {
                 <Fragment key={p.id}>
                   <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
                     <td className="px-3 py-3">
-                      <div className="font-black">{p.name_ar}</div>
+                      <div className="font-extrabold">{p.name_ar}</div>
                       <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500 dark:text-slate-400">{p.code}</div>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
@@ -458,7 +476,7 @@ export default function PartsPanel() {
                     <td className="px-3 py-3">{p.location || '—'}</td>
                     <td className="px-3 py-3">
                       <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                        <button onClick={() => openMove(p)} className="min-h-9 whitespace-nowrap rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-bold text-orange-700 dark:border-amber-800 dark:text-amber-400">{L.adjust}</button>
+                        <button onClick={() => openMove(p)} className="min-h-9 whitespace-nowrap rounded-lg border border-signal-300 px-3 py-1.5 text-xs font-bold text-plate-700 dark:border-signal-800 dark:text-signal-400">{L.adjust}</button>
                         <button onClick={() => openEdit(p)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{L.edit}</button>
                       </div>
                     </td>
@@ -475,10 +493,10 @@ export default function PartsPanel() {
         </div>
         <div className="mt-4 grid gap-3 lg:hidden">
           {parts.map((p) => (
-            <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+            <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-base font-black leading-tight">{p.name_ar}</div>
+                  <div className="text-base font-extrabold leading-tight">{p.name_ar}</div>
                   <div dir="ltr" className="mt-1 inline-block whitespace-nowrap font-mono text-sm text-slate-500 dark:text-slate-400">{p.code}</div>
                 </div>
                 {p.low_stock && (
@@ -510,7 +528,7 @@ export default function PartsPanel() {
               </dl>
 
               <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                <button onClick={() => openMove(p)} className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-bold text-orange-700 dark:text-amber-400 dark:border-amber-800">{L.adjust}</button>
+                <button onClick={() => openMove(p)} className="rounded-lg border border-signal-300 px-3 py-2 text-sm font-bold text-plate-700 dark:text-signal-400 dark:border-signal-800">{L.adjust}</button>
                 <button onClick={() => openEdit(p)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">{L.edit}</button>
               </div>
 

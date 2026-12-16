@@ -7,7 +7,7 @@ import { fmtMoney } from '../utils/money'
 
 const T = {
   ar: {
-    subtitle: 'أرقام الورشة من أوامر الشغل المقفولة (تم العمل أو التسليم) والدفعات الفعلية.',
+    subtitle: 'أرقام المركز من أوامر الشغل المقفولة (تم العمل أو التسليم) والدفعات الفعلية.',
     period: 'الفترة',
     days: (n) => `آخر ${n} يوم`,
     loading: 'بنحسب الأرقام...',
@@ -38,8 +38,8 @@ const T = {
     repeatNone: 'مفيش عميل قفل عنده أمرين شغل لسه',
     repeatCount: (a, b) => `${a} من ${b} عميل رجعوا أكتر من مرة`,
     spent: 'صرف',
-    open: 'الورشة دلوقتي',
-    inShop: 'اللي في الورشة (لسه ما اتسلمتش)',
+    open: 'المركز دلوقتي',
+    inShop: 'اللي في المركز (لسه ما اتسلمتش)',
     unpaid: 'فواتير مش مدفوعة بالكامل',
     todayBookings: 'حجوزات النهارده',
     pendingBookings: 'حجوزات مستنية رد',
@@ -95,9 +95,9 @@ const money = fmtMoney
 
 function Card({ label, value, sub, tone = '' }) {
   return (
-    <div className={`rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 ${tone}`}>
+    <div className={`rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 ${tone}`}>
       <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</div>
-      <div className="mt-1 text-2xl font-black"><bdi dir="ltr">{value}</bdi></div>
+      <div className="mt-1 text-2xl font-extrabold"><bdi dir="ltr">{value}</bdi></div>
       {sub && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
     </div>
   )
@@ -105,8 +105,8 @@ function Card({ label, value, sub, tone = '' }) {
 
 function Box({ title, note, children }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-      <h3 className="font-black">{title}</h3>
+    <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+      <h3 className="font-extrabold">{title}</h3>
       {note && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{note}</p>}
       <div className="mt-3 grid gap-2">{children}</div>
     </div>
@@ -161,7 +161,7 @@ export default function StatsPanel() {
               onClick={() => setDays(n)}
               className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                 days === n
-                  ? 'bg-orange-700 text-white'
+                  ? 'bg-plate-700 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
@@ -197,7 +197,7 @@ export default function StatsPanel() {
                   <div key={d.date} className="flex items-center gap-2 text-xs">
                     <span className="w-24 shrink-0 text-slate-500 dark:text-slate-400">{formatDayMonth(d.date, isAr)}</span>
                     <div className="h-3 flex-1 rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div className="h-3 rounded-full bg-amber-500" style={{ width: `${(Number(d.revenue) / maxDay) * 100}%` }} />
+                      <div className="h-3 rounded-full bg-signal-500" style={{ width: `${(Number(d.revenue) / maxDay) * 100}%` }} />
                     </div>
                     <span className="w-16 shrink-0 text-end font-bold">{money(d.revenue)}</span>
                   </div>
@@ -248,7 +248,7 @@ export default function StatsPanel() {
               {(data.low_stock || []).length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.lowNone}</p>}
               {(data.low_stock || []).map((p) => (
                 <Row key={p.id} left={p.name} sub={`${L.limit} ${p.reorder_level}`}
-                  right={<span className={p.stock_qty === 0 ? 'text-red-600' : 'text-orange-700 dark:text-amber-400'}>{L.left} {p.stock_qty}</span>} />
+                  right={<span className={p.stock_qty === 0 ? 'text-red-600' : 'text-plate-700 dark:text-signal-400'}>{L.left} {p.stock_qty}</span>} />
               ))}
             </Box>
             <Box title={L.open}>

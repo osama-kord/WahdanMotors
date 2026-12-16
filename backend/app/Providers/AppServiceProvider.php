@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        $byEmailAndIp = fn (Request $request) => strtolower(trim((string) $request->input('email', ''))).'|'.$request->ip();
+
+        RateLimiter::for('forgot-password', fn (Request $request) => Limit::perMinute(5)->by($byEmailAndIp($request)));
+        RateLimiter::for('verify-reset-code', fn (Request $request) => Limit::perMinute(10)->by($byEmailAndIp($request)));
+        RateLimiter::for('reset-password', fn (Request $request) => Limit::perMinute(5)->by($byEmailAndIp($request)));
+
+        // تخمين كلمة السر: 5 محاولات في الدقيقة لنفس الحساب من نفس الجهاز، و30 للجهاز كله
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by(strtolower(trim((string) $request->input('username', ''))).'|'.$request->ip()),
+            Limit::perMinute(30)->by('login-ip|'.$request->ip()),
+        ]);
+        // الحجز العام: يمنع إغراق الورشة بحجوزات وهمية من نفس الجهاز
+        RateLimiter::for('public-booking', fn (Request $request) => [
+            Limit::perMinute(5)->by('booking|'.$request->ip()),
+            Limit::perHour(20)->by('booking-hour|'.$request->ip()),
+        ]);
+    }
+}

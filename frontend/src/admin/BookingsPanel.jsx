@@ -4,6 +4,7 @@ import api from '../api/client'
 import { showToast } from '../components/Toast'
 import { formatDate, formatClock } from '../utils/dates'
 import { Ltr } from '../utils/bidi'
+import { VehicleTag } from '../components/Plate'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
 const CONVERTED_AR = 'اتحوّل لأمر شغل'
@@ -145,7 +146,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
             onClick={() => setFilter(s)}
             className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
               filter === s
-                ? 'bg-orange-700 text-white'
+                ? 'bg-plate-700 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
             }`}
           >
@@ -155,7 +156,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
       </div>
 
       {sources.length > 0 && (
-        <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className={labelClass}>{isAr ? 'الحجوزات حسب المصدر' : 'Bookings by source'}</div>
           <div className="mt-2 flex flex-wrap gap-2">
             {sources.map((s) => (
@@ -181,7 +182,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
         <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
           {isAr ? 'عرض ' : 'Showing '}<bdi dir="ltr">{bookings.length}</bdi>{isAr ? ' من ' : ' of '}<bdi dir="ltr">{total}</bdi>{isAr ? ' حجز' : ' bookings'}
         </p>
-        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+        <div className="mt-6 hidden overflow-hidden rounded-xl border border-slate-200 lg:block dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
@@ -197,10 +198,10 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
               {bookings.map((b) => (
                 <tr key={b.id} className="border-t border-slate-100 align-middle dark:border-slate-800">
                   <td className="px-3 py-3">
-                    <div className="font-black">{b.customer_name}</div>
+                    <div className="font-extrabold">{b.customer_name}</div>
                     <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500 dark:text-slate-400">{b.phone}</div>
                   </td>
-                  <td className="px-3 py-3 text-slate-700 dark:text-slate-300">{b.vehicle_label || '—'}</td>
+                  <td className="px-3 py-3"><VehicleTag label={b.vehicle_label} plate={b.plate_number} /></td>
                   <td className="px-3 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
                   <td className="px-3 py-3">
                     <span className="whitespace-nowrap">{formatDate(b.preferred_date, isAr)}</span>{' '}
@@ -235,7 +236,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                           <button
                             disabled={converting === b.id}
                             onClick={() => convert(b)}
-                            className="min-h-9 whitespace-nowrap rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
+                            className="min-h-9 whitespace-nowrap rounded-lg bg-signal-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-signal-600 disabled:opacity-60"
                           >
                             {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
                           </button>
@@ -252,11 +253,11 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
           {bookings.map((b) => (
             <div
               key={b.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+              className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-base font-black leading-tight">{b.customer_name}</div>
+                  <div className="text-base font-extrabold leading-tight">{b.customer_name}</div>
                   <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500 dark:text-slate-400">
                     {b.phone}
                   </div>
@@ -277,7 +278,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
                 <div className="col-span-2">
                   <dt className={labelClass}>{t('admin.car')}</dt>
-                  <dd className="mt-0.5">{b.vehicle_label || '—'}</dd>
+                  <dd className="mt-0.5"><VehicleTag label={b.vehicle_label} plate={b.plate_number} /></dd>
                 </div>
                 <div className="col-span-2">
                   <dt className={labelClass}>{t('admin.service')}</dt>
@@ -317,7 +318,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                           <button
                             disabled={converting === b.id}
                             onClick={() => convert(b)}
-                            className="w-full rounded-lg bg-amber-500 px-2 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
+                            className="w-full rounded-lg bg-signal-500 px-2 py-2 text-sm font-bold text-white hover:bg-signal-600 disabled:opacity-60"
                           >
                             {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
                           </button>

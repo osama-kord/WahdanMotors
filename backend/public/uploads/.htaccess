@@ -1,0 +1,18 @@
+# الصور المرفوعة: Apache بيخدمها مباشرة من غير PHP.
+# اسم كل ملف فريد (hash)، فالمتصفح يقدر يحتفظ بيها سنة ومايطلبهاش تاني.
+<IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=31536000, immutable"
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
+<IfModule mod_mime.c>
+    AddType image/webp .webp
+</IfModule>
+
+# أمان: مفيش أي سكريبت يتنفذ من فولدر الرفع حتى لو حد قدر يرفع ملف PHP
+<FilesMatch "\.(php|phtml|phar|php\d|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+Options -Indexes -ExecCGI

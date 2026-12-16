@@ -9,6 +9,16 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// PHP مبيقراش ملفات multipart في PATCH/PUT، فالتعديل اللي فيه صورة كان بيوصل فاضي.
+// الحل المعتمد في Laravel: نبعته POST ومعاه _method، والراوت بيتعامل معاه كـ PATCH عادي.
+api.interceptors.request.use((config) => {
+  if ((config.method === 'patch' || config.method === 'put') && config.data instanceof FormData) {
+    config.data.set('_method', config.method.toUpperCase())
+    config.method = 'post'
+  }
+  return config
+})
+
 let csrfToken = null
 
 async function fetchCsrfToken() {
@@ -26,7 +36,7 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(undefined, async (error) => {
   const { response, config } = error
-  if (response?.status === 403 && config && !config._retried) {
+  if ((response?.status === 403 || response?.status === 419) && config && !config._retried) {
     config._retried = true
     config.headers['X-CSRFToken'] = await fetchCsrfToken()
     return api.request(config)

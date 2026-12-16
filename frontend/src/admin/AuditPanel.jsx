@@ -11,8 +11,8 @@ const T = {
     allUsers: 'كل المستخدمين',
     type: 'النوع',
     allTypes: 'كل الأنواع',
-    from: 'من تاريخ',
-    to: 'لحد تاريخ',
+    dateFrom: 'من تاريخ',
+    dateTo: 'لحد تاريخ',
     loading: 'بنحمّل السجل...',
     error: 'حصلت مشكلة، جرّب تاني',
     none: 'مفيش حركات مسجلة بالفلاتر دي',
@@ -55,8 +55,8 @@ const T = {
     allUsers: 'All users',
     type: 'Type',
     allTypes: 'All types',
-    from: 'From',
-    to: 'To',
+    dateFrom: 'From date',
+    dateTo: 'To date',
     loading: 'Loading log...',
     error: 'Something went wrong, try again',
     none: 'No entries match these filters',
@@ -197,11 +197,11 @@ export default function AuditPanel() {
           </select>
         </label>
         <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
-          {L.from}
+          {L.dateFrom}
           <DateSelect className="mt-1" value={filters.from} onChange={(v) => setFilters((f) => ({ ...f, from: v }))} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
         <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
-          {L.to}
+          {L.dateTo}
           <DateSelect className="mt-1" value={filters.to} onChange={(v) => setFilters((f) => ({ ...f, to: v }))} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
       </div>

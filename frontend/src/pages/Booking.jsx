@@ -8,13 +8,18 @@ import { normalizePhone, phoneKind, waLink } from '../utils/whatsapp'
 import { Bidi, Ltr } from '../utils/bidi'
 import { formatDate, formatClock } from '../utils/dates'
 import DateSelect from '../components/DateSelect'
+import Plate from '../components/Plate'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-amber-900'
+  'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-plate-900'
 
 function todayStr() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function validDate(v) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= todayStr() ? v : ''
 }
 
 export default function Booking() {
@@ -26,14 +31,16 @@ export default function Booking() {
   const [services, setServices] = useState([])
   const [form, setForm] = useState({
     service: params.get('service') || '',
-    preferred_date: '',
-    preferred_time: '',
+    // جاي من «أقرب ميعاد فاضي» في الرئيسية: التاريخ والوقت متختارين جاهز
+    preferred_date: validDate(params.get('date')),
+    preferred_time: validDate(params.get('date')) && /^\d{2}:\d{2}$/.test(params.get('time') || '') ? params.get('time') : '',
     customer_name: '',
     phone: '',
     car_type: '',
     car_model: '',
     plate_number: '',
-    notes: '',
+    // جاي من «احجز العرض»: اسم العرض بيتكتب في الملاحظات عشان الورشة تعرف
+    notes: (params.get('note') || '').slice(0, 200),
   })
   const [errors, setErrors] = useState({})
   const [state, setState] = useState('idle')
@@ -169,26 +176,26 @@ export default function Booking() {
   if (state === 'success') {
     return (
       <section className="mx-auto max-w-xl px-4 py-24 text-center">
-        <div className="rounded-2xl border border-green-200 bg-green-50 p-10 dark:border-green-900 dark:bg-green-950">
-          <h1 className="text-2xl font-black text-green-700 dark:text-green-400">
+        <div className="rounded-xl border border-slate-200 bg-white p-8 sm:p-10 dark:border-slate-800 dark:bg-slate-900">
+          <h1 className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
             {t('booking.successTitle')}
           </h1>
-          <p className="mt-4 text-sm text-green-800 dark:text-green-300">{t('booking.successNumber')}</p>
-          <p className="text-4xl font-black text-green-700 dark:text-green-400" dir="ltr">#{bookingId}</p>
+          <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">{t('booking.successNumber')}</p>
+          <p className="font-display text-4xl font-extrabold text-slate-950 dark:text-white" dir="ltr">#{bookingId}</p>
           {confirmed && (
-            <dl className="mx-auto mt-4 max-w-xs space-y-1 text-start text-sm text-green-900 dark:text-green-200">
+            <dl className="mx-auto mt-4 max-w-xs space-y-1 text-start text-sm text-slate-800 dark:text-slate-200">
               {confirmed.service && <div className="flex flex-wrap gap-x-1"><dt className="font-bold">{t('booking.confService')}:</dt><dd>{confirmed.service}</dd></div>}
               {confirmed.date && <div className="flex flex-wrap gap-x-1"><dt className="font-bold">{t('booking.confWhen')}:</dt><dd>{formatDate(confirmed.date, isAr, true)} {isAr ? 'الساعة' : 'at'} <Ltr>{formatClock(confirmed.time, isAr)}</Ltr></dd></div>}
               {confirmed.car && <div className="flex flex-wrap gap-x-1"><dt className="font-bold">{t('booking.confCar')}:</dt><dd>{confirmed.car}</dd></div>}
             </dl>
           )}
-          <p className="mt-4 text-green-800 dark:text-green-300">{t('booking.successNext')}</p>
+          <p className="mt-4 text-slate-600 dark:text-slate-300">{t('booking.successNext')}</p>
           {waHref && (
             <a
               href={waHref}
               target="_blank"
               rel="noreferrer"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 font-bold text-white hover:bg-emerald-800"
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-6 font-bold text-white hover:bg-emerald-800"
             >
               {t('booking.sendWhatsapp')}
             </a>
@@ -199,7 +206,7 @@ export default function Booking() {
               setForm({ ...form, preferred_date: '', preferred_time: '', notes: '' })
               setDateKey((k) => k + 1)
             }}
-            className="mt-6 rounded-xl bg-amber-500 px-6 py-2.5 font-bold text-slate-950 hover:bg-amber-600"
+            className="mt-6 rounded-lg bg-signal-500 px-6 py-2.5 font-bold text-white hover:bg-signal-600"
           >
             {t('booking.newBooking')}
           </button>
@@ -210,28 +217,36 @@ export default function Booking() {
 
   const field = (key, label, props = {}, required = true, hint = '') => (
     <div>
-      <label className="mb-1 block text-sm font-semibold">
+      <label htmlFor={`bk-${key}`} className="mb-1 block text-sm font-semibold">
         {label}
         {required && <span className="text-red-700 dark:text-red-400"> *</span>}
       </label>
-      <input className={inputClass} value={form[key]} onChange={set(key)} {...props} />
+      <input id={`bk-${key}`} className={inputClass} value={form[key]} onChange={set(key)} aria-invalid={errors[key] ? true : undefined} {...props} />
       {hint && !errors[key] && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400"><Bidi text={hint} /></p>}
       {errors[key] && <p className="mt-1 text-sm text-red-700 dark:text-red-400"><Bidi text={errors[key]} /></p>}
     </div>
   )
 
-  return (
-    <section className="mx-auto max-w-2xl px-4 py-12">
-      <h1 className="text-3xl font-black">{t('booking.title')}</h1>
-      <p className="mt-2 text-slate-600 dark:text-slate-300">{t('booking.subtitle')}</p>
+  const chosenService = services.find((s) => String(s.id) === String(form.service))
+  const legend = 'mb-4 font-display text-lg font-bold text-slate-950 dark:text-white'
+  const box = 'rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900'
 
-      <form onSubmit={submit} className="mt-8 grid gap-5 sm:grid-cols-2" noValidate>
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
+      <h1 className="text-3xl font-extrabold text-slate-950 sm:text-4xl dark:text-white">{t('booking.title')}</h1>
+      <p className="mt-2 max-w-xl text-slate-600 dark:text-slate-300">{t('booking.subtitle')}</p>
+
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+      <form onSubmit={submit} className="grid gap-6" noValidate>
+        <fieldset className={`${box} grid gap-5 sm:grid-cols-2`}>
+          <legend className="sr-only">{isAr ? 'الخدمة والميعاد' : 'Service and time'}</legend>
+          <h2 aria-hidden="true" className={`${legend} sm:col-span-2 mb-0`}>{isAr ? 'الخدمة والميعاد' : 'Service and time'}</h2>
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-sm font-semibold">
+          <label htmlFor="bk-service" className="mb-1 block text-sm font-semibold">
             {t('booking.service')}
             <span className="text-red-700 dark:text-red-400"> *</span>
           </label>
-          <select className={inputClass} value={form.service} onChange={set('service')}>
+          <select id="bk-service" className={inputClass} value={form.service} onChange={set('service')}>
             <option value="">{t('booking.chooseService')}</option>
             {services.map((s) => (
               <option key={s.id} value={s.id}>
@@ -242,7 +257,7 @@ export default function Booking() {
           {errors.service && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.service}</p>}
         </div>
 
-        <div>
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-sm font-semibold">
             {t('booking.date')}
             <span className="text-red-700 dark:text-red-400"> *</span>
@@ -272,7 +287,7 @@ export default function Booking() {
           )}
           {slots && !slots.is_working_day && (
             <p className="text-sm font-semibold text-red-700 dark:text-red-400">
-              {isAr ? 'الورشة مغلقة في اليوم ده — اختار يوم تاني' : 'The workshop is closed that day — pick another day'}
+              {isAr ? 'المركز مقفول في اليوم ده — اختار يوم تاني' : 'The center is closed that day — pick another day'}
             </p>
           )}
           {slots && slots.is_working_day && (
@@ -286,12 +301,13 @@ export default function Booking() {
                       type="button"
                       disabled={!s.available}
                       onClick={() => setForm({ ...form, preferred_time: s.time })}
-                      className={`rounded-xl border px-4 py-2 text-sm font-bold transition ${
+                      aria-pressed={selected}
+                      className={`min-h-11 rounded-lg border px-4 text-sm font-bold tabular transition-colors ${
                         selected
-                          ? 'border-amber-500 bg-orange-700 text-white'
+                          ? 'border-plate-700 bg-plate-700 text-white dark:border-band dark:bg-band dark:text-slate-950'
                           : s.available
-                            ? 'border-slate-300 hover:border-amber-500 dark:border-slate-700'
-                            : 'cursor-not-allowed border-slate-200 text-slate-500 dark:text-slate-400 line-through dark:border-slate-800'
+                            ? 'border-slate-300 bg-white text-slate-800 hover:border-plate-500 hover:text-plate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+                            : 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 line-through dark:border-slate-800 dark:bg-transparent dark:text-slate-500'
                       }`}
                     >
                       <Ltr>{formatClock(s.time, isAr)}</Ltr>
@@ -308,15 +324,20 @@ export default function Booking() {
           )}
           {errors.preferred_time && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.preferred_time}</p>}
         </div>
-        {field('customer_name', t('booking.name'), { type: 'text' })}
-        {field('phone', t('booking.phone'), { type: 'tel', dir: 'ltr', inputMode: 'tel', placeholder: '01012345678' }, true, t('booking.phoneHint'))}
+        </fieldset>
+
+        <fieldset className={`${box} grid gap-5 sm:grid-cols-2`}>
+          <legend className="sr-only">{isAr ? 'بياناتك وبيانات العربية' : 'You and your car'}</legend>
+          <h2 aria-hidden="true" className={`${legend} sm:col-span-2 mb-0`}>{isAr ? 'بياناتك وبيانات العربية' : 'You and your car'}</h2>
+        {field('customer_name', t('booking.name'), { type: 'text', autoComplete: 'name' })}
+        {field('phone', t('booking.phone'), { type: 'tel', dir: 'ltr', inputMode: 'tel', autoComplete: 'tel', placeholder: '01012345678' }, true, t('booking.phoneHint'))}
         {field('car_type', t('booking.carType'), { type: 'text', placeholder: t('booking.carTypePlaceholder') })}
         {field('car_model', t('booking.carModel'), { type: 'text', placeholder: t('booking.carModelPlaceholder') })}
-        {field('plate_number', t('booking.plate'), { type: 'text' }, false)}
-
+        {field('plate_number', t('booking.plate'), { type: 'text', placeholder: isAr ? 'مثال: ق ل م ٤٨٢٧' : 'e.g. ق ل م 4827' }, false)}
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-sm font-semibold">{t('booking.notes')}</label>
+          <label htmlFor="bk-notes" className="mb-1 block text-sm font-semibold">{t('booking.notes')}</label>
           <textarea
+            id="bk-notes"
             className={inputClass}
             rows={3}
             maxLength={1000}
@@ -326,8 +347,10 @@ export default function Booking() {
           />
         </div>
 
+        </fieldset>
+
         {submitError && (
-          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:bg-red-950 dark:text-red-300 sm:col-span-2">
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
             {submitError}
           </p>
         )}
@@ -335,11 +358,40 @@ export default function Booking() {
         <button
           type="submit"
           disabled={state === 'submitting'}
-          className="rounded-xl bg-amber-500 px-6 py-3 text-lg font-bold text-slate-950 transition hover:bg-amber-600 disabled:opacity-60 sm:col-span-2"
+          className="min-h-13 rounded-lg bg-signal-500 px-6 text-lg font-bold text-white transition-colors hover:bg-signal-600 disabled:opacity-60"
         >
           {state === 'submitting' ? t('booking.submitting') : t('booking.submit')}
         </button>
       </form>
+
+      {/* What the customer is about to send, built up as they fill the form. */}
+      <aside aria-label={isAr ? 'ملخص الحجز' : 'Booking summary'} className="rounded-xl bg-plate-700 p-6 text-white lg:sticky lg:top-24 dark:bg-plate-900">
+        <h2 className="font-display text-lg font-bold">{isAr ? 'ملخص الحجز' : 'Your booking'}</h2>
+        <dl className="mt-4 space-y-4 text-sm">
+          <div>
+            <dt className="text-plate-200">{t('booking.confService')}</dt>
+            <dd className="mt-0.5 font-semibold">{chosenService ? (isAr ? chosenService.name_ar : chosenService.name_en || chosenService.name_ar) : '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-plate-200">{t('booking.confWhen')}</dt>
+            <dd className="mt-0.5 font-semibold">
+              {form.preferred_date ? formatDate(form.preferred_date, isAr, true) : '—'}
+              {form.preferred_time && <> · <Ltr>{formatClock(form.preferred_time, isAr)}</Ltr></>}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-plate-200">{t('booking.confCar')}</dt>
+            <dd className="mt-0.5 font-semibold">{[form.car_type, form.car_model].filter(Boolean).join(' ') || '—'}</dd>
+          </div>
+        </dl>
+        {form.plate_number.trim() && (
+          <div className="mt-5 border-t border-white/15 pt-5">
+            <Plate value={form.plate_number} size="md" />
+          </div>
+        )}
+        <p className="mt-5 border-t border-white/15 pt-4 text-sm leading-relaxed text-plate-100">{isAr ? 'بعد ما تبعت الحجز هنكلمك نأكد الميعاد.' : 'After you send it, we will call you to confirm the time.'}</p>
+      </aside>
+      </div>
     </section>
   )
 }

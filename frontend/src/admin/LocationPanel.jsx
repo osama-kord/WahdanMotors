@@ -3,11 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
-import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
-
-const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
@@ -17,10 +15,12 @@ const emptyForm = {
   address_ar: '',
   address_en: '',
   phone: '',
+  mobile: '',
   whatsapp: '',
   latitude: '',
   longitude: '',
   google_maps_url: '',
+  facebook_url: '',
   is_active: true,
 }
 
@@ -66,10 +66,12 @@ export default function LocationPanel() {
       address_ar: l.address_ar,
       address_en: l.address_en || '',
       phone: l.phone || '',
+      mobile: l.mobile || '',
       whatsapp: l.whatsapp || '',
       latitude: l.latitude || '',
       longitude: l.longitude || '',
       google_maps_url: l.google_maps_url || '',
+      facebook_url: l.facebook_url || '',
       is_active: l.is_active,
     })
     setEditingId(l.id)
@@ -137,97 +139,68 @@ export default function LocationPanel() {
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
+          className="rounded-lg bg-signal-500 px-5 py-2 text-sm font-bold text-white hover:bg-signal-600"
         >
           {t('location.add')}
         </button>
       </div>
 
-      {showForm && (
-        <form
-          onSubmit={submit}
-          className="mb-6 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900"
-        >
-          <h3 className="font-bold sm:col-span-2">
-            {editingId ? t('location.editTitle') : t('location.addTitle')}
-          </h3>
-          <input
-            className={inputClass}
-            placeholder={t('location.nameAr')}
-            value={form.name_ar}
-            onChange={set('name_ar')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('location.nameEn')}
-            value={form.name_en}
-            onChange={set('name_en')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('location.addressAr')}
-            value={form.address_ar}
-            onChange={set('address_ar')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('location.addressEn')}
-            value={form.address_en}
-            onChange={set('address_en')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('location.phone')}
-            dir="ltr"
-            value={form.phone}
-            onChange={set('phone')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('location.whatsapp')}
-            dir="ltr"
-            value={form.whatsapp}
-            onChange={set('whatsapp')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('location.googleMaps')}
-            value={form.google_maps_url}
-            onChange={set('google_maps_url')}
-          />
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {t('location.active')}
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
-              />
-              {t('location.showOnSite')}
-            </label>
-          </div>
-          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
-          <FormActions className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
-            >
+      <Drawer
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editingId ? t('location.editTitle') : t('location.addTitle')}
+        onSubmit={submit}
+        footer={
+          <>
+            <button type="submit" disabled={saving} className={drawerBtn.primary}>
               {saving ? t('location.saving') : t('location.save')}
             </button>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-xl border border-slate-300 px-6 py-2 text-sm font-semibold dark:border-slate-700"
-            >
+            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>
               {t('location.cancel')}
             </button>
-          </FormActions>
-        </form>
-      )}
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('location.nameAr')} required>
+            <input className={fieldClass} value={form.name_ar} onChange={set('name_ar')} />
+          </Field>
+          <Field label={t('location.nameEn')}>
+            <input className={fieldClass} dir="ltr" value={form.name_en} onChange={set('name_en')} />
+          </Field>
+          <Field label={t('location.addressAr')}>
+            <input className={fieldClass} value={form.address_ar} onChange={set('address_ar')} />
+          </Field>
+          <Field label={t('location.addressEn')}>
+            <input className={fieldClass} dir="ltr" value={form.address_en} onChange={set('address_en')} />
+          </Field>
+          <Field label={t('location.phone')}>
+            <input className={fieldClass} dir="ltr" type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} />
+          </Field>
+          <Field label={t('location.mobile')} hint={isAr ? 'بيظهر في الموقع تحت الأرضي' : 'Shown on the site under the landline'}>
+            <input className={fieldClass} dir="ltr" type="tel" inputMode="tel" placeholder="01012345678" value={form.mobile} onChange={set('mobile')} />
+          </Field>
+          <Field label={t('location.whatsapp')} hint={isAr ? 'بالكود الدولي، مثلًا 201012345678' : 'With country code, e.g. 201012345678'}>
+            <input className={fieldClass} dir="ltr" type="tel" inputMode="tel" value={form.whatsapp} onChange={set('whatsapp')} />
+          </Field>
+          <Field label={t('location.googleMaps')} hint={isAr ? 'من جوجل ماب: مشاركة ← نسخ الرابط' : 'In Google Maps: Share → Copy link'}>
+            <input className={fieldClass} dir="ltr" inputMode="url" value={form.google_maps_url} onChange={set('google_maps_url')} />
+          </Field>
+          <Field label={t('location.facebook')} hint={isAr ? 'بيظهر كأيقونة في الفوتر وفي صفحة تواصل معنا' : 'Shown as an icon in the footer and on the contact page'}>
+            <input className={fieldClass} dir="ltr" type="url" inputMode="url" placeholder="https://www.facebook.com/…" value={form.facebook_url} onChange={set('facebook_url')} />
+          </Field>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 sm:col-span-2 dark:border-slate-700">
+            <input
+              type="checkbox"
+              checked={form.is_active}
+              onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+              className="h-5 w-5 rounded border-slate-300 text-plate-700 focus:ring-plate-500 dark:border-slate-700"
+            />
+            <span className="text-sm font-semibold">{t('location.showOnSite')}</span>
+          </label>
+        </div>
+        {formError && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">{formError}</p>}
+      </Drawer>
 
       {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
       {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
@@ -238,9 +211,9 @@ export default function LocationPanel() {
             {listState === 'ready' && locations.length > 0 && (
         <div className="mt-6 grid gap-3">
           {locations.map((l) => (
-            <div key={l.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+            <div key={l.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
               <div className="min-w-0">
-                <div className="text-base font-black leading-tight">{isAr ? l.name_ar : (l.name_en || l.name_ar)}</div>
+                <div className="text-base font-extrabold leading-tight">{isAr ? l.name_ar : (l.name_en || l.name_ar)}</div>
               </div>
 
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
@@ -253,14 +226,26 @@ export default function LocationPanel() {
                   <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.phone || '—'}</dd>
                 </div>
                 <div>
+                  <dt className={labelClass}>{t('location.mobile')}</dt>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.mobile || '—'}</dd>
+                </div>
+                <div>
                   <dt className={labelClass}>{t('location.whatsapp')}</dt>
-                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.whatsapp || l.phone || '—'}</dd>
+                  <dd dir="ltr" className="mt-0.5 inline-block whitespace-nowrap">{l.whatsapp || l.mobile || l.phone || '—'}</dd>
                 </div>
                 <div>
                   <dt className={labelClass}>{t('location.maps')}</dt>
                   <dd className="mt-0.5">
                     {l.google_maps_url ? (
-                      <a href={l.google_maps_url} target="_blank" rel="noreferrer" className="text-sm text-orange-700 hover:underline dark:text-amber-400">{t('location.openMaps')}</a>
+                      <a href={l.google_maps_url} target="_blank" rel="noreferrer" className="text-sm text-plate-700 hover:underline dark:text-signal-400">{t('location.openMaps')}</a>
+                    ) : ('—')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={labelClass}>{t('location.facebook')}</dt>
+                  <dd className="mt-0.5">
+                    {l.facebook_url ? (
+                      <a href={l.facebook_url} target="_blank" rel="noreferrer" className="text-sm text-plate-700 hover:underline dark:text-signal-400">{t('location.openFacebook')}</a>
                     ) : ('—')}
                   </dd>
                 </div>
@@ -272,7 +257,7 @@ export default function LocationPanel() {
                         type="checkbox"
                         checked={l.is_active}
                         onChange={() => toggleActive(l)}
-                        className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
+                        className="h-4 w-4 rounded border-slate-300 text-plate-700 focus:ring-plate-500 dark:border-slate-700"
                       />
                       {l.is_active ? t('location.yes') : t('location.no')}
                     </label>

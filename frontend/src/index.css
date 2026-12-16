@@ -1,15 +1,81 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+  Design system — taken from the Wahdan Motors logo and shop sign:
+  logo red for the one action that matters on each screen (always with white text),
+  deep sign red for structure (links, active navigation, dark panels),
+  and the logo's charcoal ink for every grey, so the neutrals belong to the same family.
+*/
 @theme {
-  --font-sans: "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Alexandria", "IBM Plex Sans Arabic", ui-sans-serif, sans-serif;
+
+  /* Charcoal from the logo outline (#1c2028), slightly cool. */
+  --color-slate-50: #f6f6f7;
+  --color-slate-100: #ececee;
+  --color-slate-200: #dcdde1;
+  --color-slate-300: #c0c3c8;
+  --color-slate-400: #8e929a;
+  --color-slate-500: #646972;
+  --color-slate-600: #4a4f58;
+  --color-slate-700: #363a42;
+  --color-slate-800: #24272e;
+  --color-slate-900: #17191e;
+  --color-slate-950: #0e0f12;
+
+  /* Logo red: primary actions (always with white text), badges. */
+  --color-signal-50: #fef2f2;
+  --color-signal-100: #fde3e3;
+  --color-signal-200: #fbcaca;
+  --color-signal-300: #f6a3a3;
+  --color-signal-400: #ee6b6b;
+  --color-signal-500: #d92b2b;
+  --color-signal-600: #bb2023;
+  --color-signal-700: #9b1b1f;
+  --color-signal-800: #80191d;
+  --color-signal-900: #6b1a1d;
+  --color-signal-950: #3a080a;
+
+  /* Deep sign red: links, active navigation, structure. */
+  --color-plate-50: #fcf3f4;
+  --color-plate-100: #f9e4e6;
+  --color-plate-200: #f2c5ca;
+  --color-plate-300: #e799a2;
+  --color-plate-400: #d4606e;
+  --color-plate-500: #bb3444;
+  --color-plate-600: #9f2233;
+  --color-plate-700: #861b2b;
+  --color-plate-800: #6c1724;
+  --color-plate-900: #4f121c;
+  --color-plate-950: #2b070d;
+
+  /* Light red: the primary colour on dark surfaces (with dark ink text). */
+  --color-band: #f47c7c;
+
+  /* The light-blue strip of a real Egyptian number plate (Plate.jsx only). */
+  --color-eg-plate: #5fa8e0;
 }
 
 html {
   font-family: var(--font-sans);
   scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* Figures line up in tables and totals. */
+table, .tabular { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
 button:not(:disabled),
@@ -23,6 +89,87 @@ label[for] {
 
 button:disabled {
   cursor: not-allowed;
+}
+
+/* ── Reveal on scroll (components/Reveal.jsx) ── */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.7s cubic-bezier(0.16,1,0.3,1), transform 0.7s cubic-bezier(0.16,1,0.3,1);
+}
+.reveal.is-shown { opacity: 1; transform: none; }
+/* «إزاي بنشتغل» (StepsTimeline): الخط بيترسم من أول خطوة لآخرها والدواير بتظهر
+   لما الخط يوصلها. بتتعاد كل ما العميل يرجع للقسم، والرجوع لنقطة البداية فوري. */
+.timeline .draw-line { transform: scaleX(0); transform-origin: left; }
+[dir="rtl"] .timeline .draw-line { transform-origin: right; }
+.timeline .draw-line-y { transform: scaleY(0); transform-origin: top; }
+.timeline .step-pop { opacity: 0; transform: scale(0.5); }
+.timeline .step-text { opacity: 0; transform: translateY(10px); }
+.timeline.is-playing .draw-line {
+  transform: scaleX(1);
+  transition: transform var(--dur, 1.8s) cubic-bezier(0.45,0.05,0.55,0.95) 0.15s;
+}
+.timeline.is-playing .draw-line-y {
+  transform: scaleY(1);
+  transition: transform 0.4s ease-in-out var(--d-sm, 0s);
+}
+.timeline.is-playing .step-pop {
+  opacity: 1; transform: none;
+  transition: opacity 0.35s ease var(--d-sm, 0s), transform 0.6s cubic-bezier(0.34,1.56,0.64,1) var(--d-sm, 0s);
+}
+.timeline.is-playing .step-text {
+  opacity: 1; transform: none;
+  transition: opacity 0.5s ease var(--d-sm, 0s), transform 0.6s cubic-bezier(0.16,1,0.3,1) var(--d-sm, 0s);
+}
+@media (min-width: 1024px) {
+  .timeline.is-playing .step-pop { transition-delay: var(--d-lg, 0s), var(--d-lg, 0s); }
+  .timeline.is-playing .step-text { transition-delay: var(--d-lg, 0s), var(--d-lg, 0s); }
+}
+
+/* الأرقام (StatsBand): خط تحت كل رقم بيتملي مع العد، والعلامة (+ أو %) بتنط في الآخر.
+   بتتعاد مع كل رجوع للقسم، والرجوع لنقطة البداية فوري. */
+.stats-band .stat-bar { transform: scaleX(0); }
+.stats-band .stat-suffix { opacity: 0; transform: scale(0.4); }
+.stats-band.is-playing .stat-bar {
+  transform: scaleX(1);
+  transition: transform 1.6s cubic-bezier(0.22,1,0.36,1) var(--d, 0s);
+}
+.stats-band.is-playing .stat-suffix {
+  opacity: 1; transform: none;
+  transition: opacity 0.3s ease var(--d, 0s), transform 0.5s cubic-bezier(0.34,1.56,0.64,1) var(--d, 0s);
+}
+
+/* شريط الماركات بيلف لوحده ويقف لما الماوس يقف عليه */
+@keyframes marquee-ltr { to { transform: translateX(-50%); } }
+@keyframes marquee-rtl { to { transform: translateX(50%); } }
+.marquee-track { animation: marquee-ltr var(--marquee-dur, 30s) linear infinite; }
+[dir="rtl"] .marquee-track { animation-name: marquee-rtl; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+/* إجابة السؤال بتنزل بنعومة لما يتفتح */
+.faq[open] .faq-answer { animation: fade-up 0.35s cubic-bezier(0.16,1,0.3,1) both; }
+
+/* سلايدر صور المركز (Gallery.jsx): الصور بتتبدّل بتلاشي ناعم، والصورة الظاهرة بتقرّب
+   ببطء (Ken Burns). الشريط اللي فوق بيتملي، ولما يكمل الصورة اللي بعدها بتيجي.
+   الصورة اللي خارجة بتفضل مقرّبة لحد ما تختفي، فمفيش نطة. */
+@keyframes kb-zoom { from { transform: scale(1); } to { transform: scale(1.09) translate(var(--kb-x, 0), var(--kb-y, 0)); } }
+.slide-img { transform: scale(1); }
+.slide-img.kb { animation: kb-zoom var(--kb-dur, 7s) ease-out forwards; }
+@keyframes slide-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.slide-progress { transform-origin: left; animation: slide-progress var(--slide-dur, 6s) linear forwards; }
+[dir="rtl"] .slide-progress { transform-origin: right; }
+.slider-paused .slide-progress, .slider-paused .slide-img.kb { animation-play-state: paused; }
+.slide-caption { animation: fade-up 0.7s cubic-bezier(0.16,1,0.3,1) 0.15s both; }
+.thumbs { scrollbar-width: none; }
+.thumbs::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-band .stat-bar, .stats-band .stat-suffix { opacity: 1; transform: none; transition: none; }
+  .reveal, .timeline .draw-line, .timeline .draw-line-y, .timeline .step-pop, .timeline .step-text { opacity: 1; transform: none; transition: none; }
+  .marquee-track { animation: none; flex-wrap: wrap; justify-content: center; width: auto; }
+  .marquee-track > [aria-hidden="true"] { display: none; }
+  .marquee { mask-image: none; }
+  .slide-img.kb, .slide-caption { animation: none; }
 }
 
 /* ── Fade-up ── */
@@ -72,8 +219,8 @@ button:disabled {
 
 /* ── Pulse glow ── */
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.4); }
-  50%       { box-shadow: 0 0 0 16px rgba(245,158,11,0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217,43,43,0.4); }
+  50%       { box-shadow: 0 0 0 16px rgba(217,43,43,0); }
 }
 .animate-pulse-glow { animation: pulse-glow 2.5s infinite; }
 
@@ -83,7 +230,7 @@ button:disabled {
   to   { background-position: 400px 0; }
 }
 .animate-shimmer {
-  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background: linear-gradient(90deg, #e6e7ea 25%, #f3f3f5 50%, #e6e7ea 75%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
 }
@@ -110,7 +257,7 @@ button:disabled {
 
 /* ── Hero text gradient ── */
 .text-gradient {
-  background: linear-gradient(135deg, #f59e0b 0%, #ef4444 50%, #f59e0b 100%);
+  background: linear-gradient(135deg, var(--color-signal-400), var(--color-signal-600));
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -182,11 +329,12 @@ button:disabled {
 /* ── Smooth scrollbar ── */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #f59e0b; border-radius: 3px; }
+::-webkit-scrollbar-thumb { background: var(--color-slate-300); border-radius: 3px; }
+.dark ::-webkit-scrollbar-thumb { background: var(--color-slate-700); }
 
 /* ── Focus ring ── */
 *:focus-visible {
-  outline: 2px solid #f59e0b;
+  outline: 2px solid var(--color-plate-500);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -221,3 +369,12 @@ button:disabled {
 @media (min-width: 640px) { .sheet-panel { animation: sheet-pop 0.18s ease-out both; } }
 .toast-in { animation: toast-drop 0.25s cubic-bezier(0.16,1,0.3,1) both; }
 @media (prefers-reduced-motion: reduce) { .sheet-panel, .toast-in { animation: none; } }
+
+/* ── Drawer (add / edit forms in the admin) ── */
+@keyframes drawer-in-ltr { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes drawer-in-rtl { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+.drawer-slide { animation: drawer-in-ltr 0.28s cubic-bezier(0.16,1,0.3,1) both; }
+[dir='rtl'] .drawer-slide { animation-name: drawer-in-rtl; }
+.drawer-fade { animation: drawer-fade 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .drawer-slide, .drawer-fade { animation: none; } }

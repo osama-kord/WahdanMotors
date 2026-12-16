@@ -10,12 +10,11 @@ import {
   faArrowRight,
   faArrowLeft,
   faSpinner,
-  faGear,
-  faScrewdriverWrench,
 } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import RecoveryCodeBox from '../components/RecoveryCodeBox'
+import BrandLogo from '../components/BrandLogo'
 import { errorText } from '../utils/passwordErrors'
 
 const T = {
@@ -66,7 +65,7 @@ const T = {
 }
 
 const inputClass =
-  'w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-slate-900 outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-4 focus:ring-amber-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900 dark:focus:ring-amber-900/30'
+  'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-plate-900'
 
 export default function ForgotPassword() {
   const { i18n } = useTranslation()
@@ -100,31 +99,25 @@ export default function ForgotPassword() {
   const general = fieldError('detail')
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-16 relative overflow-hidden">
-      <FontAwesomeIcon icon={faGear} className="absolute -top-16 -right-16 text-[260px] text-amber-500/5 animate-spin-slow" />
-      <FontAwesomeIcon icon={faGear} className="absolute -bottom-16 -left-16 text-[200px] text-amber-500/5 animate-spin-slow" style={{ animationDirection: 'reverse' }} />
-
-      <div className="w-full max-w-md animate-fade-up">
-        <div className="mb-6 text-center">
-          <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-2xl shadow-orange-700/30 mb-4 animate-float">
-            <FontAwesomeIcon icon={faScrewdriverWrench} className="text-white text-2xl" />
-          </div>
-          <h1 className="text-2xl font-black text-white">{isAr ? 'وهدان موتورز' : 'Wahdan Motors'}</h1>
-          <p className="text-slate-400 text-sm mt-1">{L.heading}</p>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-16 dark:bg-slate-950">
+      <div className="w-full max-w-md">
+        <div className="mb-8 flex justify-center">
+          <Link to="/" aria-label={isAr ? 'وهدان موتورز' : 'Wahdan Motors'}><BrandLogo size="lg" /></Link>
         </div>
 
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-8 shadow-2xl backdrop-blur-xl dark:bg-slate-900/60">
+        <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+          <h1 className="mb-2 text-2xl font-extrabold text-slate-950 dark:text-white">{L.heading}</h1>
           {state === 'done' ? (
             <div className="grid gap-4">
-              <h2 className="text-xl font-black text-white">{L.doneTitle}</h2>
-              <p className="text-sm text-slate-300">{L.doneLead}</p>
+              <h2 className="text-xl font-extrabold text-slate-950 dark:text-white">{L.doneTitle}</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{L.doneLead}</p>
               <RecoveryCodeBox
                 code={result.code}
                 L={{ title: L.codeTitle, copy: L.codeCopy, copied: L.codeCopied, warning: L.codeWarning }}
               />
               <Link
                 to="/admin"
-                className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-700 to-orange-800 py-3.5 text-base font-black text-white shadow-xl shadow-orange-700/30 transition-all hover:scale-[1.02]"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-signal-500 text-base font-bold text-white transition-colors hover:bg-signal-600"
               >
                 {L.toLogin}
                 <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} />
@@ -132,15 +125,15 @@ export default function ForgotPassword() {
             </div>
           ) : (
             <>
-              <p className="text-sm text-slate-300">{L.lead}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{L.lead}</p>
               <form onSubmit={submit} className="mt-5 space-y-5" noValidate>
                 <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-1.5">{L.username}</label>
+                  <label htmlFor="fp-username" className="block mb-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">{L.username}</label>
                   <div className="relative">
                     <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                       <FontAwesomeIcon icon={faUser} />
                     </span>
-                    <input
+                    <input id="fp-username"
                       type="text"
                       value={form.username}
                       onChange={set('username')}
@@ -150,19 +143,19 @@ export default function ForgotPassword() {
                     />
                   </div>
                   {fieldError('username').map((text) => (
-                    <p key={text} className="mt-1 text-sm text-red-400">
+                    <p key={text} className="mt-1 text-sm text-red-700 dark:text-red-400">
                       {text}
                     </p>
                   ))}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-1.5">{L.code}</label>
+                  <label htmlFor="fp-code" className="block mb-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">{L.code}</label>
                   <div className="relative">
                     <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                       <FontAwesomeIcon icon={faKey} />
                     </span>
-                    <input
+                    <input id="fp-code"
                       type="text"
                       value={form.code}
                       onChange={set('code')}
@@ -172,20 +165,20 @@ export default function ForgotPassword() {
                     />
                   </div>
                   {fieldError('code').map((text) => (
-                    <p key={text} className="mt-1 text-sm text-red-400">
+                    <p key={text} className="mt-1 text-sm text-red-700 dark:text-red-400">
                       {text}
                     </p>
                   ))}
-                  <p className="mt-1 text-xs text-slate-400">{L.codeHint}</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.codeHint}</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-1.5">{L.newPassword}</label>
+                  <label htmlFor="fp-new" className="block mb-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">{L.newPassword}</label>
                   <div className="relative">
                     <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                       <FontAwesomeIcon icon={faLock} />
                     </span>
-                    <input
+                    <input id="fp-new"
                       type={showPass ? 'text' : 'password'}
                       value={form.password}
                       onChange={set('password')}
@@ -195,7 +188,7 @@ export default function ForgotPassword() {
                     <button
                       type="button"
                       onClick={() => setShowPass(!showPass)}
-                      className="absolute end-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400 transition-colors"
+                      className="absolute end-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:text-slate-700 dark:hover:text-slate-200"
                       tabIndex={-1}
                       aria-label={L.newPassword}
                     >
@@ -203,15 +196,15 @@ export default function ForgotPassword() {
                     </button>
                   </div>
                   {fieldError('password').map((text) => (
-                    <p key={text} className="mt-1 text-sm text-red-400">
+                    <p key={text} className="mt-1 text-sm text-red-700 dark:text-red-400">
                       {text}
                     </p>
                   ))}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-1.5">{L.confirmPassword}</label>
-                  <input
+                  <label htmlFor="fp-confirm" className="block mb-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">{L.confirmPassword}</label>
+                  <input id="fp-confirm"
                     type={showPass ? 'text' : 'password'}
                     value={form.confirm_password}
                     onChange={set('confirm_password')}
@@ -220,10 +213,10 @@ export default function ForgotPassword() {
                   />
                 </div>
 
-                <p className="text-xs text-slate-400">{L.minLength.replace('{{n}}', '8')}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{L.minLength.replace('{{n}}', '8')}</p>
 
                 {general.map((text) => (
-                  <div key={text} className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-sm text-red-400">
+                  <div key={text} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
                     {text}
                   </div>
                 ))}
@@ -231,7 +224,7 @@ export default function ForgotPassword() {
                 <button
                   type="submit"
                   disabled={state === 'loading'}
-                  className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-700 to-orange-800 py-3.5 text-base font-black text-white shadow-xl shadow-orange-700/30 transition-all hover:scale-[1.02] hover:shadow-orange-700/50 disabled:opacity-60 disabled:cursor-not-allowed disabled:scale-100"
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-signal-500 text-base font-bold text-white transition-colors hover:bg-signal-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {state === 'loading' ? (
                     <>
@@ -247,13 +240,12 @@ export default function ForgotPassword() {
                 </button>
               </form>
 
-              <p className="mt-4 text-xs text-slate-400">{L.noCode}</p>
+              <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">{L.noCode}</p>
             </>
           )}
 
           <div className="mt-3 text-center">
-            <Link to="/admin" className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-400 transition-colors">
-              {isAr ? '← ' : '← '}
+            <Link to="/admin" className="inline-flex min-h-11 items-center text-sm font-semibold text-plate-700 hover:underline dark:text-band">
               {L.back}
             </Link>
           </div>

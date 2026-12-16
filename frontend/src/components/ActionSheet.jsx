@@ -34,6 +34,7 @@ export async function askConfirm(message, opts = {}) {
     fields: [],
     tone: opts.tone || (DANGER.test(String(message)) ? 'danger' : 'primary'),
     submitLabel: opts.confirmLabel || (ar ? 'تأكيد' : 'Confirm'),
+    cancelLabel: opts.cancelLabel,
     onSubmit: async () => true,
   })
   return res === true
@@ -53,7 +54,7 @@ export async function askText({ title, label, description, placeholder = '', opt
 }
 
 const inputClass =
-  'w-full rounded-xl border bg-white px-3 py-2.5 text-base outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 sm:text-sm dark:bg-slate-900 dark:text-white'
+  'w-full rounded-xl border bg-white px-3 py-2.5 text-base outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 sm:text-sm dark:bg-slate-900 dark:text-white'
 
 export default function SheetHost() {
   const [spec, setSpec] = useState(null)
@@ -133,6 +134,7 @@ export default function SheetHost() {
 
   return (
     <div
+      data-sheet-host
       className="no-print fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/55 sm:items-center sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) close(null)
@@ -152,7 +154,7 @@ export default function SheetHost() {
         style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 sm:hidden dark:bg-slate-700" aria-hidden="true" />
-        <h3 className="text-lg font-black text-slate-900 dark:text-white">{spec.title}</h3>
+        <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">{spec.title}</h3>
         {spec.description && <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{spec.description}</p>}
 
         {(spec.fields || []).length > 0 && (
@@ -204,7 +206,7 @@ export default function SheetHost() {
             type="button"
             disabled={busy}
             onClick={() => close(null)}
-            className="min-h-11 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="min-h-11 rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             {spec.cancelLabel || (ar ? 'إلغاء' : 'Cancel')}
           </button>
@@ -212,7 +214,7 @@ export default function SheetHost() {
             type="submit"
             disabled={busy}
             className={`min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-60 ${
-              danger ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-amber-500 text-slate-950 hover:bg-amber-600'
+              danger ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-signal-500 text-white hover:bg-signal-600'
             }`}
           >
             {busy ? '…' : spec.submitLabel || (ar ? 'تأكيد' : 'Confirm')}

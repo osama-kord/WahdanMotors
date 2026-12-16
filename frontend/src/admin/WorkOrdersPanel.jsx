@@ -7,20 +7,22 @@ import WorkOrderTasks from './WorkOrderTasks'
 import WorkOrderProfit from './WorkOrderProfit'
 import WorkOrderWarranty from './WorkOrderWarranty'
 import { useAddons } from './addons'
-import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 import { Num } from '../utils/bidi'
 import { fmtMoney } from '../utils/money'
+import { VehicleTag } from '../components/Plate'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 const STATUS_COLORS = {
   draft: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
   open: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  in_progress: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  waiting_parts: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
+  in_progress: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300',
+  waiting_parts: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
   done: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   delivered: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
   cancelled: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
@@ -29,7 +31,7 @@ const STATUS_COLORS = {
 const T = {
   ar: {
     title: 'أوامر الشغل',
-    subtitle: 'كل عربية داخلة الورشة ليها أمر شغل: الشكوى، الأجرة، قطع الغيار، والفاتورة.',
+    subtitle: 'كل عربية داخلة المركز ليها أمر شغل: الشكوى، الأجرة، قطع الغيار، والفاتورة.',
     newOrder: 'أمر شغل جديد',
     cancel: 'إلغاء',
     number: 'رقم الأمر',
@@ -60,7 +62,7 @@ const T = {
       delivered: 'تم التسليم',
       cancelled: 'ملغي',
     },
-    active: 'اللي في الورشة',
+    active: 'اللي في المركز',
     openOnly: 'المفتوحة فقط',
     save: 'حفظ',
     saving: 'بيتحفظ...',
@@ -167,7 +169,6 @@ const T = {
 export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const { i18n } = useTranslation()
   const L = T[i18n.language === 'ar' ? 'ar' : 'en']
-  const isAr = i18n.language === 'ar'
   const isArQ = i18n.language === 'ar'
   const { addons } = useAddons()
   const [orders, setOrders] = useState([])
@@ -376,7 +377,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             </div>
           </div>
 
-          <h4 className="mt-5 text-sm font-black">{L.items}</h4>
+          <h4 className="mt-5 text-sm font-extrabold">{L.items}</h4>
           <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
             <tbody>
               {selected.items.map((it) => (
@@ -399,10 +400,10 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             {addons.warranty && (
 <input className={`${inputClass} w-28`} type="number" min="0" aria-label="warranty-days" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={itemForm.warranty_days} onChange={(e) => setItemForm({ ...itemForm, warranty_days: e.target.value })} />
             )}
-            <button onClick={addItem} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addItem}</button>
+            <button onClick={addItem} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addItem}</button>
           </div>
 
-          <h4 className="mt-5 text-sm font-black">{L.parts}</h4>
+          <h4 className="mt-5 text-sm font-extrabold">{L.parts}</h4>
           <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
             <tbody>
               {selected.part_usages.map((u) => (
@@ -410,7 +411,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                   <td className="py-1.5">
                     {u.part_name}
                     {u.customer_supplied && (
-                      <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                      <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
                         {i18n.language === 'ar' ? 'من العميل' : 'Customer part'}
                       </span>
                     )}
@@ -448,7 +449,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             {partForm.supplied && (
               <input className={`${inputClass} w-28`} type="number" min="0" placeholder={i18n.language === 'ar' ? 'سعر التركيب' : 'Fitting price'} value={partForm.price || ''} onChange={(e) => setPartForm({ ...partForm, price: e.target.value })} />
             )}
-            <button onClick={addPart} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
+            <button onClick={addPart} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addPart}</button>
           </div>
 
           {addons.quotations && selected.quotation && (
@@ -485,55 +486,72 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black">{L.title}</h2>
+          <h2 className="text-xl font-extrabold">{L.title}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
         </div>
         <button
-          onClick={() => setShowForm((v) => !v)}
-          className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600"
+          onClick={() => setShowForm(true)}
+          className="rounded-lg bg-signal-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-signal-600"
         >
           {L.newOrder}
         </button>
       </div>
 
-      {showForm && (
-        <form onSubmit={createOrder} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:grid-cols-2">
-          <select className={inputClass} value={form.customer} onChange={(e) => pickCustomer(e.target.value)}>
-            <option value="">{L.pickCustomer}</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
-            ))}
-          </select>
-          <select className={inputClass} value={form.vehicle} onChange={(e) => setForm({ ...form, vehicle: e.target.value })}>
-            <option value="">{L.noVehicle}</option>
-            {customerVehicles.map((v) => (
-              <option key={v.id} value={v.id}>{v.label}</option>
-            ))}
-          </select>
-          <select aria-label={L.technician} className={inputClass} value={form.technician_ref} onChange={(e) => setForm({ ...form, technician_ref: e.target.value })}>
-            <option value="">{L.technician}</option>
-            {techList.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-          <input className={inputClass} type="number" placeholder={L.mileage} value={form.mileage_in} onChange={(e) => setForm({ ...form, mileage_in: e.target.value })} />
-          <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={L.complaint} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
-          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
-          <FormActions className="sm:col-span-2">
-            <button type="submit" disabled={saving} className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60">
+      <Drawer
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={L.newOrder}
+        onSubmit={createOrder}
+        footer={
+          <>
+            <button type="submit" disabled={saving} className={drawerBtn.primary}>
               {saving ? L.saving : L.save}
             </button>
-            <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">
+            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>
               {L.cancel}
             </button>
-          </FormActions>
-        </form>
-      )}
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={L.customer} required>
+            <select className={fieldClass} value={form.customer} onChange={(e) => pickCustomer(e.target.value)}>
+              <option value="">{L.pickCustomer}</option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label={L.vehicle}>
+            <select className={fieldClass} value={form.vehicle} onChange={(e) => setForm({ ...form, vehicle: e.target.value })}>
+              <option value="">{L.noVehicle}</option>
+              {customerVehicles.map((v) => (
+                <option key={v.id} value={v.id}>{v.label}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label={L.technician}>
+            <select className={fieldClass} value={form.technician_ref} onChange={(e) => setForm({ ...form, technician_ref: e.target.value })}>
+              <option value="">{isArQ ? 'لسه مش محدد' : 'Not assigned yet'}</option>
+              {techList.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <Field label={L.mileage} hint={isArQ ? 'العداد وقت دخول العربية' : 'Odometer when the car came in'}>
+            <input className={fieldClass} type="number" min="0" inputMode="numeric" value={form.mileage_in} onChange={(e) => setForm({ ...form, mileage_in: e.target.value })} />
+          </Field>
+          <Field label={L.complaint} hint={isArQ ? 'العميل بيشتكي من إيه، بكلامه' : 'What the customer reports, in their words'} className="sm:col-span-2">
+            <textarea className={fieldClass} rows={4} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
+          </Field>
+        </div>
+        {formError && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">{formError}</p>}
+      </Drawer>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {['active', 'open', 'all', 'in_progress', 'waiting_parts', 'done', 'delivered'].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+            className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-plate-700 text-white dark:bg-band dark:text-slate-950' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
           >
             {f === 'active' ? L.active : f === 'open' ? L.openOnly : f === 'all' ? L.none : (L.filters?.[f] || f)}
           </button>
@@ -546,14 +564,14 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
 
       <div className="mt-4 grid gap-2 lg:hidden">
         {orders.map((o) => (
-          <div key={o.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+          <div key={o.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="font-black">{o.number}</span>
+                <span className="font-extrabold">{o.number}</span>
                 <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <span className="font-semibold">{o.customer_name}</span>
                 <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
-                <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="inline-block whitespace-nowrap text-sm text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi>
+                <VehicleTag label={o.vehicle_label} plate={o.vehicle_plate} />
                 {o.technician && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({o.technician})</span>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -573,7 +591,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
         ))}
       </div>
 
-      <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+      <div className="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 lg:block dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
             <tr>
@@ -590,9 +608,9 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
             {orders.map((o) => (
               <Fragment key={o.id}>
                 <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
-                  <td className="px-3 py-3 font-black">{o.number}</td>
+                  <td className="px-3 py-3 font-extrabold">{o.number}</td>
                   <td className="px-3 py-3 font-semibold">{o.customer_name}</td>
-                  <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{o.vehicle_label || '—'}</bdi></td>
+                  <td className="px-3 py-3"><VehicleTag label={o.vehicle_label} plate={o.vehicle_plate} /></td>
                   <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{o.technician || '—'}</td>
                   <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[o.status] || ''}`}>{workOrderStatusText(o, i18n.language)}</span></td>
                   <td className="px-3 py-3 font-bold whitespace-nowrap"><Num>{fmtMoney(o.total)} EGP</Num></td>

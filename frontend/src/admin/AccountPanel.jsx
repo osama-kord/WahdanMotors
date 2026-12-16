@@ -9,7 +9,7 @@ import FormActions from '../components/FormActions'
 import { formatDate } from '../utils/dates'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 const T = {
   ar: {
@@ -109,7 +109,7 @@ function PasswordInput({ id, value, onChange, placeholder, autoComplete, label, 
         onClick={() => setShow(!show)}
         title={show ? L.hide : L.show}
         aria-label={show ? L.hide : L.show}
-        className="absolute end-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-amber-500"
+        className="absolute end-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-signal-500"
         tabIndex={-1}
       >
         <FontAwesomeIcon icon={show ? faEyeSlash : faEye} />
@@ -220,7 +220,7 @@ export default function AccountPanel() {
     return <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.loading}</p>
   if (state === 'error')
     return (
-      <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+      <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
         <p>{L.loadError}</p>
         <button onClick={load} className="mt-3 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white">
           {L.retry}
@@ -235,9 +235,9 @@ export default function AccountPanel() {
     <div className="max-w-3xl lg:max-w-none">
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
 
-      <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
+      <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800 bg-white dark:bg-slate-900">
         <span className="font-bold text-slate-500 dark:text-slate-400">{L.currentAccount}:</span>
-        <span className="font-black">{account.username}</span>
+        <span className="font-extrabold">{account.username}</span>
       </div>
 
       {code && (
@@ -250,7 +250,7 @@ export default function AccountPanel() {
         </div>
       )}
 
-      <form onSubmit={submit} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800" noValidate>
+      <form onSubmit={submit} className="mt-4 grid gap-5 rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900" noValidate>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400" htmlFor="account-username">
@@ -345,16 +345,16 @@ export default function AccountPanel() {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
+            className="rounded-lg bg-signal-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-signal-600 disabled:opacity-60"
           >
             {saving ? L.saving : L.save}
           </button>
         </FormActions>
       </form>
 
-      <form onSubmit={issueCode} className="mt-4 grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800" noValidate>
+      <form onSubmit={issueCode} className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900" noValidate>
         <div>
-          <h3 className="font-black">{L.recoveryTitle}</h3>
+          <h3 className="font-extrabold">{L.recoveryTitle}</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{L.recoverySubtitle}</p>
           <p className="mt-2 text-sm font-semibold">
             {recovery?.has_code ? L.recoveryHas.replace('{{date}}', lastCode) : L.recoveryNone}
@@ -384,7 +384,7 @@ export default function AccountPanel() {
             <button
               type="submit"
               disabled={issuing}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
             >
               {issuing ? L.recoveryMaking : L.recoveryButton}
             </button>

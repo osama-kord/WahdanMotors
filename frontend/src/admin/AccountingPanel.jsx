@@ -11,9 +11,9 @@ import { Num } from '../utils/bidi'
 import { fmtMoney } from '../utils/money'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700'
-const primary = 'min-h-9 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900'
+const primary = 'min-h-9 rounded-xl bg-plate-700 px-4 text-xs font-bold text-white dark:bg-band dark:text-slate-950'
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const PSTATUS = { draft: ['مسودة', 'Draft'], received: ['اتستلمت', 'Received'], cancelled: ['ملغية', 'Cancelled'] }
 const n = fmtMoney
@@ -73,7 +73,7 @@ function Card({ label, value, tone }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
       <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{label}</p>
-      <p className={`mt-1 text-lg font-black ${tone || ''}`} dir="ltr">{n(value)}</p>
+      <p className={`mt-1 text-lg font-extrabold ${tone || ''}`} dir="ltr">{n(value)}</p>
     </div>
   )
 }
@@ -96,14 +96,14 @@ function ReportTab({ L, isAr }) {
     <div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs font-bold">{L.from}
-          <DateSelect className="mt-1 w-64" value={from} onChange={setFrom} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+          <DateSelect className="mt-1 w-72 max-w-full" value={from} onChange={setFrom} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
         <label className="text-xs font-bold">{L.to}
-          <DateSelect className="mt-1 w-64" value={to} onChange={setTo} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+          <DateSelect className="mt-1 w-72 max-w-full" value={to} onChange={setTo} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
         <div className="flex gap-1">
           {['day', 'month'].map((g) => (
-            <button key={g} onClick={() => setGran(g)} className={`${btn} ${gran === g ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : ''}`}>{L[g]}</button>
+            <button key={g} onClick={() => setGran(g)} className={`${btn} ${gran === g ? 'bg-plate-700 text-white dark:bg-band dark:text-slate-950' : ''}`}>{L[g]}</button>
           ))}
         </div>
       </div>
@@ -115,26 +115,26 @@ function ReportTab({ L, isAr }) {
             <Card label={L.revenue} value={d.revenue} />
             <Card label={L.invoiced} value={d.invoiced} />
             <Card label={L.collected} value={d.collected} tone="text-emerald-700" />
-            <Card label={`${L.receivables} (${L.overdueRec}: ${n(d.receivables_overdue)})`} value={d.receivables} tone="text-amber-700" />
+            <Card label={`${L.receivables} (${L.overdueRec}: ${n(d.receivables_overdue)})`} value={d.receivables} tone="text-signal-700" />
             <Card label={L.partsCost} value={d.parts_cost} />
             <Card label={L.expTotal} value={d.expenses_total} />
             <Card label={L.net} value={d.net_profit} tone={Number(d.net_profit) < 0 ? 'text-red-700' : 'text-emerald-700'} />
             <Card label={L.cashNet} value={d.cash_net} />
             <Card label={L.purchases} value={d.purchases_received} />
             <Card label={L.supPay} value={d.supplier_payments} />
-            <Card label={L.supOwed} value={d.supplier_balance_owed} tone="text-amber-700" />
+            <Card label={L.supOwed} value={d.supplier_balance_owed} tone="text-signal-700" />
             <Card label={L.gross} value={d.gross_profit} />
           </div>
           <div className="mt-5 grid gap-4 lg:grid-cols-2">
             <div>
-              <h4 className="text-sm font-black">{L.byMethod}</h4>
+              <h4 className="text-sm font-extrabold">{L.byMethod}</h4>
               <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
                 {d.collected_by_method.length === 0 && <li className="py-2 text-slate-500">{L.none}</li>}
                 {d.collected_by_method.map((x) => <li key={x.method} className="flex justify-between py-1.5"><span>{(m[x.method] || [x.label, x.label])[isAr ? 0 : 1]}</span><b dir="ltr">{n(x.amount)}</b></li>)}
               </ul>
             </div>
             <div>
-              <h4 className="text-sm font-black">{L.byCat}</h4>
+              <h4 className="text-sm font-extrabold">{L.byCat}</h4>
               <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
                 {d.expenses_by_category.length === 0 && <li className="py-2 text-slate-500">{L.none}</li>}
                 {d.expenses_by_category.map((x) => <li key={x.category} className="flex justify-between py-1.5"><span>{x.category}</span><b dir="ltr">{n(x.amount)}</b></li>)}
@@ -163,7 +163,7 @@ function ReportTab({ L, isAr }) {
               </tbody>
             </table>
           </div>
-          <h4 className="mt-5 text-sm font-black">{L.woProfit}</h4>
+          <h4 className="mt-5 text-sm font-extrabold">{L.woProfit}</h4>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[480px] text-xs">
               <thead>
@@ -255,12 +255,12 @@ function ExpensesTab({ L, isAr }) {
       </div>
       <div className="mt-5 flex flex-wrap items-end gap-2">
         <label className="text-xs font-bold">{L.from}
-          <DateSelect className="mt-1 w-64" value={from} onChange={setFrom} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+          <DateSelect className="mt-1 w-72 max-w-full" value={from} onChange={setFrom} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
         <label className="text-xs font-bold">{L.to}
-          <DateSelect className="mt-1 w-64" value={to} onChange={setTo} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
+          <DateSelect className="mt-1 w-72 max-w-full" value={to} onChange={setTo} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
-        <p className="text-sm font-black">{L.total}: <span dir="ltr">{n(total)}</span></p>
+        <p className="text-sm font-extrabold">{L.total}: <span dir="ltr">{n(total)}</span></p>
       </div>
       <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
         {list.length === 0 && <li className="py-3 text-slate-500">{L.none}</li>}
@@ -280,7 +280,7 @@ function ExpensesTab({ L, isAr }) {
           </li>
         ))}
       </ul>
-      <h4 className="mt-6 text-sm font-black">{L.cats}</h4>
+      <h4 className="mt-6 text-sm font-extrabold">{L.cats}</h4>
       <div className="mt-2 flex flex-wrap gap-2">
         {cats.map((c) => <span key={c.id} className={`rounded-full px-3 py-1 text-xs font-bold ${c.is_active ? 'bg-slate-100 dark:bg-slate-800' : 'bg-slate-100 text-slate-400 line-through dark:bg-slate-800'}`}>{c.name} ({c.expenses_count})</span>)}
       </div>
@@ -330,7 +330,7 @@ function SuppliersTab({ L, isAr }) {
   const supStatus = (s) => (PSTATUS[s] || [s, s])[isAr ? 0 : 1]
   return (
     <div>
-      <h4 className="text-sm font-black">{L.suppliersList}</h4>
+      <h4 className="text-sm font-extrabold">{L.suppliersList}</h4>
       <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
         {sups.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -345,7 +345,7 @@ function SuppliersTab({ L, isAr }) {
         <button className={btn} onClick={addSup}>{L.addSup}</button>
       </div>
 
-      <h4 className="mt-6 text-sm font-black">{L.newPurchase}</h4>
+      <h4 className="mt-6 text-sm font-extrabold">{L.newPurchase}</h4>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <select className={inputClass} value={pf.supplier} onChange={(e) => setPf({ ...pf, supplier: e.target.value })} aria-label={L.supplier}>
           <option value="">{L.pickSup}</option>
@@ -369,7 +369,7 @@ function SuppliersTab({ L, isAr }) {
         <button className={primary} onClick={createPurchase} disabled={!pf.supplier || pf.lines.length === 0}>{L.create}</button>
       </div>
 
-      <h4 className="mt-6 text-sm font-black">{L.purchasesList}</h4>
+      <h4 className="mt-6 text-sm font-extrabold">{L.purchasesList}</h4>
       <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
         {purchases.length === 0 && <li className="py-3 text-slate-500">{L.noPurch}</li>}
         {purchases.map((p) => (
@@ -383,7 +383,7 @@ function SuppliersTab({ L, isAr }) {
                 <table className="w-full">
                   <tbody>
                     {p.lines.map((l) => (
-                      <tr key={l.id}><td className="py-1">{l.part_name}</td><td>{l.quantity}</td><td dir="ltr">{n(l.unit_cost)}</td><td dir="ltr" className="font-bold">{n(l.total)}</td>{l.returned_qty > 0 && <td className="text-amber-700">{L.returned} {l.returned_qty}</td>}</tr>
+                      <tr key={l.id}><td className="py-1">{l.part_name}</td><td>{l.quantity}</td><td dir="ltr">{n(l.unit_cost)}</td><td dir="ltr" className="font-bold">{n(l.total)}</td>{l.returned_qty > 0 && <td className="text-signal-700">{L.returned} {l.returned_qty}</td>}</tr>
                     ))}
                   </tbody>
                 </table>
@@ -432,7 +432,7 @@ export default function AccountingPanel() {
       <p className="text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {tabs.map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} className={`${btn} ${tab === k ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : ''}`}>{label}</button>
+          <button key={k} onClick={() => setTab(k)} className={`${btn} ${tab === k ? 'bg-plate-700 text-white dark:bg-band dark:text-slate-950' : ''}`}>{label}</button>
         ))}
       </div>
       <div className="mt-4">

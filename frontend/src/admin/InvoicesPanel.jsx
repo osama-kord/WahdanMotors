@@ -2,17 +2,20 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAddons } from './addons'
 import api from '../api/client'
-import FormActions from '../components/FormActions'
+import ThermalReceipt from '../components/ThermalReceipt'
 import { askConfirm, openSheet } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { formatDate } from '../utils/dates'
 import { Num } from '../utils/bidi'
 import { fmtMoney } from '../utils/money'
+import { VehicleTag } from '../components/Plate'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 const T = {
   ar: {
@@ -76,6 +79,7 @@ const T = {
     required: 'العميل مطلوب',
     filters: { draft: 'مسودة', sent: 'مرسلة', paid: 'مدفوعة', void: 'ملغية' },
     print: 'عرض وطباعة',
+    receiptPrint: 'طباعة ريسيت',
     share: 'إرسال واتساب',
     shareMsg: 'فاتورة',
     shareMsgFrom: 'من وهدان موتورز',
@@ -144,6 +148,7 @@ const T = {
     required: 'Customer is required',
     filters: { draft: 'Draft', sent: 'Sent', paid: 'Paid', void: 'Void' },
     print: 'View & print',
+    receiptPrint: 'Print receipt',
     share: 'Send on WhatsApp',
     shareMsg: 'Invoice',
     shareMsgFrom: 'from Wahdan Motors',
@@ -176,6 +181,7 @@ export default function InvoicesPanel() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ customer: '', tax_rate: 14 })
   const [lineForm, setLineForm] = useState({ description: '', quantity: 1, unit_price: '' })
+  const [showReceipt, setShowReceipt] = useState(false)
 
   const load = useCallback(() => {
     setState('loading')
@@ -197,6 +203,7 @@ export default function InvoicesPanel() {
   }, [])
 
   const open = (inv) => {
+    setShowReceipt(false)
     if (selected?.id === inv.id) {
       setSelected(null)
       return
@@ -365,7 +372,7 @@ export default function InvoicesPanel() {
       selected?.id === inv.id && (
         <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
           <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700 dark:bg-slate-900 dark:text-slate-300">{L.help[selected.status]}</p>
-          <h4 className="text-sm font-black">{L.lines}</h4>
+          <h4 className="text-sm font-extrabold">{L.lines}</h4>
           <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
             <tbody>
               {selected.lines.map((l) => (
@@ -386,7 +393,7 @@ export default function InvoicesPanel() {
             <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
             <input className={`${inputClass} w-24`} type="number" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
             <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={lineForm.unit_price} onChange={(e) => setLineForm({ ...lineForm, unit_price: e.target.value })} />
-            <button onClick={addLine} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addLine}</button>
+            <button onClick={addLine} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addLine}</button>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
@@ -401,11 +408,14 @@ export default function InvoicesPanel() {
               {selected.status !== 'draft' && selected.status !== 'void' && Number(selected.balance) > 0 && (
                 <button onClick={pay} className="min-h-9 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.pay}</button>
               )}
+              {selected.status !== 'void' && (
+                <button onClick={() => setShowReceipt(true)} className="min-h-9 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.receiptPrint}</button>
+              )}
               {selected.status === 'draft' && (
-                <button onClick={() => setStatus('sent')} className="min-h-9 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
+                <button onClick={() => setStatus('sent')} className="min-h-9 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
               )}
               {selected.status === 'sent' && Number(selected.amount_paid) === 0 && (
-                <button onClick={() => setStatus('draft')} className="min-h-9 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.backToDraft}</button>
+                <button onClick={() => setStatus('draft')} className="min-h-9 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.backToDraft}</button>
               )}
               {(selected.status === 'draft' || selected.status === 'sent') && Number(selected.amount_paid) === 0 && (
                 <button onClick={voidInvoice} className="min-h-9 rounded-xl border border-red-300 px-4 py-2 text-xs font-bold text-red-700 dark:border-red-900 dark:text-red-400">{L.voidInv}</button>
@@ -414,7 +424,7 @@ export default function InvoicesPanel() {
           </div>
           {(selected.payments || []).length > 0 && (
             <div className="mt-4">
-              <h4 className="text-sm font-black">{L.paymentsTitle}</h4>
+              <h4 className="text-sm font-extrabold">{L.paymentsTitle}</h4>
               <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
                 {selected.payments.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -442,34 +452,47 @@ export default function InvoicesPanel() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black">{L.title}</h2>
+          <h2 className="text-xl font-extrabold">{L.title}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
         </div>
-        <button onClick={() => setShowForm((v) => !v)} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600">
+        <button onClick={() => setShowForm(true)} className="rounded-lg bg-signal-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-signal-600">
           {L.newInvoice}
         </button>
       </div>
 
-      {showForm && (
-        <form onSubmit={createInvoice} className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-          <select className={`${inputClass} sm:w-72`} value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
-            <option value="">{L.pickCustomer}</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
-            ))}
-          </select>
-          <input className={`${inputClass} w-28`} type="number" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} placeholder={L.tax} />
-          <FormActions className="w-full"><button type="submit" className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950">{L.save}</button>
-          <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700">{L.cancel}</button></FormActions>
-        </form>
-      )}
+      <Drawer
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={L.newInvoice}
+        onSubmit={createInvoice}
+        footer={
+          <>
+            <button type="submit" className={drawerBtn.primary}>{L.save}</button>
+            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>{L.cancel}</button>
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+          <Field label={L.customer} required>
+            <select className={fieldClass} value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
+              <option value="">{L.pickCustomer}</option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label={`${L.tax} (%)`} hint={isAr ? 'سيبها ٠ لو من غير ضريبة' : '0 for no tax'}>
+            <input className={fieldClass} type="number" min="0" max="100" step="0.01" inputMode="decimal" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} />
+          </Field>
+        </div>
+      </Drawer>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {['', 'draft', 'sent', 'paid', 'void'].map((f) => (
           <button
             key={f || 'all'}
             onClick={() => setFilter(f)}
-            className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+            className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold ${filter === f ? 'bg-plate-700 text-white dark:bg-band dark:text-slate-950' : 'border border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
           >
             {f ? (L.filters?.[f] || f) : L.all}
           </button>
@@ -481,15 +504,15 @@ export default function InvoicesPanel() {
 
       <div className="mt-4 grid gap-2 lg:hidden">
         {invoices.map((inv) => (
-          <div key={inv.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+          <div key={inv.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="font-black">{inv.number}</span>
+                <span className="font-extrabold">{inv.number}</span>
                 <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <span className="font-semibold">{inv.customer_name}</span>
                 {inv.work_order_number && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({inv.work_order_number})</span>}
                 {addons.quotations && inv.quotation_label && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">· {inv.quotation_label}</span>}
-                {inv.vehicle_label && <bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="ms-2 inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{inv.vehicle_label}</bdi>}
+                {inv.vehicle_label && <VehicleTag label={inv.vehicle_label} plate={inv.vehicle_plate} />}
                 <span aria-hidden="true" className="mx-2 text-xs text-slate-500 dark:text-slate-400">·</span><span className="inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{formatDate(inv.issued_at, isAr)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -525,7 +548,7 @@ export default function InvoicesPanel() {
         ))}
       </div>
 
-      <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+      <div className="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 lg:block dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
             <tr>
@@ -542,9 +565,9 @@ export default function InvoicesPanel() {
             {invoices.map((inv) => (
               <Fragment key={inv.id}>
                 <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
-                  <td className="px-3 py-3"><div className="whitespace-nowrap font-black">{inv.number}</div><span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{formatDate(inv.issued_at, isAr)}</span></td>
+                  <td className="px-3 py-3"><div className="whitespace-nowrap font-extrabold">{inv.number}</div><span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{formatDate(inv.issued_at, isAr)}</span></td>
                   <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{inv.work_order_number && <div className="text-xs text-slate-500 dark:text-slate-400">{inv.work_order_number}</div>}</td>
-                  <td className="px-3 py-3"><bdi dir={i18n.language === 'ar' ? 'rtl' : 'ltr'} className="whitespace-nowrap text-slate-600 dark:text-slate-300">{inv.vehicle_label || '—'}</bdi></td>
+                  <td className="px-3 py-3"><VehicleTag label={inv.vehicle_label} plate={inv.vehicle_plate} /></td>
                   <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{statusText(inv)}</span></td>
                   <td className="px-3 py-3 font-bold whitespace-nowrap"><Num>{fmtMoney(inv.total)} EGP</Num></td>
                   <td className="px-3 py-3 whitespace-nowrap">{!['draft', 'void'].includes(inv.status) && Number(inv.balance) > 0 ? <b className="text-red-700 dark:text-red-400"><Num>{fmtMoney(inv.balance)}</Num></b> : <span className="text-slate-500 dark:text-slate-400">—</span>}</td>
@@ -574,6 +597,8 @@ export default function InvoicesPanel() {
           </tbody>
         </table>
       </div>
+
+      {showReceipt && selected && <ThermalReceipt inv={selected} isAr={isAr} onClose={() => setShowReceipt(false)} />}
     </div>
   )
 }

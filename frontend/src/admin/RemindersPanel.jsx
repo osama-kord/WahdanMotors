@@ -94,7 +94,7 @@ export default function RemindersPanel() {
         {items.map((c) => (
           <div
             key={c.id}
-            className={`rounded-2xl border p-5 ${
+            className={`rounded-xl border p-5 ${
               c.overdue
                 ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950'
                 : 'border-yellow-300 bg-yellow-50 dark:border-yellow-900 dark:bg-yellow-950'

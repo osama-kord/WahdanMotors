@@ -4,13 +4,15 @@ import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { formatDate } from '../utils/dates'
 import { Num } from '../utils/bidi'
-import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 import { fmtMoney } from '../utils/money'
+import { VehicleTag } from '../components/Plate'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 const T = {
   ar: {
@@ -60,7 +62,7 @@ const T = {
     reject: 'مرفوض',
     reopen: 'تراجع',
     via: 'العميل وافق إزاي؟',
-    channels: { in_person: 'شخصيًا في الورشة', phone: 'تليفون', whatsapp: 'واتساب' },
+    channels: { in_person: 'شخصيًا في المركز', phone: 'تليفون', whatsapp: 'واتساب' },
     note: 'ملاحظة (اختياري)',
     decidedOn: 'بتاريخ',
     workOrder: 'أمر الشغل',
@@ -323,16 +325,16 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
         {q.status === 'superseded' && <p className="mb-3 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold dark:bg-slate-800">{L.oldVersion}</p>}
         <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300">
           <span>{L.customer}: <b>{q.customer_name}</b></span>
-          <span>{L.vehicle}: <b>{q.vehicle_label || '—'}</b></span>
+          <span className="inline-flex items-center gap-2">{L.vehicle}: <VehicleTag label={q.vehicle_label} plate={q.vehicle_plate} /></span>
           {q.work_order_number && (
-            <button onClick={() => onOpenWorkOrder?.(q.work_order)} className="font-bold text-orange-700 underline dark:text-amber-400">
+            <button onClick={() => onOpenWorkOrder?.(q.work_order)} className="font-bold text-plate-700 underline dark:text-signal-400">
               {L.workOrder}: {q.work_order_number}
             </button>
           )}
           {q.invoices.map((i) => <span key={i.id}>{L.invoice}: <b>{i.number}</b></span>)}
         </div>
 
-        <h4 className="mt-4 text-sm font-black">{L.lines}</h4>
+        <h4 className="mt-4 text-sm font-extrabold">{L.lines}</h4>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-sm">
             <tbody>
@@ -395,7 +397,7 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
               <input className={`${inputClass} sm:w-56`} placeholder={L.details} value={laborForm.details} onChange={(e) => setLaborForm({ ...laborForm, details: e.target.value })} />
               <input aria-label={L.qty} className={`${inputClass} w-24`} type="number" step="0.5" min="0" value={laborForm.quantity} onChange={(e) => setLaborForm({ ...laborForm, quantity: e.target.value })} />
               <input aria-label={L.price} className={`${inputClass} w-28`} type="number" min="0" placeholder={L.price} value={laborForm.unit_price} onChange={(e) => setLaborForm({ ...laborForm, unit_price: e.target.value })} />
-              <button onClick={addLabor} className="min-h-10 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addLabor}</button>
+              <button onClick={addLabor} className="min-h-10 rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addLabor}</button>
             </div>
             <div className="flex flex-wrap gap-2">
               <select aria-label={L.pickPart} className={`${inputClass} sm:w-72`} value={partForm.part} onChange={(e) => setPartForm({ ...partForm, part: e.target.value })}>
@@ -404,7 +406,7 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
               </select>
               <input aria-label={L.qty} className={`${inputClass} w-24`} type="number" min="1" value={partForm.quantity} onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })} />
               <input aria-label={L.price} className={`${inputClass} w-28`} type="number" min="0" placeholder={L.price} value={partForm.unit_price} onChange={(e) => setPartForm({ ...partForm, unit_price: e.target.value })} />
-              <button onClick={addPart} className="min-h-10 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.addPart}</button>
+              <button onClick={addPart} className="min-h-10 rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addPart}</button>
             </div>
           </div>
         ) : (
@@ -423,9 +425,9 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
             {q.status !== 'draft' && q.status !== 'superseded' && (
               <>
                 <button onClick={() => share(q)} className="min-h-10 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white">{L.whatsapp}</button>
-                <button onClick={() => copy(q)} className="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.copyLink}</button>
-                {q.unapplied_approved > 0 && <button onClick={apply} className="min-h-10 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950">{L.apply} ({q.unapplied_approved})</button>}
-                <button onClick={revise} className="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.revise}</button>
+                <button onClick={() => copy(q)} className="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.copyLink}</button>
+                {q.unapplied_approved > 0 && <button onClick={apply} className="min-h-10 rounded-lg bg-signal-500 px-4 py-2 text-xs font-bold text-white">{L.apply} ({q.unapplied_approved})</button>}
+                <button onClick={revise} className="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.revise}</button>
               </>
             )}
             {draft && <button onClick={remove} className="min-h-10 rounded-xl border border-red-300 px-4 py-2 text-xs font-bold text-red-700 dark:text-red-400">{L.delete}</button>}
@@ -441,30 +443,46 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
     <div className="mt-6">
       <p className="text-sm text-slate-600 dark:text-slate-300">{L.subtitle}</p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button onClick={() => setFilter('')} className={`min-h-10 rounded-lg px-3 text-xs font-bold ${!filter ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 dark:border-slate-700'}`}>{L.all}</button>
+        <button onClick={() => setFilter('')} className={`min-h-10 rounded-lg px-3 text-xs font-bold ${!filter ? 'bg-plate-700 text-white dark:bg-band dark:text-slate-950' : 'border border-slate-300 dark:border-slate-700'}`}>{L.all}</button>
         {filters.map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={`min-h-10 rounded-lg px-3 text-xs font-bold ${filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-300 dark:border-slate-700'}`}>{L.statuses[f]}</button>
+          <button key={f} onClick={() => setFilter(f)} className={`min-h-10 rounded-lg px-3 text-xs font-bold ${filter === f ? 'bg-plate-700 text-white dark:bg-band dark:text-slate-950' : 'border border-slate-300 dark:border-slate-700'}`}>{L.statuses[f]}</button>
         ))}
         <label className="flex min-h-10 items-center gap-1 text-xs font-semibold">
           <input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} /> {L.showOld}
         </label>
-        <button onClick={() => { setShowForm(!showForm); setNotice('') }} className="min-h-10 rounded-xl bg-amber-500 px-4 text-xs font-bold text-slate-950 hover:bg-amber-600 ms-auto">{L.newQuote}</button>
+        <button onClick={() => { setShowForm(true); setNotice('') }} className="min-h-10 rounded-lg bg-signal-500 px-4 text-xs font-bold text-white hover:bg-signal-600 ms-auto">{L.newQuote}</button>
       </div>
 
-      {showForm && (
-        <form onSubmit={createQuote} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-          <select aria-label={L.customer} className={`${inputClass} sm:w-64`} value={form.customer} onChange={(e) => setForm({ customer: e.target.value, vehicle: '' })}>
-            <option value="">{L.pickCustomer}</option>
-            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select aria-label={L.vehicle} className={`${inputClass} sm:w-64`} value={form.vehicle} onChange={(e) => setForm({ ...form, vehicle: e.target.value })}>
-            <option value="">{L.noVehicle}</option>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-          </select>
-          <FormActions className="w-full"><button type="submit" className="min-h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{L.create}</button>
-          <button type="button" onClick={() => setShowForm(false)} className="min-h-10 rounded-xl border border-slate-300 px-4 text-xs font-bold dark:border-slate-700">{L.cancel}</button></FormActions>
-        </form>
-      )}
+      <Drawer
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={L.newQuote}
+        onSubmit={createQuote}
+        footer={
+          <>
+            <button type="submit" className={drawerBtn.primary}>{L.create}</button>
+            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>{L.cancel}</button>
+          </>
+        }
+      >
+        <div className="grid gap-4">
+          <Field label={L.customer} required>
+            <select className={fieldClass} value={form.customer} onChange={(e) => setForm({ customer: e.target.value, vehicle: '' })}>
+              <option value="">{L.pickCustomer}</option>
+              {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </Field>
+          <Field label={L.vehicle}>
+            <select className={fieldClass} value={form.vehicle} onChange={(e) => setForm({ ...form, vehicle: e.target.value })}>
+              <option value="">{L.noVehicle}</option>
+              {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+            </select>
+          </Field>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {isAr ? 'بعد الإنشاء هتضيف البنود (أجرة وقطع غيار) وتبعت اللينك للعميل يوافق عليها.' : 'After creating it you add the lines (labour and parts) and send the link for the customer to approve.'}
+          </p>
+        </div>
+      </Drawer>
 
       {state === 'loading' && <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">...</p>}
       {state === 'error' && <p className="mt-6 text-sm text-red-700 dark:text-red-400">{L.error}</p>}
@@ -472,10 +490,10 @@ export default function QuotationsPanel({ onOpenWorkOrder }) {
 
       <div className="mt-4 grid gap-3">
         {quotes.map((q) => (
-          <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div key={q.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <button onClick={() => open(q)} className="flex w-full flex-wrap items-center justify-between gap-2 text-start">
-              <span className="font-black">{q.label}</span>
-              <span className="text-sm text-slate-600 dark:text-slate-300">{q.customer_name}{q.vehicle_label ? ` · ${q.vehicle_label}` : ''}</span>
+              <span className="font-extrabold">{q.label}</span>
+              <span className="inline-flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">{q.customer_name}{q.vehicle_label && <VehicleTag label={q.vehicle_label} plate={q.vehicle_plate} />}</span>
               <span className="text-sm font-bold"><Num>{fmt(q.total)} EGP</Num></span>
               <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${STATUS_COLORS[q.status]}`}>{L.statuses[q.status]}</span>
             </button>

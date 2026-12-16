@@ -2,12 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
+import { prepareImage } from '../utils/imageUpload'
 import { showToast } from '../components/Toast'
-import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
-
-const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const emptyForm = {
   kind: 'photo',
@@ -75,7 +74,7 @@ export default function GalleryPanel() {
       is_active: item.is_active,
       sort_order: item.sort_order,
     })
-    setImagePreview(item.thumb_url || item.url || null)
+    setImagePreview(item.image || item.thumb_url || item.url || null)
     setEditingId(item.id)
     setFormError('')
     setShowForm(true)
@@ -101,7 +100,7 @@ export default function GalleryPanel() {
     fd.append('video_url', form.video_url || '')
     fd.append('is_active', form.is_active)
     if (form.sort_order !== '' && form.sort_order != null) fd.append('sort_order', form.sort_order)
-    if (form.image) fd.append('image', form.image)
+    if (form.image) fd.append('image', await prepareImage(form.image))
 
     try {
       if (editingId) {
@@ -154,26 +153,32 @@ export default function GalleryPanel() {
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
+          className="rounded-lg bg-signal-500 px-5 py-2 text-sm font-bold text-white hover:bg-signal-600"
         >
           {t('gallery.add')}
         </button>
       </div>
 
-      {showForm && (
-        <form
-          onSubmit={submit}
-          className="mb-6 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900"
-        >
-          <h3 className="font-bold sm:col-span-2">
-            {editingId ? t('gallery.editTitle') : t('gallery.addTitle')}
-          </h3>
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {t('gallery.type')}
-            </label>
+      <Drawer
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editingId ? t('gallery.editTitle') : t('gallery.addTitle')}
+        onSubmit={submit}
+        footer={
+          <>
+            <button type="submit" disabled={saving} className={drawerBtn.primary}>
+              {saving ? t('gallery.saving') : t('gallery.save')}
+            </button>
+            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>
+              {t('gallery.cancel')}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('gallery.type')} className="sm:col-span-2">
             <select
-              className={inputClass}
+              className={fieldClass}
               value={form.kind}
               onChange={(e) => {
                 setForm({ ...form, kind: e.target.value })
@@ -183,79 +188,46 @@ export default function GalleryPanel() {
               <option value="photo">{t('gallery.photo')}</option>
               <option value="video">{t('gallery.video')}</option>
             </select>
-          </div>
-          <input
-            className={inputClass}
-            placeholder={t('gallery.titleAr')}
-            value={form.title_ar}
-            onChange={set('title_ar')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('gallery.titleEn')}
-            value={form.title_en}
-            onChange={set('title_en')}
-          />
+          </Field>
+          <Field label={t('gallery.titleAr')}>
+            <input className={fieldClass} value={form.title_ar} onChange={set('title_ar')} />
+          </Field>
+          <Field label={t('gallery.titleEn')}>
+            <input className={fieldClass} dir="ltr" value={form.title_en} onChange={set('title_en')} />
+          </Field>
           {form.kind === 'photo' ? (
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {t('gallery.uploadImage')}
-              </label>
+            <Field label={t('gallery.uploadImage')} hint={isAr ? 'أي صورة: هتتحول WebP وتتصغر تلقائيًا قبل الرفع' : 'Any photo: converted to WebP and resized before upload'} className="sm:col-span-2">
               <input
                 type="file"
                 accept="image/*"
                 onChange={handleImageChange}
-                className="block w-full text-sm text-slate-600 dark:text-slate-300"
+                className="block w-full rounded-lg border border-dashed border-slate-300 p-3 text-sm text-slate-600 file:me-3 file:rounded-md file:border-0 file:bg-plate-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white dark:border-slate-700 dark:text-slate-300"
               />
               {imagePreview && (
                 <img
                   src={imagePreview}
-                  alt="preview"
-                  className="mt-3 rounded-lg border border-slate-200 w-32 h-32 object-cover dark:border-slate-700"
+                  alt={isAr ? 'معاينة الصورة' : 'Image preview'}
+                  className="mt-2 h-32 w-32 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
                 />
               )}
-            </div>
+            </Field>
           ) : (
-            <input
-              className={inputClass}
-              placeholder={t('gallery.youtubeUrl')}
-              value={form.video_url}
-              onChange={set('video_url')}
-            />
+            <Field label={t('gallery.youtubeUrl')} hint={isAr ? 'انسخ لينك الفيديو من يوتيوب' : 'Paste the YouTube link'} className="sm:col-span-2">
+              <input className={fieldClass} dir="ltr" inputMode="url" placeholder="https://youtube.com/watch?v=…" value={form.video_url} onChange={set('video_url')} />
+            </Field>
           )}
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {t('gallery.active')}
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
-              />
-              {t('gallery.showOnSite')}
-            </label>
-          </div>
-          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
-          <FormActions className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
-            >
-              {saving ? t('gallery.saving') : t('gallery.save')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-xl border border-slate-300 px-6 py-2 text-sm font-semibold dark:border-slate-700"
-            >
-              {t('gallery.cancel')}
-            </button>
-          </FormActions>
-        </form>
-      )}
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 sm:col-span-2 dark:border-slate-700">
+            <input
+              type="checkbox"
+              checked={form.is_active}
+              onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+              className="h-5 w-5 rounded border-slate-300 text-plate-700 focus:ring-plate-500 dark:border-slate-700"
+            />
+            <span className="text-sm font-semibold">{t('gallery.showOnSite')}</span>
+          </label>
+        </div>
+        {formError && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">{formError}</p>}
+      </Drawer>
 
       {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
       {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
@@ -264,7 +236,7 @@ export default function GalleryPanel() {
       )}
 
       {listState === 'ready' && items.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
@@ -285,20 +257,20 @@ export default function GalleryPanel() {
                     <span className={`rounded-full px-2 py-0.5 text-xs ${
                       item.kind === 'photo'
                         ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        : 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-200'
+                        : 'bg-signal-100 text-signal-700 dark:bg-signal-900 dark:text-signal-200'
                     }`}>
                       {item.kind === 'photo' ? t('gallery.photo') : t('gallery.video')}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    {item.kind === 'photo' && item.url ? (
+                    {item.kind === 'photo' && (item.image || item.url) ? (
                       <img
-                        src={item.thumb_url || item.url}
+                        src={item.image || item.thumb_url || item.url}
                         alt="preview"
                         className="h-12 w-16 rounded object-cover"
                       />
                     ) : item.kind === 'video' ? (
-                      <span className="text-xs text-orange-700 dark:text-amber-400">YouTube</span>
+                      <span className="text-xs text-plate-700 dark:text-signal-400">YouTube</span>
                     ) : (
                       <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
                     )}
@@ -309,7 +281,7 @@ export default function GalleryPanel() {
                         type="checkbox"
                         checked={item.is_active}
                         onChange={() => toggleActive(item)}
-                        className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
+                        className="rounded border-slate-300 text-plate-700 focus:ring-plate-500 dark:border-slate-700"
                       />
                       {item.is_active ? t('gallery.yes') : t('gallery.no')}
                     </label>
