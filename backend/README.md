@@ -22,7 +22,9 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open http://127.0.0.1:5173 — Vite proxies `/api` and `/uploads` to Laravel.
 
-Admin login (seeded): username `admin` / password `admin1234`, role `admin`.
+Admin login (seeded): username `admin`, role `admin`. The first `db:seed` takes the
+password from `ADMIN_INITIAL_PASSWORD` in `.env`; if that is empty it generates a random
+one and prints it once in the terminal — save it, then change it from the account page.
 Self-registered users get role `staff` (bookings/customers/reminders/favorites only;
 services/gallery/locations are admin-only). Re-seeding never resets the admin password.
 
@@ -47,6 +49,28 @@ cd ../backend && php artisan serve --host=127.0.0.1 --port=8001   # http://127.0
 Uploaded gallery images are stored in `public/uploads/gallery/` (disk `uploads`,
 no `storage:link` needed). SQLite file: `database/database.sqlite`, ensure writable.
 
+## Deploying to production
+
+1. `cp .env.example .env`, then `php artisan key:generate`. Keep `APP_ENV=production`,
+   `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true` (site must be on HTTPS) and set
+   `APP_URL` to the real domain (used for canonical links, `sitemap.xml`, shared links).
+2. `composer install --no-dev --optimize-autoloader`
+3. `touch database/database.sqlite` (make `database/`, `storage/`, `bootstrap/cache/`
+   and `public/uploads/` writable by the web server), then
+   `php artisan migrate --force --seed` (set `ADMIN_INITIAL_PASSWORD` first, or copy the
+   printed one).
+4. `cd ../frontend && npm ci && npm run build` — keep `frontend/dist` next to `backend/`.
+   Laravel serves the SPA and injects per-page SEO tags, `robots.txt` and `sitemap.xml`;
+   don't copy `dist/index.html` into `public/`, or the web server would serve it raw and
+   skip the SEO tags.
+5. `php artisan config:cache && php artisan route:cache && php artisan view:cache`
+6. Point the web root at `backend/public`. Set real SMTP (`MAIL_*`) for password resets
+   and replace the placeholder location/phone from the admin panel → الموقع.
+7. Back up `database/database.sqlite` and `public/uploads/` regularly.
+
+Login is limited to 5 tries/minute per username and IP, public bookings to 5/minute and
+20/hour per IP.
+
 ## WhatsApp
 
 - Set `CALLMEBOT_APIKEY` (+ `CALLMEBOT_PHONE`) in `.env` for owner notifications
@@ -57,5 +81,5 @@ no `storage:link` needed). SQLite file: `database/database.sqlite`, ensure writa
 ## Tests
 
 ```powershell
-php artisan test   # contract tests: tests/Feature/ApiContractTest.php
+php artisan test   # API contract, add-ons, SEO and list query-count tests in tests/Feature/
 ```

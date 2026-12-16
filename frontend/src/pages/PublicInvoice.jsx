@@ -4,6 +4,7 @@ import axios from 'axios'
 import { Ltr } from '../utils/bidi'
 import { formatDate } from '../utils/dates'
 import { fmtMoney } from '../utils/money'
+import { VehicleTag } from '../components/Plate'
 
 const money = fmtMoney
 
@@ -38,15 +39,15 @@ export default function PublicInvoice() {
   if (state === 'error')
     return (
       <div className="mx-auto max-w-2xl px-4 py-20 text-center">
-        <h1 className="text-2xl font-black text-slate-800 dark:text-white">{error}</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">اتأكد من اللينك اللي وصلك، أو كلّم الورشة.</p>
+        <h1 className="text-2xl font-extrabold text-slate-800 dark:text-white">{error}</h1>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">اتأكد من اللينك اللي وصلك، أو كلّم المركز.</p>
       </div>
     )
 
   const due = Number(inv.balance) > 0
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div dir="rtl" className="mx-auto max-w-3xl px-4 py-8">
       <style>{`
         @media print {
           .no-print { display: none !important; }
@@ -57,13 +58,13 @@ export default function PublicInvoice() {
       `}</style>
 
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Link to="/" className="text-sm font-bold text-slate-500 hover:text-orange-700 dark:text-amber-400">
+        <Link to="/" className="text-sm font-bold text-slate-500 hover:text-plate-700 dark:text-signal-400">
           وهدان موتورز
         </Link>
         <div className="flex gap-2">
           <button
             onClick={() => window.print()}
-            className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
+            className="rounded-lg bg-signal-500 px-4 py-2 text-sm font-bold text-white hover:bg-signal-600"
           >
             طباعة / حفظ PDF
           </button>
@@ -73,8 +74,8 @@ export default function PublicInvoice() {
       <article className="sheet rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
           <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white">وهدان موتورز</h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">ورشة صيانة سيارات</p>
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">وهدان موتورز</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">مركز صيانة سيارات</p>
           </div>
           <div className="text-start sm:text-end">
             <p className="text-sm font-bold text-slate-900 dark:text-white">فاتورة <Ltr>{inv.number}</Ltr></p>
@@ -97,7 +98,7 @@ export default function PublicInvoice() {
           </div>
           <div>
             <p className="text-xs font-bold text-slate-500 dark:text-slate-400">العربية</p>
-            <p className="text-base font-bold text-slate-900 dark:text-white">{inv.vehicle_label || '—'}</p>
+            <p className="mt-1 text-base font-bold text-slate-900 dark:text-white"><VehicleTag label={inv.vehicle_label} plate={inv.vehicle_plate} size="sm" /></p>
           </div>
         </section>
 
@@ -114,7 +115,7 @@ export default function PublicInvoice() {
             <tbody>
               {inv.lines.map((line, idx) => (
                 <tr key={idx} className="border-b border-slate-100 dark:border-slate-800">
-                  <td className="py-2 text-slate-800 dark:text-slate-200">{line.description}</td>
+                  <td className="py-2 text-start text-slate-800 dark:text-slate-200">{line.description}</td>
                   <td className="py-2 text-center text-slate-600 dark:text-slate-300">{Number(line.quantity)}</td>
                   <td className="py-2 text-end text-slate-600 dark:text-slate-300">{money(line.unit_price)}</td>
                   <td className="py-2 text-end font-bold text-slate-900 dark:text-white">{money(line.total)}</td>
@@ -148,7 +149,7 @@ export default function PublicInvoice() {
               <span><Ltr>-{money(inv.discount)}</Ltr></span>
             </div>
           )}
-          <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-black text-slate-900 dark:border-slate-800 dark:text-white">
+          <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-extrabold text-slate-900 dark:border-slate-800 dark:text-white">
             <span>الإجمالي</span>
             <span><Ltr>{money(inv.total)} EGP</Ltr></span>
           </div>
@@ -163,7 +164,7 @@ export default function PublicInvoice() {
         </section>
 
         {inv.notes && (
-          <section className="mt-6 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <section className="mt-6 rounded-xl bg-slate-50 p-3 text-start text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             {inv.notes}
           </section>
         )}

@@ -84,7 +84,7 @@ class AuthController extends Controller
         return response()->json([
             'detail' => UiLang::tr(
                 $request,
-                'التسجيل العام مقفول. الحسابات بتتعمل من إدارة الورشة فقط.',
+                'التسجيل العام مقفول. الحسابات بتتعمل من إدارة المركز فقط.',
                 'Public signup is closed. Accounts are created from the workshop dashboard only.'
             ),
         ], 403);

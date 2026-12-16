@@ -10,7 +10,7 @@ class PartUsage extends Model
 {
     protected $fillable = [
         'work_order_id', 'part_id', 'quantity', 'unit_price', 'returned_at',
-        'warranty_days', 'customer_supplied', 'unit_cost',
+        'warranty_days', 'customer_supplied', 'unit_cost', 'quotation_line_id',
     ];
 
     protected $casts = [
@@ -65,6 +65,11 @@ class PartUsage extends Model
     public function part(): BelongsTo
     {
         return $this->belongsTo(Part::class);
+    }
+
+    public function quotationLine(): BelongsTo
+    {
+        return $this->belongsTo(QuotationLine::class);
     }
 
     public function getTotalAttribute(): string

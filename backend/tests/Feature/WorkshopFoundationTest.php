@@ -9,6 +9,8 @@ use App\Models\SiteContent;
 use App\Models\User;
 use App\Models\WorkshopSettings;
 use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -167,6 +169,35 @@ class WorkshopFoundationTest extends TestCase
             ->assertJsonPath('detail', 'تاريخ غير صحيح');
     }
 
+    public function test_next_available_slot_skips_past_full_and_closed(): void
+    {
+        // الاثنين 11:30 بتوقيت القاهرة: مواعيد النهارده كلها عدّت
+        Carbon::setTestNow(Carbon::parse('2026-12-14 11:30', 'Africa/Cairo'));
+        try {
+            // الثلاثاء (1) إجازة، فأقرب يوم الأربعاء
+            $settings = $this->setHours(closedDays: [1], open: '09:00', close: '12:00');
+            $settings->max_per_slot = 1;
+            $settings->save();
+            $service = $this->makeService();
+            Booking::create([
+                'service_id' => $service->id, 'customer_name' => 'محجوز', 'phone' => '01001234567',
+                'car_type' => 'Kia', 'car_model' => 'Rio', 'plate_number' => '', 'notes' => '',
+                'preferred_date' => '2026-12-16', 'preferred_time' => '09:00', 'status' => 'confirmed',
+            ]);
+
+            $this->getJson('/api/availability/next/')
+                ->assertOk()
+                ->assertJsonPath('next.date', '2026-12-16')
+                ->assertJsonPath('next.time', '10:00');
+
+            // كل الأيام إجازة: مفيش ميعاد
+            $this->setHours(closedDays: [0, 1, 2, 3, 4, 5, 6]);
+            $this->getJson('/api/availability/next/')->assertOk()->assertJsonPath('next', null);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_booking_rejected_on_closed_day_and_full_slot(): void
     {
         $service = $this->makeService();
@@ -175,7 +206,7 @@ class WorkshopFoundationTest extends TestCase
 
         $this->postJson('/api/bookings/', $this->bookingPayload($service, $sunday, '10:00'))
             ->assertStatus(400)
-            ->assertJsonPath('preferred_time.0', 'الورشة مغلقة في اليوم ده، اختار يوم تاني');
+            ->assertJsonPath('preferred_time.0', 'المركز مقفول في اليوم ده، اختار يوم تاني');
 
         // ميعاد مليان: max_per_slot = 1
         $monday = $this->nextWeekday(1);
@@ -403,6 +434,70 @@ class WorkshopFoundationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('published', true)
             ->assertJsonPath('content.hero_title_ar', 'سيارتك تستاهل');
+    }
+
+    public function test_landing_sections_start_empty_and_are_validated(): void
+    {
+        Storage::fake('uploads');
+        $admin = $this->makeUser('admin', 'landingadmin');
+        $staff = $this->makeUser('staff', 'landingstaff');
+
+        // فاضية في الأول، فالأقسام مبتظهرش في الرئيسية
+        $this->getJson('/api/site-info/')->assertOk()
+            ->assertJsonPath('content.stats', [])
+            ->assertJsonPath('content.testimonials', [])
+            ->assertJsonPath('content.brands', [])
+            ->assertJsonPath('content.faqs', [])
+            ->assertJsonPath('content.reviews_url', '')
+            ->assertJsonPath('content.spotlight_image', null);
+
+        $patch = fn (array $body) => $this->actingAs($admin)->patchJson('/api/admin/site-content/', $body);
+
+        $patch(['stats' => [['value' => 'كتير', 'suffix' => '+', 'label_ar' => 'سنة خبرة', 'label_en' => '']]])
+            ->assertStatus(400)->assertJsonPath('stats.0', 'الأرقام: الرقم لازم يكون رقم بس (زي 15 أو 4.8)');
+        $patch(['stats' => [['value' => '', 'suffix' => '', 'label_ar' => 'سنة خبرة', 'label_en' => '']]])
+            ->assertStatus(400);
+        $patch(['testimonials' => [['name' => 'أحمد', 'car' => '', 'rating' => '7', 'text_ar' => 'ممتاز', 'text_en' => '']]])
+            ->assertStatus(400)->assertJsonPath('testimonials.0', 'آراء العملاء: التقييم من 1 لـ 5 نجوم');
+        $patch(['testimonials' => [['name' => '', 'car' => '', 'rating' => '5', 'text_ar' => 'ممتاز', 'text_en' => '']]])
+            ->assertStatus(400);
+        $patch(['brands' => [['name' => '']], 'faqs' => []])->assertOk()->assertJsonCount(0, 'brands');
+        $patch(['faqs' => [['q_ar' => 'فيه ضمان؟', 'q_en' => '', 'a_ar' => '', 'a_en' => '']]])
+            ->assertStatus(400);
+
+        foreach (['javascript:alert(1)', 'https://evil.com/google.com', 'https://google.com.evil.com/x', 'https://google.ev.il/'] as $bad) {
+            $patch(['reviews_url' => $bad])->assertStatus(400);
+        }
+
+        $patch([
+            'stats' => [['value' => '4.8', 'suffix' => '', 'label_ar' => 'تقييم جوجل', 'label_en' => 'Google rating']],
+            'testimonials' => [['name' => 'محمد', 'car' => 'هيونداي فيرنا', 'rating' => '5', 'text_ar' => 'شغل نضيف', 'text_en' => '']],
+            'brands' => [['name' => 'Toyota'], ['name' => 'هيونداي']],
+            'faqs' => [['q_ar' => 'فيه ضمان؟', 'q_en' => '', 'a_ar' => 'أيوه على قطع الغيار', 'a_en' => '']],
+            'reviews_url' => 'https://maps.app.goo.gl/abc123',
+        ])->assertOk()->assertJsonPath('stats.0.value', '4.8');
+        $patch(['reviews_url' => 'https://www.google.com.eg/maps/place/x'])->assertOk();
+
+        $this->getJson('/api/site-info/')->assertOk()
+            ->assertJsonPath('content.testimonials.0.name', 'محمد')
+            ->assertJsonPath('content.brands.1.name', 'هيونداي')
+            ->assertJsonPath('content.faqs.0.a_ar', 'أيوه على قطع الغيار')
+            ->assertJsonPath('content.reviews_url', 'https://www.google.com.eg/maps/place/x');
+
+        // صورة قسم الفحص: المدير بس، وبتترفع وتتمسح
+        $this->actingAs($staff)->post('/api/admin/site-content/spotlight-image/',
+            ['image' => UploadedFile::fake()->image('x.jpg')], ['Accept' => 'application/json'])->assertStatus(403);
+        $this->actingAs($admin)->post('/api/admin/site-content/spotlight-image/',
+            ['image' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertStatus(400);
+        $res = $this->actingAs($admin)->post('/api/admin/site-content/spotlight-image/',
+            ['image' => UploadedFile::fake()->image('inside.jpg', 800, 600)], ['Accept' => 'application/json'])->assertOk();
+        $path = substr($res->json('spotlight_image'), strlen('/uploads/'));
+        Storage::disk('uploads')->assertExists($path);
+        $this->getJson('/api/site-info/')->assertJsonPath('content.spotlight_image', '/uploads/'.$path);
+
+        $this->actingAs($admin)->deleteJson('/api/admin/site-content/spotlight-image/')
+            ->assertOk()->assertJsonPath('spotlight_image', null);
+        Storage::disk('uploads')->assertMissing($path);
     }
 
     // ===== audit log =====

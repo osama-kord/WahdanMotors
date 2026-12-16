@@ -14,9 +14,12 @@ import DateSelect from '../components/DateSelect'
 import { formatDate, dateSelectLabels } from '../utils/dates'
 import { Num } from '../utils/bidi'
 import { fmtMoney } from '../utils/money'
+import Plate from '../components/Plate'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
@@ -415,13 +418,13 @@ export default function CustomersPanel() {
                           const v = block.vehicle
                           const carOpen = openCarId === v.id
                           return (
-                            <div key={v.id} className="mt-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                            <div key={v.id} className="mt-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-white dark:bg-slate-900">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="min-w-0">
                                   <span className="font-bold">{v.make} {v.model}</span>
                                   {v.year && <span className="ms-1 text-sm text-slate-500 dark:text-slate-400">({v.year})</span>}
                                   <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
-                                  <span dir="ltr" className="font-mono text-sm">{v.plate_number || '—'}</span>
+                                  <Plate value={v.plate_number} size="sm" />
                                   {v.mileage != null && (
                                     <>
                                       <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
@@ -471,7 +474,7 @@ export default function CustomersPanel() {
                                   <p className="text-sm font-bold">
                                     {L.totalSpent}: <Num>{fmtMoney(block.total_spent)} EGP</Num>
                                   </p>
-                                  <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.workOrders}</h5>
+                                  <h5 className="mt-3 text-xs font-extrabold text-slate-500 dark:text-slate-400">{L.workOrders}</h5>
                                   {block.work_orders.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noOrders}</p>}
                                   {block.work_orders.map((o) => (
                                     <div key={o.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
@@ -479,7 +482,7 @@ export default function CustomersPanel() {
                                       <span className="text-xs text-slate-500 dark:text-slate-400">{workOrderStatusText(o, i18n.language)} · <Num>{fmtMoney(o.total)} EGP</Num> · {formatDate(o.opened_at, isAr)}</span>
                                     </div>
                                   ))}
-                                  <h5 className="mt-3 text-xs font-black text-slate-500 dark:text-slate-400">{L.invoices}</h5>
+                                  <h5 className="mt-3 text-xs font-extrabold text-slate-500 dark:text-slate-400">{L.invoices}</h5>
                                   {block.invoices.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">{L.noInvoices}</p>}
                                   {block.invoices.map((i) => (
                                     <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm dark:border-slate-800">
@@ -496,7 +499,7 @@ export default function CustomersPanel() {
                     )}
 
                     {carForm ? (
-                      <div className="mt-4 grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900">
+                      <div className="mt-4 grid gap-2 rounded-xl border border-signal-200 bg-signal-50 p-3 sm:grid-cols-2 dark:border-signal-900 dark:bg-slate-900">
                         <h5 className="text-sm font-bold sm:col-span-2">{carForm.id ? L.editCarTitle : L.addCarTitle}</h5>
                         <input className={inputClass} placeholder={L.carMake} value={carForm.make} onChange={(e) => setCarForm({ ...carForm, make: e.target.value })} />
                         <input className={inputClass} placeholder={L.carModel} value={carForm.model} onChange={(e) => setCarForm({ ...carForm, model: e.target.value })} />
@@ -520,13 +523,13 @@ export default function CustomersPanel() {
                           <button
                             onClick={() => saveCar(c.id)}
                             disabled={carSaving}
-                            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 disabled:opacity-60"
+                            className="rounded-lg bg-signal-500 px-5 py-2 text-sm font-bold text-white disabled:opacity-60"
                           >
                             {carSaving ? L.savingCar : t('customers.save')}
                           </button>
                           <button
                             onClick={() => setCarForm(null)}
-                            className="rounded-xl border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700"
+                            className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold dark:border-slate-700"
                           >
                             {t('customers.cancel')}
                           </button>
@@ -535,7 +538,7 @@ export default function CustomersPanel() {
                     ) : (
                       <button
                         onClick={startAddCar}
-                        className="mt-4 rounded-xl border border-amber-400 px-4 py-2 text-sm font-bold text-amber-700 dark:border-amber-700 dark:text-amber-400"
+                        className="mt-4 rounded-xl border border-signal-400 px-4 py-2 text-sm font-bold text-signal-700 dark:border-signal-700 dark:text-signal-400"
                       >
                         + {L.addCar}
                       </button>
@@ -556,8 +559,8 @@ export default function CustomersPanel() {
           onClick={() => setOnlyFavorites((v) => !v)}
           className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
             onlyFavorites
-              ? 'border-amber-500 bg-orange-700 text-white'
-              : 'border-slate-300 bg-white text-slate-700 hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+              ? 'border-signal-500 bg-plate-700 text-white'
+              : 'border-slate-300 bg-white text-slate-700 hover:border-signal-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
           }`}
         >
           <FontAwesomeIcon icon={faStar} />
@@ -565,46 +568,76 @@ export default function CustomersPanel() {
         </button>
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
+          className="rounded-lg bg-signal-500 px-5 py-2 text-sm font-bold text-white hover:bg-signal-600"
         >
           {t('customers.add')}
         </button>
       </div>
 
-      {showForm && (
-        <form
-          onSubmit={submit}
-          className="mt-5 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900"
-        >
-          <h3 className="font-bold sm:col-span-2">
-            {editingId ? t('customers.editTitle') : t('customers.addTitle')}
-          </h3>
-          <input className={inputClass} placeholder={t('customers.name')} value={form.name} onChange={set('name')} />
-          <div>
+      <Drawer
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editingId ? t('customers.editTitle') : t('customers.addTitle')}
+        onSubmit={submit}
+        footer={
+          <>
+            <button type="submit" disabled={saving} className={drawerBtn.primary}>
+              {saving ? t('customers.saving') : t('customers.save')}
+            </button>
+            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>
+              {t('customers.cancel')}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('customers.name')} required>
+            <input className={fieldClass} autoComplete="off" value={form.name} onChange={set('name')} />
+          </Field>
+          <label className="grid content-start gap-1.5">
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {t('customers.phone')}<span aria-hidden="true" className="ms-0.5 text-red-600 dark:text-red-400">*</span>
+            </span>
             <input
-              className={inputClass}
-              placeholder={t('customers.phone')}
+              className={`${fieldClass} ${phoneError ? 'border-red-500 dark:border-red-500' : ''}`}
               dir="ltr"
+              type="tel"
               inputMode="tel"
+              autoComplete="off"
+              aria-invalid={phoneError ? true : undefined}
               value={form.phone}
               onChange={(e) => { setForm({ ...form, phone: e.target.value }); setPhoneError('') }}
             />
             {phoneError
-              ? <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-400">{phoneError}</p>
-              : <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('customers.phoneHint')}</p>}
-          </div>
-          <textarea className={`${inputClass} sm:col-span-2`} rows={2} placeholder={t('customers.notes')} value={form.notes} onChange={set('notes')} />
+              ? <span className="text-xs font-semibold text-red-700 dark:text-red-400">{phoneError}</span>
+              : <span className="text-xs text-slate-500 dark:text-slate-400">{t('customers.phoneHint')}</span>}
+          </label>
+          <Field label={t('customers.notes')} className="sm:col-span-2">
+            <textarea className={fieldClass} rows={2} value={form.notes} onChange={set('notes')} />
+          </Field>
 
           {!editingId && (
-            <>
-              <h4 className="text-sm font-bold text-slate-600 sm:col-span-2 dark:text-slate-300">{L.addCarTitle}</h4>
-              <input className={inputClass} placeholder={L.carMake} value={firstCar.make} onChange={(e) => setFirstCar({ ...firstCar, make: e.target.value })} />
-              <input className={inputClass} placeholder={L.carModel} value={firstCar.model} onChange={(e) => setFirstCar({ ...firstCar, model: e.target.value })} />
-              <input className={inputClass} placeholder={L.carPlate} value={firstCar.plate_number} onChange={(e) => setFirstCar({ ...firstCar, plate_number: e.target.value })} />
-              <input className={inputClass} type="number" placeholder={L.carYear} value={firstCar.year} onChange={(e) => setFirstCar({ ...firstCar, year: e.target.value })} />
-              <input className={inputClass} type="number" min="0" placeholder={L.carMileage} value={firstCar.mileage} onChange={(e) => setFirstCar({ ...firstCar, mileage: e.target.value })} />
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{L.nextService}</label>
+            <fieldset className="grid gap-4 border-t border-slate-200 pt-5 sm:col-span-2 sm:grid-cols-2 dark:border-slate-800">
+              <legend className="sr-only">{L.addCarTitle}</legend>
+              <h3 aria-hidden="true" className="font-display text-base font-bold sm:col-span-2">{L.addCarTitle}</h3>
+              <Field label={L.carMake}>
+                <input className={fieldClass} value={firstCar.make} onChange={(e) => setFirstCar({ ...firstCar, make: e.target.value })} />
+              </Field>
+              <Field label={L.carModel}>
+                <input className={fieldClass} value={firstCar.model} onChange={(e) => setFirstCar({ ...firstCar, model: e.target.value })} />
+              </Field>
+              <Field label={L.carPlate} hint={isAr ? 'مثال: ق ل م 4827' : 'e.g. ABC 1234'}>
+                <input className={fieldClass} value={firstCar.plate_number} onChange={(e) => setFirstCar({ ...firstCar, plate_number: e.target.value })} />
+                {firstCar.plate_number.trim() && <Plate value={firstCar.plate_number} size="sm" className="mt-1 justify-self-start" />}
+              </Field>
+              <Field label={L.carYear}>
+                <input className={fieldClass} type="number" inputMode="numeric" value={firstCar.year} onChange={(e) => setFirstCar({ ...firstCar, year: e.target.value })} />
+              </Field>
+              <Field label={L.carMileage} hint={isAr ? 'العداد بالكيلومتر' : 'Odometer in km'}>
+                <input className={fieldClass} type="number" min="0" inputMode="numeric" value={firstCar.mileage} onChange={(e) => setFirstCar({ ...firstCar, mileage: e.target.value })} />
+              </Field>
+              <div className="grid content-start gap-1.5 sm:col-span-2">
+                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{L.nextService}</span>
                 <DateSelect
                   value={firstCar.next_maintenance_date}
                   onChange={(v) => setFirstCar({ ...firstCar, next_maintenance_date: v })}
@@ -615,28 +648,11 @@ export default function CustomersPanel() {
                 />
               </div>
               <IntervalFields form={firstCar} setForm={setFirstCar} isAr={isAr} />
-            </>
+            </fieldset>
           )}
-
-          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
-          <div className="flex gap-2 sm:col-span-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
-            >
-              {saving ? t('customers.saving') : t('customers.save')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-xl border border-slate-300 px-6 py-2 text-sm font-semibold dark:border-slate-700"
-            >
-              {t('customers.cancel')}
-            </button>
-          </div>
-        </form>
-      )}
+        </div>
+        {formError && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">{formError}</p>}
+      </Drawer>
 
       {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
       {listState === 'error' && (
@@ -644,7 +660,7 @@ export default function CustomersPanel() {
           <p className="text-red-700 dark:text-red-400">{t('admin.error')}{listError ? ` — ${listError}` : ''}</p>
           <button
             onClick={() => setReloadKey((k) => k + 1)}
-            className="mt-3 rounded-xl border border-slate-300 px-5 py-2 text-sm font-bold dark:border-slate-700"
+            className="mt-3 rounded-lg border border-slate-300 px-5 py-2 text-sm font-bold dark:border-slate-700"
           >
             {t('admin.retry')}
           </button>
@@ -656,7 +672,7 @@ export default function CustomersPanel() {
 
       {listState === 'ready' && customers.length > 0 && (
         <>
-        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+        <div className="mt-6 hidden overflow-hidden rounded-xl border border-slate-200 lg:block dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
@@ -679,14 +695,14 @@ export default function CustomersPanel() {
                             onClick={() => toggleFavorite(c)}
                             aria-label={isAr ? 'تمييز العميل كمفضل' : 'Mark customer as favorite'}
                             aria-pressed={!!c.is_favorite}
-                            className={`shrink-0 rounded-full p-2 transition ${c.is_favorite ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-slate-800' : 'text-slate-300 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'}`}
+                            className={`shrink-0 rounded-full p-2 transition ${c.is_favorite ? 'text-signal-500 hover:bg-signal-50 dark:hover:bg-slate-800' : 'text-slate-300 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'}`}
                           >
                             <FontAwesomeIcon icon={faStar} />
                           </button>
                           <div>
-                            <div className="font-black">{c.name}</div>
+                            <div className="font-extrabold">{c.name}</div>
                             <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500 dark:text-slate-400">{c.phone}</div>
-                            {c.phone_needs_review && <p className="text-xs font-semibold text-orange-700 dark:text-amber-400">{t('customers.phoneNeedsReview')}</p>}
+                            {c.phone_needs_review && <p className="text-xs font-semibold text-plate-700 dark:text-signal-400">{t('customers.phoneNeedsReview')}</p>}
                           </div>
                         </div>
                       </td>
@@ -694,7 +710,7 @@ export default function CustomersPanel() {
                         {(c.vehicles || []).length === 0 ? '—' : (c.vehicles || []).map((v) => (
                           <div key={v.id} className="flex flex-wrap items-center gap-x-2">
                             <span>{v.make} {v.model}</span>
-                            <span dir="ltr" className="font-mono text-xs text-slate-500 dark:text-slate-400">{v.plate_number || '—'}</span>
+                            <Plate value={v.plate_number} size="xs" />
                           </div>
                         ))}
                       </td>
@@ -703,7 +719,7 @@ export default function CustomersPanel() {
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                          <button onClick={() => toggleCard(c)} className="min-h-9 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900">
+                          <button onClick={() => toggleCard(c)} className="min-h-9 whitespace-nowrap rounded-lg bg-plate-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-plate-800 dark:bg-band dark:text-slate-950">
                             {isOpen ? L.closeCard : L.openCard}
                           </button>
                           {isMobilePhone(c.phone) ? (
@@ -737,16 +753,16 @@ export default function CustomersPanel() {
             return (
               <div
                 key={c.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
+                className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-base font-black leading-tight">{c.name}</div>
+                    <div className="text-base font-extrabold leading-tight">{c.name}</div>
                     <div dir="ltr" className="mt-1 whitespace-nowrap font-mono text-sm text-slate-500 dark:text-slate-400">
                       {c.phone}
                     </div>
                     {c.phone_needs_review && (
-                      <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-amber-400">
+                      <p className="mt-1 text-xs font-semibold text-plate-700 dark:text-signal-400">
                         {t('customers.phoneNeedsReview')}
                       </p>
                     )}
@@ -758,7 +774,7 @@ export default function CustomersPanel() {
                     aria-pressed={!!c.is_favorite}
                     className={`shrink-0 rounded-full p-2 transition ${
                       c.is_favorite
-                        ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-slate-800'
+                        ? 'text-signal-500 hover:bg-signal-50 dark:hover:bg-slate-800'
                         : 'text-slate-300 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
                     }`}
                   >
@@ -782,7 +798,7 @@ export default function CustomersPanel() {
                     {(c.vehicles || []).map((v) => (
                       <li key={v.id} className="flex flex-wrap items-center gap-x-2">
                         <span>{v.make} {v.model}</span>
-                        <span dir="ltr" className="font-mono text-xs text-slate-500 dark:text-slate-400">{v.plate_number || '—'}</span>
+                        <Plate value={v.plate_number} size="xs" />
                       </li>
                     ))}
                   </ul>
@@ -791,7 +807,7 @@ export default function CustomersPanel() {
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                   <button
                     onClick={() => toggleCard(c)}
-                    className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                    className="rounded-lg bg-plate-700 px-3 py-2 text-sm font-bold text-white hover:bg-plate-800 dark:bg-band dark:text-slate-950"
                   >
                     {isOpen ? L.closeCard : L.openCard}
                   </button>

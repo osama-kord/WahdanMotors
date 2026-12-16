@@ -10,6 +10,7 @@ class WorkOrderItem extends Model
 {
     protected $fillable = [
         'work_order_id', 'service_id', 'description', 'quantity', 'unit_price', 'warranty_days',
+        'quotation_line_id',
     ];
 
     protected $casts = [
@@ -26,6 +27,11 @@ class WorkOrderItem extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    public function quotationLine(): BelongsTo
+    {
+        return $this->belongsTo(QuotationLine::class);
     }
 
     public function getTotalAttribute(): string

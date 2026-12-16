@@ -10,7 +10,7 @@ class StockMovement extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = [
-        'part_id', 'kind', 'quantity', 'reason', 'work_order_id',
+        'part_id', 'kind', 'quantity', 'reason', 'work_order_id', 'purchase_invoice_id',
     ];
 
     protected $casts = [

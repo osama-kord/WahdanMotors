@@ -61,8 +61,8 @@ export function formatTime(value, isAr) {
   return isAr ? `${hour12}${mins}${suffix}` : `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
 }
 
-const DAY_AR = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
-const DAY_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+export const DAY_AR = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
+export const DAY_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export function formatDays(days, isAr) {
   const list = (days || []).map(Number).sort((a, b) => a - b)
@@ -111,4 +111,45 @@ export function openingHoursLines(list, isAr) {
       : `${formatTime(g.h.open, isAr)} – ${formatTime(g.h.close, isAr)}`
     return `${label}: ${value}`
   })
+}
+
+// الساعة والتاريخ دلوقتي في مصر، مهما كانت ساعة جهاز العميل.
+// day: 0 = الاثنين … 6 = الأحد (نفس ترقيم مواعيد العمل)
+export function cairoNow(at = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Cairo', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at)
+  const get = (type) => parts.find((p) => p.type === type)?.value ?? ''
+  return {
+    day: DAY_EN.indexOf(get('weekday')),
+    time: `${get('hour')}:${get('minute')}`,
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+  }
+}
+
+// التاريخ ده بعد كام يوم من النهارده (yyyy-mm-dd)
+export function daysBetween(from, to) {
+  const ms = (s) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)))
+  return Math.round((ms(to) - ms(from)) / 86400000)
+}
+
+// مفتوحين دلوقتي؟ ولو لأ، بنفتح إمتى؟
+// {open: true, close} أو {open: false, inDays: 0|1|…, day, at} أو null لو المواعيد مش معروفة
+export function openStatus(hours, now = cairoNow()) {
+  if (!Array.isArray(hours) || hours.length !== 7 || now.day < 0) return null
+  const byDay = Object.fromEntries(hours.map((h) => [h.day, h]))
+  const today = byDay[now.day]
+  if (today && !today.closed && today.open <= now.time && now.time < today.close) {
+    return { open: true, close: today.close }
+  }
+  if (today && !today.closed && now.time < today.open) {
+    return { open: false, inDays: 0, day: now.day, at: today.open }
+  }
+  for (let i = 1; i <= 7; i++) {
+    const d = (now.day + i) % 7
+    const h = byDay[d]
+    if (h && !h.closed) return { open: false, inDays: i, day: d, at: h.open }
+  }
+  return null
 }

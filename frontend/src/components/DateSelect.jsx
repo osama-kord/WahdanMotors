@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { monthNames, formatDate } from '../utils/dates'
 
 const selectClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-amber-900'
+  'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2.5 text-slate-900 outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-plate-900'
 
 // يوم / شهر (بالاسم) / سنة. القيمة بترجع yyyy-mm-dd أو '' لو لسه ناقص حاجة.
 // lastEmitted بيحمي الاختيار الجزئي: لو الأب رجّع '' لأن التاريخ لسه ناقص،
@@ -41,7 +41,7 @@ export default function DateSelect({ value, onChange, isAr, minYear, maxYear, la
   for (let i = from; i <= to; i++) years.push(i)
   return (
     <div className={className}>
-      <div className="grid grid-cols-[1fr_1.6fr_1.2fr] gap-2">
+      <div className="grid grid-cols-[1.1fr_1.5fr_1.2fr] gap-2">
         <select aria-label={labels.day} className={selectClass} value={pd} onChange={(e) => emit(py, pm, e.target.value)}>
           <option value="">{labels.day}</option>
           {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')).map((x) => (

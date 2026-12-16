@@ -4,11 +4,9 @@ import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
 import { fmtMoney as money } from '../utils/money'
-import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
-
-const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+import Drawer, { Field } from '../components/Drawer'
+import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const labelClass = 'text-xs font-semibold text-slate-500 dark:text-slate-400'
 
@@ -133,93 +131,59 @@ export default function ServicesPanel() {
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={openAdd}
-          className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600"
+          className="rounded-lg bg-signal-500 px-5 py-2 text-sm font-bold text-white hover:bg-signal-600"
         >
           {t('service.add')}
         </button>
       </div>
 
-      {showForm && (
-        <form
-          onSubmit={submit}
-          className="mb-6 grid gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-2 dark:border-amber-900 dark:bg-slate-900"
-        >
-          <h3 className="font-bold sm:col-span-2">
-            {editingId ? t('service.editTitle') : t('service.addTitle')}
-          </h3>
-          <input
-            className={inputClass}
-            placeholder={t('service.nameAr')}
-            value={form.name_ar}
-            onChange={set('name_ar')}
-          />
-          <input
-            className={inputClass}
-            placeholder={t('service.nameEn')}
-            value={form.name_en}
-            onChange={set('name_en')}
-          />
-          <textarea
-            className={`${inputClass} sm:col-span-2`}
-            rows={2}
-            placeholder={t('service.descriptionAr')}
-            value={form.description_ar}
-            onChange={set('description_ar')}
-          />
-          <textarea
-            className={`${inputClass} sm:col-span-2`}
-            rows={2}
-            placeholder={t('service.descriptionEn')}
-            value={form.description_en}
-            onChange={set('description_en')}
-          />
-          <input
-            className={inputClass}
-            type="number"
-            placeholder={t('service.duration')}
-            value={form.duration_minutes}
-            onChange={set('duration_minutes')}
-          />
-          <input
-            className={inputClass}
-            type="number"
-            placeholder={t('service.price')}
-            value={form.price}
-            onChange={set('price')}
-          />
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {t('service.active')}
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                className="rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
-              />
-              {t('service.showOnSite')}
-            </label>
-          </div>
-          {formError && <p className="text-sm text-red-700 dark:text-red-400 sm:col-span-2">{formError}</p>}
-          <FormActions className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-amber-500 px-6 py-2 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
-            >
+      <Drawer
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editingId ? t('service.editTitle') : t('service.addTitle')}
+        onSubmit={submit}
+        footer={
+          <>
+            <button type="submit" disabled={saving} className={drawerBtn.primary}>
               {saving ? t('service.saving') : t('service.save')}
             </button>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-xl border border-slate-300 px-6 py-2 text-sm font-semibold dark:border-slate-700"
-            >
+            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>
               {t('service.cancel')}
             </button>
-          </FormActions>
-        </form>
-      )}
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('service.nameAr')} required>
+            <input className={fieldClass} value={form.name_ar} onChange={set('name_ar')} />
+          </Field>
+          <Field label={t('service.nameEn')}>
+            <input className={fieldClass} dir="ltr" value={form.name_en} onChange={set('name_en')} />
+          </Field>
+          <Field label={t('service.descriptionAr')} className="sm:col-span-2">
+            <textarea className={fieldClass} rows={3} value={form.description_ar} onChange={set('description_ar')} />
+          </Field>
+          <Field label={t('service.descriptionEn')} className="sm:col-span-2">
+            <textarea className={fieldClass} dir="ltr" rows={3} value={form.description_en} onChange={set('description_en')} />
+          </Field>
+          <Field label={t('service.duration')} hint={isAr ? 'بالدقيقة، بيظهر للعميل كمدة تقريبية' : 'In minutes, shown to customers as an estimate'}>
+            <input className={fieldClass} type="number" min="0" inputMode="numeric" value={form.duration_minutes} onChange={set('duration_minutes')} />
+          </Field>
+          <Field label={t('service.price')} hint={isAr ? 'بالجنيه، بيظهر في صفحة الخدمات' : 'In EGP, shown on the services page'}>
+            <input className={fieldClass} type="number" min="0" inputMode="decimal" value={form.price} onChange={set('price')} />
+          </Field>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 sm:col-span-2 dark:border-slate-700">
+            <input
+              type="checkbox"
+              checked={form.is_active}
+              onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+              className="h-5 w-5 rounded border-slate-300 text-plate-700 focus:ring-plate-500 dark:border-slate-700"
+            />
+            <span className="text-sm font-semibold">{t('service.showOnSite')}</span>
+          </label>
+        </div>
+        {formError && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">{formError}</p>}
+      </Drawer>
 
       {listState === 'loading' && <p className="mt-8 text-slate-500 dark:text-slate-400">{t('admin.loading')}</p>}
       {listState === 'error' && <p className="mt-8 text-red-700 dark:text-red-400">{t('admin.error')}</p>}
@@ -229,7 +193,7 @@ export default function ServicesPanel() {
 
             {listState === 'ready' && services.length > 0 && (
         <>
-        <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 lg:block dark:border-slate-800">
+        <div className="mt-6 hidden overflow-hidden rounded-xl border border-slate-200 lg:block dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
@@ -243,7 +207,7 @@ export default function ServicesPanel() {
             <tbody>
               {services.map((s) => (
                 <tr key={s.id} className="border-t border-slate-100 align-middle dark:border-slate-800">
-                  <td className="px-3 py-3 font-black">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</td>
+                  <td className="px-3 py-3 font-extrabold">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{s.duration_minutes} {t('service.minutes')}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{s.price ? money(s.price) + ' ج.م' : '—'}</td>
                   <td className="px-3 py-3">
@@ -267,9 +231,9 @@ export default function ServicesPanel() {
         </div>
         <div className="mt-6 grid gap-3 lg:hidden">
           {services.map((s) => (
-            <div key={s.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
+            <div key={s.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
               <div className="min-w-0">
-                <div className="text-base font-black leading-tight">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</div>
+                <div className="text-base font-extrabold leading-tight">{isAr ? s.name_ar : (s.name_en || s.name_ar)}</div>
               </div>
 
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
@@ -289,7 +253,7 @@ export default function ServicesPanel() {
                         type="checkbox"
                         checked={s.is_active}
                         onChange={() => toggleActive(s)}
-                        className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-500 dark:border-slate-700"
+                        className="h-4 w-4 rounded border-slate-300 text-plate-700 focus:ring-plate-500 dark:border-slate-700"
                       />
                       {s.is_active ? t('service.yes') : t('service.no')}
                     </label>

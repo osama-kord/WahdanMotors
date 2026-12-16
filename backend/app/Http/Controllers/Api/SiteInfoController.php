@@ -29,21 +29,27 @@ class SiteInfoController extends Controller
                 'name' => ($en && $location->name_en) ? $location->name_en : $location->name_ar,
                 'address' => ($en && $location->address_en) ? $location->address_en : $location->address_ar,
                 'phone' => $location->phone ?: '',
+                'mobile' => $location->mobile ?: '',
                 'whatsapp' => $location->whatsapp ?: '',
                 'latitude' => $location->latitude !== null ? (string) $location->latitude : null,
                 'longitude' => $location->longitude !== null ? (string) $location->longitude : null,
                 'google_maps_url' => $location->google_maps_url ?: '',
+                'facebook_url' => $location->facebook_url ?: '',
                 'embed_url' => $location->embed_url,
             ];
         }
 
         $content = SiteContent::getSolo();
         $phone = $locationData['phone'] ?? '';
+        $mobile = $locationData['mobile'] ?? '';
 
         return response()->json([
             'location' => $locationData,
             'phone' => $phone,
-            'whatsapp' => ($locationData['whatsapp'] ?? '') ?: $phone,
+            'mobile' => $mobile,
+            'facebook' => $locationData['facebook_url'] ?? '',
+            // الواتساب: الرقم المخصص له، وإلا الموبايل (الأرضي غالبًا مالوش واتساب)، وإلا التليفون
+            'whatsapp' => ($locationData['whatsapp'] ?? '') ?: ($mobile ?: $phone),
             'hours' => [
                 'open_time' => substr((string) $settings->open_time, 0, 5),
                 'close_time' => substr((string) $settings->close_time, 0, 5),

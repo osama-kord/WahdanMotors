@@ -3,10 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
 import { Ltr } from '../utils/bidi'
 import { formatDate } from '../utils/dates'
+import { VehicleTag } from '../components/Plate'
 
 const COND = {
   ok: ['سليم', 'bg-emerald-100 text-emerald-800'],
-  follow_up: ['يحتاج متابعة', 'bg-amber-100 text-amber-800'],
+  follow_up: ['يحتاج متابعة', 'bg-amber-100 text-amber-900'],
   repair: ['يحتاج إصلاح', 'bg-red-100 text-red-800'],
 }
 const SEV = { low: 'بسيطة', medium: 'متوسطة', high: 'عالية', critical: 'خطر' }
@@ -40,22 +41,22 @@ export default function PublicInspection() {
   if (error)
     return (
       <div className="mx-auto max-w-2xl px-4 py-20 text-center">
-        <h1 className="text-2xl font-black text-slate-800 dark:text-white">{error}</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">اتأكد من اللينك اللي وصلك، أو كلّم الورشة.</p>
-        <Link to="/" className="mt-4 inline-block text-sm font-bold text-orange-700 underline">وهدان موتورز</Link>
+        <h1 className="text-2xl font-extrabold text-slate-800 dark:text-white">{error}</h1>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">اتأكد من اللينك اللي وصلك، أو كلّم المركز.</p>
+        <Link to="/" className="mt-4 inline-block text-sm font-bold text-plate-700 underline">وهدان موتورز</Link>
       </div>
     )
   if (!data) return <p className="mx-auto max-w-2xl px-4 py-20 text-center text-slate-500">...</p>
   const c = data.counts
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6">
+    <div dir="rtl" className="mx-auto max-w-2xl px-4 py-6">
       <Link to="/" className="no-print text-sm font-bold text-slate-500">وهدان موتورز</Link>
       <div className="print-doc mt-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-2xl font-black text-slate-900 dark:text-white">تقرير {data.stage_label}</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">تقرير {data.stage_label}</h1>
         <p className="text-sm text-slate-500"><Ltr>{data.number}</Ltr> · {formatDate(data.date, true)}</p>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><dt className="text-xs font-bold text-slate-500">العميل</dt><dd className="font-bold">{data.customer_name}</dd></div>
-          <div><dt className="text-xs font-bold text-slate-500">العربية</dt><dd className="font-bold">{data.vehicle_label}</dd></div>
+          <div><dt className="text-xs font-bold text-slate-500">العربية</dt><dd className="mt-1 font-bold"><VehicleTag label={data.vehicle_label} plate={data.vehicle_plate} size="sm" /></dd></div>
           {data.mileage != null && <div><dt className="text-xs font-bold text-slate-500">العداد</dt><dd className="font-bold"><Ltr>{Number(data.mileage).toLocaleString('en-US')} km</Ltr></dd></div>}
           {data.fuel_label && <div><dt className="text-xs font-bold text-slate-500">البنزين</dt><dd className="font-bold">{data.fuel_label}</dd></div>}
           {data.warning_lights && <div className="col-span-2"><dt className="text-xs font-bold text-slate-500">لمبات التحذير</dt><dd>{data.warning_lights}</dd></div>}
@@ -66,7 +67,7 @@ export default function PublicInspection() {
         {(c.ok + c.follow_up + c.repair > 0) && (
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800">سليم {c.ok}</span>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800">متابعة {c.follow_up}</span>
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">متابعة {c.follow_up}</span>
             <span className="rounded-full bg-red-100 px-3 py-1 text-red-800">إصلاح {c.repair}</span>
           </div>
         )}
@@ -78,7 +79,7 @@ export default function PublicInspection() {
         )}
         {data.groups.map((g) => (
           <div key={g.system} className="mt-5">
-            <h2 className="text-base font-black text-slate-900 dark:text-white">{g.label}</h2>
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">{g.label}</h2>
             <div className="mt-2 grid gap-2">
               {g.items.map((it, i) => (
                 <div key={i} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
@@ -95,7 +96,7 @@ export default function PublicInspection() {
             </div>
           </div>
         ))}
-        <p className="mt-6 text-xs text-slate-500">ده تقرير فحص من الورشة. أي إصلاح هيتم بعد موافقتك على مقايسة بالأسعار.</p>
+        <p className="mt-6 text-xs text-slate-500">ده تقرير فحص من المركز. أي إصلاح هيتم بعد موافقتك على مقايسة بالأسعار.</p>
       </div>
     </div>
   )

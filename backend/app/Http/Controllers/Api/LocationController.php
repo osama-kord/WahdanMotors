@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\Validator;
 
 class LocationController extends Controller
 {
+    /** رسالة واضحة لو اللينك مش لصفحة فيسبوك. */
+    private const MESSAGES = [
+        'facebook_url.url' => 'رابط الفيسبوك لازم يبدأ بـ https:// / The Facebook link must start with https://',
+        'facebook_url.regex' => 'ده مش رابط صفحة فيسبوك / This is not a Facebook page link',
+    ];
     private function serialize(Location $location, Request $request): array
     {
         $lang = str_contains((string) $request->header('Accept-Language', ''), 'en') ? 'en' : 'ar';
@@ -23,9 +28,12 @@ class LocationController extends Controller
             'address_ar' => $location->address_ar,
             'address_en' => $location->address_en,
             'phone' => $location->phone,
+            'mobile' => $location->mobile ?: '',
+            'whatsapp' => $location->whatsapp ?: '',
             'latitude' => $location->latitude,
             'longitude' => $location->longitude,
             'google_maps_url' => $location->google_maps_url,
+            'facebook_url' => $location->facebook_url ?: '',
             'embed_url' => $location->embed_url,
             'is_active' => (bool) $location->is_active,
             'sort_order' => (int) $location->sort_order,
@@ -71,12 +79,15 @@ class LocationController extends Controller
             'address_ar' => ['required', 'string'],
             'address_en' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:20'],
+            'mobile' => ['nullable', 'string', 'max:20'],
+            'whatsapp' => ['nullable', 'string', 'max:20'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'google_maps_url' => ['nullable', 'string'],
+            'facebook_url' => ['nullable', 'url:http,https', 'max:255', 'regex:#^https?://([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.me)(/|$)#i'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
-        ]);
+        ], self::MESSAGES);
 
         if ($validator->fails()) {
             return response()->json($validator->errors()->toArray(), 400);
@@ -90,9 +101,12 @@ class LocationController extends Controller
             'address_ar' => $v['address_ar'],
             'address_en' => $v['address_en'] ?? '',
             'phone' => $v['phone'] ?? '',
+            'mobile' => $v['mobile'] ?? '',
+            'whatsapp' => $v['whatsapp'] ?? '',
             'latitude' => $v['latitude'] ?? null,
             'longitude' => $v['longitude'] ?? null,
             'google_maps_url' => $v['google_maps_url'] ?? '',
+            'facebook_url' => $v['facebook_url'] ?? '',
             'is_active' => $v['is_active'] ?? true,
             'sort_order' => $v['sort_order'] ?? 0,
         ]);
@@ -112,20 +126,23 @@ class LocationController extends Controller
             'address_ar' => ['sometimes', 'required', 'string'],
             'address_en' => ['sometimes', 'nullable', 'string'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'mobile' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'whatsapp' => ['sometimes', 'nullable', 'string', 'max:20'],
             'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
             'google_maps_url' => ['sometimes', 'nullable', 'string'],
+            'facebook_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255', 'regex:#^https?://([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.me)(/|$)#i'],
             'is_active' => ['sometimes', 'nullable', 'boolean'],
             'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
-        ]);
+        ], self::MESSAGES);
 
         if ($validator->fails()) {
             return response()->json($validator->errors()->toArray(), 400);
         }
 
         $v = $validator->validated();
-        $stringFields = ['name_en', 'address_en', 'phone', 'google_maps_url'];
-        foreach (['name_ar', 'name_en', 'address_ar', 'address_en', 'phone', 'latitude', 'longitude', 'google_maps_url', 'is_active', 'sort_order'] as $field) {
+        $stringFields = ['name_en', 'address_en', 'phone', 'mobile', 'whatsapp', 'google_maps_url', 'facebook_url'];
+        foreach (['name_ar', 'name_en', 'address_ar', 'address_en', 'phone', 'mobile', 'whatsapp', 'latitude', 'longitude', 'google_maps_url', 'facebook_url', 'is_active', 'sort_order'] as $field) {
             if (array_key_exists($field, $v)) {
                 $location->{$field} = $v[$field] ?? (in_array($field, $stringFields, true) ? '' : null);
             }

@@ -47,7 +47,8 @@ class InvoiceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Invoice::with(['customer', 'vehicle', 'workOrder'])->orderByDesc('created_at')->orderByDesc('id');
+        $query = Invoice::with(['customer', 'vehicle', 'workOrder', 'quotation', 'lines', 'payments'])
+            ->orderByDesc('created_at')->orderByDesc('id');
         $status = $request->query('status');
         if (in_array($status, Invoice::STATUSES, true)) {
             $query->where('status', $status);
@@ -334,7 +335,7 @@ class InvoiceController extends Controller
             'status_label' => Invoice::STATUS_LABELS[$invoice->status] ?? $invoice->status,
             'customer_name' => $invoice->customer?->name,
             'customer_phone' => $invoice->customer?->phone,
-            'vehicle_label' => $invoice->vehicle?->label ?? '',
+            'vehicle_label' => $invoice->vehicle?->label ?? '', 'vehicle_plate' => $invoice->vehicle?->plate_number ?? '',
             'work_order_number' => $invoice->workOrder?->number ?? '',
             'lines' => $invoice->lines()->get()->map(fn ($l) => [
                 'description' => $l->description,

@@ -107,11 +107,17 @@ class Vehicle extends Model
     }
 
     /** أمر الشغل المفتوح على العربية دي، لو فيه. */
+    /** Work orders still in the shop (not delivered/cancelled), newest first. */
+    public function openWorkOrders(): HasMany
+    {
+        return $this->hasMany(WorkOrder::class)
+            ->whereNotIn('status', [WorkOrder::STATUS_DELIVERED, WorkOrder::STATUS_CANCELLED])
+            ->orderByDesc('opened_at')->orderByDesc('id');
+    }
+
     public function openWorkOrder(): ?array
     {
-        $orders = $this->workOrders()
-            ->whereNotIn('status', [WorkOrder::STATUS_DELIVERED, WorkOrder::STATUS_CANCELLED])
-            ->orderByDesc('opened_at')->orderByDesc('id')->get();
+        $orders = $this->relationLoaded('openWorkOrders') ? $this->openWorkOrders : $this->openWorkOrders()->get();
         if ($orders->isEmpty()) {
             return null;
         }

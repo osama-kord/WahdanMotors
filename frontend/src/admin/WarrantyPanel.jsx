@@ -47,7 +47,7 @@ export default function WarrantyPanel({ isAdmin }) {
     <div>
       <p className="text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
       <div className="mt-4 flex items-center gap-2">
-        <h4 className="text-sm font-black">{L.claims}</h4>
+        <h4 className="text-sm font-extrabold">{L.claims}</h4>
         <button className={btn} onClick={() => setOnlyPending(!onlyPending)}>{onlyPending ? L.pending : L.all}</button>
       </div>
       <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
@@ -68,7 +68,7 @@ export default function WarrantyPanel({ isAdmin }) {
         ))}
       </ul>
       <div className="mt-6 flex items-center gap-2">
-        <h4 className="text-sm font-black">{L.warranties}</h4>
+        <h4 className="text-sm font-extrabold">{L.warranties}</h4>
         <button className={btn} onClick={() => setOnlyActive(!onlyActive)}>{onlyActive ? L.activeOnly : L.allW}</button>
       </div>
       <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">

@@ -7,7 +7,7 @@ import { showToast } from '../components/Toast'
 import { formatDate } from '../utils/dates'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700'
 
 const T = {
@@ -82,8 +82,8 @@ export default function WorkOrderWarranty({ order, isAdmin, onChanged }) {
   const tone = { covered: 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200', in_period: 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200', not_covered: 'bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-200', no_origin: 'bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-300' }[d.status]
   const label = { covered: L.covered, in_period: L.inPeriod, not_covered: L.notCovered, no_origin: L.noOrigin }[d.status]
   return (
-    <div className="mt-5 rounded-xl border border-slate-200 p-3 dark:border-slate-800" data-testid="wo-warranty">
-      <h4 className="text-sm font-black">{L.title}</h4>
+    <div className="mt-5 rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-white dark:bg-slate-900" data-testid="wo-warranty">
+      <h4 className="text-sm font-extrabold">{L.title}</h4>
       <div className="mt-2">
         <p className="text-xs font-bold text-slate-500">{L.own}</p>
         {d.own_warranties.length === 0 ? (

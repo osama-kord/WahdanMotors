@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { money } from '../utils/money'
-import { loadSiteInfo, pick, pickItem } from '../utils/siteInfo'
+import { DAY_AR, DAY_EN, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
+import { formatClock, formatDayMonth } from '../utils/dates'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
+import { Bidi, Ltr } from '../utils/bidi'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -17,60 +19,87 @@ import {
   faShieldHalved,
   faStar,
   faPhone,
-  faGear,
+  faMobileScreenButton,
   faCar,
-  faOilCan,
-  faBrush,
-  faWrench,
-  faCarBattery,
-  faQuoteLeft,
   faCheckCircle,
+  faClock,
+  faCalendarCheck,
 } from '@fortawesome/free-solid-svg-icons'
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import api from '../api/client'
 import Gallery from '../components/Gallery'
-import workshopHero from '../assets/workshop-hero.jpg'
+import Offers from '../components/Offers'
+import Reveal from '../components/Reveal'
+import { BrandsMarquee, Faq, StatsBand, StepsTimeline, Testimonials } from '../components/Landing'
+import workshopHero from '../assets/workshop-front.webp'
+import workshopHeroSmall from '../assets/workshop-front-960.webp'
 import diagnosticsImg from '../assets/diagnostics.jpg'
 
-/* ── Scroll-reveal hook ── */
-function useReveal() {
+// «مفتوح دلوقتي» حسب الساعة في مصر، وبتتحدث لوحدها كل نص دقيقة
+function LiveStatus({ hours, isAr }) {
+  const [now, setNow] = useState(() => cairoNow())
   useEffect(() => {
-    const els = document.querySelectorAll('.reveal')
-    const obs = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('visible')),
-      { threshold: 0.12 }
-    )
-    els.forEach((el) => obs.observe(el))
-    return () => obs.disconnect()
-  })
+    const id = setInterval(() => setNow(cairoNow()), 30000)
+    return () => clearInterval(id)
+  }, [])
+  const st = openStatus(hours, now)
+  if (!st) return null
+  const when = st.open ? '' : st.inDays === 0
+    ? (isAr ? 'النهارده' : 'today')
+    : st.inDays === 1 ? (isAr ? 'بكرة' : 'tomorrow') : (isAr ? DAY_AR : DAY_EN)[st.day]
+  return (
+    <p className="inline-flex min-h-8 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-white">
+      <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+        {st.open && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />}
+        <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${st.open ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+      </span>
+      {st.open ? (isAr ? 'مفتوح دلوقتي' : 'Open now') : (isAr ? 'مقفول دلوقتي' : 'Closed now')}
+      <span className="font-normal text-slate-500 dark:text-slate-400">
+        {'· '}
+        {st.open
+          ? `${isAr ? 'لحد' : 'until'} ${formatClock(st.close, isAr)}`
+          : `${isAr ? 'بيفتح' : 'opens'} ${when} ${formatClock(st.at, isAr)}`}
+      </span>
+    </p>
+  )
 }
 
-/* ── Animated counter ── */
-function Counter({ to, suffix = '' }) {
-  const [val, setVal] = useState(0)
-  const ref = useRef(null)
+// «أقرب ميعاد فاضي» من نظام الحجز نفسه، والضغط عليه بيفتح الحجز والميعاد متختار
+function NextSlot({ isAr }) {
+  const [next, setNext] = useState(null)
   useEffect(() => {
-    const obs = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-      obs.disconnect()
-      let start = 0
-      const step = Math.ceil(to / 60)
-      const id = setInterval(() => {
-        start = Math.min(start + step, to)
-        setVal(start)
-        if (start >= to) clearInterval(id)
-      }, 20)
-    }, { threshold: 0.5 })
-    if (ref.current) obs.observe(ref.current)
-    return () => obs.disconnect()
-  }, [to])
-  return <span ref={ref}>{val}{suffix}</span>
+    let alive = true
+    api.get('/availability/next/').then((res) => { if (alive) setNext(res.data?.next || null) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  if (!next) return null
+  const inDays = daysBetween(cairoNow().date, next.date)
+  let day
+  if (inDays <= 0) day = isAr ? 'النهارده' : 'today'
+  else if (inDays === 1) day = isAr ? 'بكرة' : 'tomorrow'
+  else if (inDays < 7) {
+    const d = new Date(`${next.date}T00:00:00Z`).getUTCDay()
+    day = (isAr ? DAY_AR : DAY_EN)[(d + 6) % 7]
+  } else day = formatDayMonth(next.date, isAr)
+  return (
+    <Link
+      to={`/booking?date=${next.date}&time=${next.time}`}
+      className="group inline-flex min-h-11 items-center gap-2 text-sm"
+    >
+      <FontAwesomeIcon icon={faCalendarCheck} className="text-plate-600 dark:text-band" />
+      <span className="text-slate-600 dark:text-slate-300">{isAr ? 'أقرب ميعاد فاضي:' : 'Next free slot:'}</span>
+      <span className="font-bold text-slate-900 underline decoration-signal-500/40 decoration-2 underline-offset-4 transition-colors group-hover:decoration-signal-500 dark:text-white dark:decoration-band/50 dark:group-hover:decoration-band">
+        {day} {formatClock(next.time, isAr)}
+      </span>
+    </Link>
+  )
 }
 
 export default function Home() {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [site, setSite] = useState(null)
+  const [services, setServices] = useState([])
 
   useEffect(() => {
     let alive = true
@@ -80,25 +109,20 @@ export default function Home() {
     return () => { alive = false }
   }, [isAr])
 
-  const content = site?.content || {}
-  const waHref = waLink(site?.whatsapp, DEFAULT_WA_MESSAGE)
-  const [services, setServices] = useState([])
-  useReveal()
-
   useEffect(() => {
     api.get('/services/').then((res) => setServices(res.data)).catch(() => {})
   }, [])
 
-  const whyStyle = [
-    { icon: faBolt, color: 'from-amber-400 to-amber-600' },
-    { icon: faAward, color: 'from-blue-400 to-blue-600' },
-    { icon: faHeadset, color: 'from-green-400 to-green-600' },
-    { icon: faTags, color: 'from-red-400 to-red-600' },
-    { icon: faShieldHalved, color: 'from-slate-400 to-slate-600' },
-    { icon: faStar, color: 'from-purple-400 to-purple-600' },
-  ]
+  const content = site?.content || {}
+  const waHref = waLink(site?.whatsapp, DEFAULT_WA_MESSAGE)
+  const phone = site?.phone || ''
+  const mobile = site?.mobile || ''
+  const hoursLines = openingHoursLines(site?.opening_hours, isAr)
+  const Arrow = isAr ? faArrowLeft : faArrowRight
+
+  const whyIcons = [faBolt, faAward, faHeadset, faTags, faShieldHalved, faStar]
   const features = (content.why_cards || []).map((c, i) => ({
-    ...whyStyle[i % whyStyle.length],
+    icon: whyIcons[i % whyIcons.length],
     title: pick(c, 'title', isAr),
     desc: pick(c, 'desc', isAr),
   }))
@@ -110,316 +134,296 @@ export default function Home() {
   const heroTitle = pick(content, 'hero_title', isAr)
   const heroHighlight = pick(content, 'hero_highlight', isAr)
   const spotlightTitle = pick(content, 'spotlight_title', isAr)
-
-  const serviceIcons = [faOilCan, faWrench, faCarBattery, faBrush, faScrewdriverWrench, faCar]
-
-
-  const stepIcons = [faPhone, faCar, faScrewdriverWrench, faCheckCircle, faGear, faStar]
-  const steps = (content.steps || []).map((x, i) => ({
-    n: String(i + 1).padStart(2, '0'),
-    icon: stepIcons[i % stepIcons.length],
-    text: pickItem(x, isAr),
-  }))
+  const steps = (content.steps || []).map((x) => pickItem(x, isAr))
 
   return (
     <div className="overflow-x-hidden">
 
-      {/* ══════════════════ HERO ══════════════════ */}
-      <section className="relative min-h-[92vh] flex items-center overflow-hidden bg-slate-950 text-white">
-        {/* background — الصورة واضحة، والتعتيم بس ورا النص */}
-        <img
-          src={workshopHero}
-          alt={t('brand')}
-          fetchpriority="high"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ filter: 'brightness(1.24) contrast(1.06) saturate(1.05)' }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/40 via-slate-950/10 to-slate-950/30" />
-        <div className="particles" />
-
-        {/* decorative gear */}
-        <FontAwesomeIcon
-          icon={faGear}
-          className="absolute -right-16 -top-16 text-[260px] text-amber-500/8 animate-spin-slow hidden lg:block"
-        />
-        <FontAwesomeIcon
-          icon={faGear}
-          className="absolute -left-10 bottom-10 text-[180px] text-amber-500/5 animate-spin-slow hidden lg:block"
-          style={{ animationDirection: 'reverse' }}
-        />
-
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-24 lg:py-32">
-          <div className="relative max-w-3xl">
-            {/* هالة خفيفة ورا النص لوحده، مش على الصورة كلها */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-x-6 -inset-y-10 rounded-[3rem] bg-slate-950/65 blur-3xl sm:-inset-x-12 sm:-inset-y-12 sm:bg-slate-950/60"
-            />
-            <div className="relative">
-            {/* badge */}
-            {heroBadge && (
-              <span className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/15 px-4 py-1.5 text-sm font-bold text-amber-300 backdrop-blur-sm mb-6">
-                <FontAwesomeIcon icon={faShieldHalved} />
-                {heroBadge}
-              </span>
-            )}
-
-            {/* headline */}
-            <h1 className="animate-fade-up-delay-1 text-4xl font-black leading-tight md:text-6xl lg:text-7xl mb-6 [text-shadow:0_2px_24px_rgba(2,6,23,0.6)]">
-              {heroTitle}
-              {heroHighlight && (
-                <>
-                  {' '}
-                  <span className="text-gradient">{heroHighlight}</span>
-                </>
+      {/* ── Hero: what the workshop does, and the one action that matters ── */}
+      <section className="bg-slate-50 dark:bg-slate-950">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-24 lg:pt-20">
+          <div>
+            <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 animate-fade-up">
+              {heroBadge && (
+                <p className="inline-flex items-center gap-2 text-sm font-semibold text-plate-700 dark:text-band">
+                  <FontAwesomeIcon icon={faShieldHalved} />
+                  {heroBadge}
+                </p>
               )}
+              <LiveStatus hours={site?.opening_hours} isAr={isAr} />
+            </div>
+            <h1 className="animate-fade-up-delay-1 text-[2.5rem] font-extrabold leading-[1.18] text-slate-950 sm:text-5xl lg:text-[3.5rem] dark:text-white">
+              {heroTitle}
+              {heroHighlight && (<><br />{heroHighlight}</>)}
             </h1>
-
-            <p className="animate-fade-up-delay-2 max-w-xl text-lg text-slate-200 leading-relaxed mb-8 [text-shadow:0_1px_14px_rgba(2,6,23,0.65)]">
+            <p className="animate-fade-up-delay-2 mt-5 max-w-[46ch] text-lg leading-relaxed text-slate-600 dark:text-slate-300">
               {pick(content, 'hero_subtitle', isAr)}
             </p>
-
-            {/* CTAs */}
-            <div className="animate-fade-up-delay-3 flex flex-wrap gap-4">
+            {services.length > 0 && (
+              <div className="animate-fade-up-delay-2 mt-7">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">{isAr ? 'عربيتك محتاجة إيه؟' : 'What does your car need?'}</p>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {services.slice(0, 5).map((s) => (
+                    <li key={s.id}>
+                      <Link
+                        to={`/booking?service=${s.id}`}
+                        className="inline-flex min-h-10 items-center rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:border-signal-500 hover:bg-signal-50 hover:text-signal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-band dark:hover:bg-slate-800 dark:hover:text-band"
+                      >
+                        {isAr ? s.name_ar : s.name_en || s.name_ar}
+                      </Link>
+                    </li>
+                  ))}
+                  <li>
+                    <Link to="/services" className="inline-flex min-h-10 items-center gap-2 px-2 text-sm font-semibold text-plate-700 hover:text-plate-900 dark:text-band dark:hover:text-white">
+                      {isAr ? 'كل الخدمات' : 'All services'}
+                      <FontAwesomeIcon icon={Arrow} className="text-xs" />
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            )}
+            <div className="animate-fade-up-delay-3 mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link
                 to="/booking"
-                className="animate-pulse-glow group flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-700 to-orange-800 px-8 py-4 text-lg font-black text-white shadow-2xl shadow-orange-700/30 transition-all hover:scale-105 hover:shadow-orange-700/50"
+                className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-signal-500 px-6 text-base font-bold text-white shadow-[0_1px_0_rgba(14,15,18,0.15)] transition-colors hover:bg-signal-600"
               >
-                <FontAwesomeIcon icon={faScrewdriverWrench} className="transition group-hover:rotate-12" />
                 {t('landing.ctaPrimary')}
               </Link>
-              <Link
-                to="/services"
-                className="flex items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/5 px-8 py-4 text-lg font-bold text-white backdrop-blur-sm transition-all hover:scale-105 hover:bg-white/10 hover:border-white/40"
-              >
-                {t('landing.ctaSecondary')}
-                <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} />
-              </Link>
+              {services.length === 0 && (
+                <Link
+                  to="/services"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-slate-300 bg-white px-6 text-base font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                >
+                  {t('landing.ctaSecondary')}
+                </Link>
+              )}
+              <NextSlot isAr={isAr} />
             </div>
-
-            {/* trust badges */}
-            <div className="animate-fade-up-delay-4 mt-10 flex flex-wrap gap-4">
-              {trustItems.map((b) => (
-                <span key={b} className="flex items-center gap-1.5 text-sm text-slate-300">
-                  <FontAwesomeIcon icon={faCheck} className="text-amber-400" />
-                  {b}
-                </span>
-              ))}
-            </div>
-            </div>
+            {trustItems.length > 0 && (
+              <ul className="animate-fade-up-delay-4 mt-8 flex flex-wrap gap-x-6 gap-y-2">
+                {trustItems.map((b) => (
+                  <li key={b} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                    <FontAwesomeIcon icon={faCheck} className="text-plate-600 dark:text-band" />
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </div>
 
-        {/* scroll indicator */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 opacity-50">
-          <div className="h-10 w-6 rounded-full border-2 border-white/40 flex items-start justify-center pt-1.5">
-            <div className="h-2 w-1 rounded-full bg-white animate-bounce" />
-          </div>
+          <figure className="relative">
+            <img
+              src={workshopHero}
+              srcSet={`${workshopHeroSmall} 960w, ${workshopHero} 1600w`}
+              sizes="(min-width: 1024px) 540px, 100vw"
+              width="1600"
+              height="1200"
+              alt={isAr ? 'واجهة مركز وهدان موتورز لخدمة السيارات في طنطا' : 'The Wahdan Motors service center in Tanta'}
+              fetchPriority="high"
+              decoding="async"
+              className="aspect-[4/3.3] w-full rounded-xl object-cover"
+            />
+            {(hoursLines.length > 0 || phone || mobile) && (
+              /* الكارت تحت الصورة ومركب على حرفها التحتاني بس (الأرضية)، عشان ميغطيش جوه المركز */
+              <figcaption className="animate-fade-up-delay-3 relative z-10 mx-3 -mt-8 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_16px_40px_-20px_rgba(14,15,18,0.45)] sm:mx-6 sm:grid-cols-2 sm:gap-6 dark:border-slate-800 dark:bg-slate-900">
+                {hoursLines.length > 0 && (
+                  <div className="flex items-start gap-3 text-sm">
+                    <FontAwesomeIcon icon={faClock} className="mt-1 text-plate-600 dark:text-band" />
+                    <div>
+                      <p className="font-bold text-slate-900 dark:text-white">{isAr ? 'مواعيد الشغل' : 'Opening hours'}</p>
+                      {hoursLines.map((l) => <p key={l} className="text-slate-600 dark:text-slate-300"><Bidi text={l} /></p>)}
+                    </div>
+                  </div>
+                )}
+                {(phone || mobile) && (
+                  <div className="border-t border-slate-100 pt-1 sm:border-s sm:border-t-0 sm:ps-6 sm:pt-0 dark:border-slate-800">
+                    {[[phone, faPhone], [mobile, faMobileScreenButton]].filter(([n]) => n).map(([n, icon]) => (
+                      <a key={n} href={`tel:${n}`} className="flex min-h-10 items-center gap-3 text-sm font-bold text-plate-700 dark:text-band">
+                        <FontAwesomeIcon icon={icon} className="w-4" />
+                        <Ltr>{n}</Ltr>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </figcaption>
+            )}
+          </figure>
         </div>
       </section>
 
-      {/* ══════════════════ STATS ══════════════════ */}
+      {/* ── Promise strip ── */}
       {stripItems.length > 0 && (
-        <section className="relative z-10 mx-auto max-w-6xl px-4">
-          <div className="-mt-10 grid grid-cols-1 gap-4 rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-2xl backdrop-blur sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-900/95">
+        <section className="bg-plate-700 text-white dark:bg-plate-900">
+          <ul className="mx-auto grid max-w-6xl gap-x-8 gap-y-4 px-4 py-7 sm:grid-cols-3">
             {stripItems.map((x, i) => (
-              <div key={x.ar} className="reveal flex flex-col items-center gap-2 text-center">
-                <FontAwesomeIcon icon={stripIcons[i % stripIcons.length]} className="text-2xl text-amber-500" />
-                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">{pickItem(x, isAr)}</div>
-              </div>
+              <Reveal as="li" key={x.ar} delay={i * 120} className="flex items-center gap-3 font-semibold">
+                <FontAwesomeIcon icon={stripIcons[i % stripIcons.length]} className="text-band" />
+                {pickItem(x, isAr)}
+              </Reveal>
             ))}
+          </ul>
+        </section>
+      )}
+
+      <BrandsMarquee brands={content.brands} isAr={isAr} />
+
+      <Reveal><Offers /></Reveal>
+
+      {/* ── Why us ── */}
+      {features.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
+          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.6fr]">
+            <Reveal className="lg:sticky lg:top-28 lg:self-start">
+              <h2 className="text-3xl font-extrabold leading-tight text-slate-950 md:text-4xl dark:text-white">
+                {isAr ? 'ليه تختار وهدان موتورز؟' : 'Why choose Wahdan Motors?'}
+              </h2>
+              <p className="mt-4 max-w-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {isAr ? 'خدمة واضحة وأسعار معروفة قبل ما نبدأ.' : 'Clear service and prices you know before we start.'}
+              </p>
+            </Reveal>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {features.map((f, i) => (
+                <Reveal key={f.title} delay={(i % 2) * 100 + Math.floor(i / 2) * 60}>
+                  <div className="group flex h-full gap-4 rounded-xl border border-slate-200 bg-white p-5 transition sm:block sm:p-6 duration-300 hover:-translate-y-1 hover:border-signal-500/40 hover:shadow-[0_20px_40px_-24px_rgba(14,15,18,0.35)] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-band/40">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-signal-50 text-signal-600 transition-colors duration-300 group-hover:bg-signal-500 group-hover:text-white dark:bg-slate-800 dark:text-band dark:group-hover:bg-band dark:group-hover:text-slate-950">
+                      <FontAwesomeIcon icon={f.icon} />
+                    </span>
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900 sm:mt-4 dark:text-white">{f.title}</h3>
+                      <p className="mt-1.5 leading-relaxed text-slate-600 sm:mt-2 dark:text-slate-300">{f.desc}</p>
+                    </div>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
           </div>
         </section>
       )}
 
-      {/* ══════════════════ WHY US ══════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 py-24">
-        <div className="mb-14 text-center reveal">
-          <span className="inline-block rounded-full bg-amber-100 px-4 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 mb-3">
-            {isAr ? 'مميزاتنا' : 'Our Advantages'}
-          </span>
-          <h2 className="text-3xl font-black text-slate-900 dark:text-white md:text-4xl">{isAr ? 'ليه تختار وهدان موتورز؟' : 'Why choose Wahdan Motors?'}</h2>
-          <p className="mt-3 text-slate-500 dark:text-slate-400 max-w-xl mx-auto">{isAr ? 'خدمة واضحة وأسعار معروفة قبل ما نبدأ' : 'Clear service and prices you know before we start'}</p>
-        </div>
+      <StatsBand stats={content.stats} isAr={isAr} />
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map((f, i) => (
-            <div
-              key={f.title}
-              className="reveal card-shine group rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-sm transition-all duration-500 hover:-translate-y-2 hover:border-transparent hover:shadow-2xl dark:border-slate-800 dark:bg-slate-900"
-              style={{ transitionDelay: `${i * 80}ms` }}
-            >
-              <div className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br ${f.color} text-white text-2xl shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}>
-                <FontAwesomeIcon icon={f.icon} />
-              </div>
-              <div className="mb-2 text-lg font-black text-slate-800 dark:text-slate-100">{f.title}</div>
-              <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">{f.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ══════════════════ HOW IT WORKS ══════════════════ */}
-      <section className="bg-slate-50 dark:bg-slate-900/50 py-24">
-        <div className="mx-auto max-w-6xl px-4">
-          <div className="mb-14 text-center reveal">
-            <span className="inline-block rounded-full bg-amber-100 px-4 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 mb-3">
-              {isAr ? 'خطوات بسيطة' : 'Simple Steps'}
-            </span>
-            <h2 className="text-3xl font-black text-slate-900 dark:text-white md:text-4xl">
-              {isAr ? 'ازاي بيشتغل معنا؟' : 'How Does It Work?'}
-            </h2>
-          </div>
-
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((s, i) => (
-              <div key={s.n} className="reveal relative text-center" style={{ transitionDelay: `${i * 100}ms` }}>
-                {/* connector line */}
-                {i < steps.length - 1 && (
-                  <div className="absolute top-8 start-[60%] hidden h-0.5 w-[80%] bg-gradient-to-r from-amber-300 to-amber-100 dark:from-amber-700 dark:to-transparent lg:block" />
-                )}
-                <div className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-4 border-amber-200 bg-white shadow-lg dark:border-amber-800 dark:bg-slate-900">
-                  <FontAwesomeIcon icon={s.icon} className="text-amber-500 text-xl" />
-                  <span className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-slate-950">
-                    {s.n}
-                  </span>
-                </div>
-                <p className="font-bold text-slate-800 dark:text-slate-100">{s.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══════════════════ DIAGNOSTICS SPOTLIGHT ══════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 py-24">
-        <div className="grid items-center gap-10 overflow-hidden rounded-3xl border border-slate-200 bg-white p-8 shadow-xl md:grid-cols-2 md:p-12 dark:border-slate-800 dark:bg-slate-900">
-          <div className="overflow-hidden rounded-2xl shadow-xl reveal animate-slide-left">
-            <img
-              src={diagnosticsImg}
-              alt={spotlightTitle}
-              loading="lazy"
-              className="h-80 w-full object-cover transition duration-700 hover:scale-105"
-            />
-          </div>
-          <div className="space-y-5 reveal animate-slide-right">
-            <h2 className="text-2xl font-black text-slate-900 md:text-3xl dark:text-white">
-              {spotlightTitle}
-            </h2>
-            <p className="leading-relaxed text-slate-600 dark:text-slate-300">
-              {pick(content, 'spotlight_text', isAr)}
-            </p>
-            <ul className="space-y-2">
-              {spotlightBullets.map((item) => (
-                <li key={item} className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-                  <FontAwesomeIcon icon={faCheckCircle} className="text-amber-500 flex-shrink-0" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <Link
-              to="/booking"
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-700 to-orange-800 px-6 py-3 font-bold text-white shadow-lg shadow-amber-200 transition hover:scale-105 hover:shadow-amber-400/50 dark:shadow-amber-900/30"
-            >
-              {t('landing.ctaPrimary')}
-              <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ══════════════════ SERVICES PREVIEW ══════════════════ */}
-      {services.length > 0 && (
-        <section className="bg-slate-50 dark:bg-slate-900/50 py-24">
+      {/* ── How it works: a real sequence, so it is numbered ── */}
+      {steps.length > 0 && (
+        <section className="border-y border-slate-200 bg-white py-20 dark:border-slate-800 dark:bg-slate-900">
           <div className="mx-auto max-w-6xl px-4">
-            <div className="mb-14 text-center reveal">
-              <span className="inline-block rounded-full bg-amber-100 px-4 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 mb-3">
-                {isAr ? 'خدماتنا' : 'Our Services'}
-              </span>
-              <h2 className="text-3xl font-black text-slate-900 dark:text-white md:text-4xl">
+            <Reveal as="h2" className="text-3xl font-extrabold text-slate-950 md:text-4xl dark:text-white">
+              {isAr ? 'إزاي بنشتغل معاك' : 'How it works'}
+            </Reveal>
+            <StepsTimeline steps={steps} isAr={isAr} />
+          </div>
+        </section>
+      )}
+
+      {/* ── Diagnostics spotlight ── */}
+      {spotlightTitle && (
+        <section className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
+          <div className="grid items-center gap-10 md:grid-cols-2 md:gap-14">
+            <Reveal className="overflow-hidden rounded-xl">
+              <img
+                src={content.spotlight_image || diagnosticsImg}
+                alt={spotlightTitle}
+                loading="lazy"
+                className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+              />
+            </Reveal>
+            <Reveal delay={120}>
+              <h2 className="text-3xl font-extrabold leading-tight text-slate-950 dark:text-white">{spotlightTitle}</h2>
+              <p className="mt-4 leading-relaxed text-slate-600 dark:text-slate-300">{pick(content, 'spotlight_text', isAr)}</p>
+              {spotlightBullets.length > 0 && (
+                <ul className="mt-6 space-y-3">
+                  {spotlightBullets.map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-slate-800 dark:text-slate-200">
+                      <FontAwesomeIcon icon={faCheck} className="mt-1.5 text-plate-600 dark:text-band" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link
+                to="/booking"
+                className="mt-8 inline-flex min-h-12 items-center rounded-lg bg-signal-500 px-6 font-bold text-white transition-colors hover:bg-signal-600"
+              >
+                {t('landing.ctaPrimary')}
+              </Link>
+            </Reveal>
+          </div>
+        </section>
+      )}
+
+      {/* ── Services: read like the price board on the workshop wall ── */}
+      {services.length > 0 && (
+        <section className="bg-slate-50 py-20 dark:bg-slate-950 lg:py-24">
+          <div className="mx-auto max-w-6xl px-4">
+            <Reveal className="flex flex-wrap items-end justify-between gap-4">
+              <h2 className="text-3xl font-extrabold text-slate-950 md:text-4xl dark:text-white">
                 {t('landing.servicesPreviewTitle')}
               </h2>
-            </div>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {services.slice(0, 6).map((s, idx) => (
-                <div
-                  key={s.id}
-                  style={{ animationDelay: `${idx * 70}ms` }}
-                  className="reveal card-shine group flex flex-col rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-all duration-300 hover:-translate-y-2 hover:border-amber-200 hover:shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:hover:border-amber-700"
-                >
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 text-xl shadow-md transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <FontAwesomeIcon icon={serviceIcons[idx % serviceIcons.length]} />
+              <Link to="/services" className="inline-flex min-h-11 items-center gap-2 font-semibold text-plate-700 hover:text-plate-900 dark:text-band dark:hover:text-white">
+                {isAr ? 'كل الخدمات' : 'All services'}
+                <FontAwesomeIcon icon={Arrow} className="text-xs" />
+              </Link>
+            </Reveal>
+            <Reveal as="ul" delay={100} className="mt-8 grid overflow-hidden rounded-xl border border-slate-200 bg-white md:grid-cols-2 dark:border-slate-800 dark:bg-slate-900">
+              {services.slice(0, 6).map((s) => (
+                <li key={s.id} className="flex flex-col gap-3 border-b border-slate-200 p-6 dark:border-slate-800 md:[&:nth-child(odd)]:border-e">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">{isAr ? s.name_ar : s.name_en || s.name_ar}</h3>
+                    {s.price && (
+                      <span className="shrink-0 font-display text-lg font-bold text-plate-700 dark:text-band">
+                        {money(s.price)} <span className="text-sm font-semibold">{isAr ? 'ج.م' : 'EGP'}</span>
+                      </span>
+                    )}
                   </div>
-                  <h3 className="text-lg font-black text-slate-800 dark:text-slate-100 mb-2">
-                    {isAr ? s.name_ar : s.name_en || s.name_ar}
-                  </h3>
-                  <p className="flex-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                  <p className="flex-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {isAr ? s.description_ar : s.description_en || s.description_ar}
                   </p>
-                  {s.price && (
-                    <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 w-fit">
-                      {money(s.price)} {isAr ? 'ج.م' : 'EGP'}
-                    </div>
-                  )}
                   <Link
                     to={`/booking?service=${s.id}`}
-                    className="mt-5 inline-flex min-h-11 items-center gap-2 font-bold text-orange-700 transition-all hover:gap-3 dark:text-amber-400"
+                    className="group inline-flex min-h-11 w-fit items-center gap-2 text-sm font-bold text-plate-700 hover:text-plate-900 dark:text-band dark:hover:text-white"
                   >
                     {t('services.book')}
-                    <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} className="text-xs" />
+                    <FontAwesomeIcon icon={Arrow} className="text-xs transition-transform rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1" />
                   </Link>
-                </div>
+                </li>
               ))}
-            </div>
-            <div className="mt-10 text-center">
-              <Link
-                to="/services"
-                className="inline-flex items-center gap-2 rounded-2xl border-2 border-amber-400 px-8 py-3 font-bold text-orange-700 transition hover:bg-orange-700 hover:text-white dark:text-amber-400 dark:border-amber-600 dark:hover:border-amber-500"
-              >
-                {isAr ? 'شوف كل الخدمات' : 'View All Services'}
-                <FontAwesomeIcon icon={isAr ? faArrowLeft : faArrowRight} />
-              </Link>
-            </div>
+            </Reveal>
           </div>
         </section>
       )}
 
-      {/* ══════════════════ GALLERY: بتظهر بس لما يبقى فيه صور أو فيديوهات ══════════════════ */}
-      <Gallery framed />
+      <Testimonials items={content.testimonials} reviewsUrl={content.reviews_url} isAr={isAr} />
 
-      {/* ══════════════════ CTA BANNER ══════════════════ */}
-      <section className="mx-auto max-w-6xl px-4 py-24">
-        <div className="reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-700 via-orange-700 to-orange-800 p-10 text-center text-white shadow-2xl shadow-amber-200 dark:shadow-amber-900/30 md:p-16">
-          {/* decorative */}
-          <FontAwesomeIcon icon={faGear} className="absolute -right-8 -top-8 text-[160px] text-white/10 animate-spin-slow" />
-          <FontAwesomeIcon icon={faWrench} className="absolute -left-6 -bottom-6 text-[120px] text-white/10 animate-wrench" />
+      <Reveal><Gallery framed /></Reveal>
 
-          <div className="relative">
-            <FontAwesomeIcon icon={faCar} className="text-5xl mb-4 opacity-80 animate-float" />
-            <h2 className="text-3xl font-black md:text-5xl mb-3">{isAr ? 'جاهز تحجز ميعاد صيانة؟' : 'Ready to book a service?'}</h2>
-            <p className="mx-auto mt-3 max-w-xl text-amber-50/90 text-lg">{isAr ? 'احجز أونلاين وهنأكدلك الميعاد في أقرب وقت.' : 'Book online and we will confirm your appointment soon.'}</p>
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Link
-                to="/booking"
-                className="rounded-2xl bg-white px-8 py-4 text-lg font-black text-orange-700 dark:bg-slate-900 dark:text-amber-400 shadow-xl transition hover:scale-105 hover:shadow-2xl"
-              >
-                {t('landing.ctaPrimary')}
-              </Link>
-              {waHref && (
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-8 py-4 text-lg font-bold text-white backdrop-blur transition hover:scale-105 hover:bg-white/20"
-                >
-                  <FontAwesomeIcon icon={faWhatsapp} />
-                  {isAr ? 'واتساب' : 'WhatsApp'}
-                </a>
-              )}
-            </div>
+      <Faq faqs={content.faqs} isAr={isAr} waHref={waHref} />
+
+      {/* ── Closing call to action ── */}
+      <section className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
+        <Reveal className="grid items-center gap-8 rounded-2xl bg-plate-700 p-8 text-white md:grid-cols-[1.4fr_1fr] md:p-12 dark:bg-plate-900">
+          <div>
+            <h2 className="text-3xl font-extrabold md:text-4xl">{isAr ? 'جاهز تحجز ميعاد صيانة؟' : 'Ready to book a service?'}</h2>
+            <p className="mt-3 max-w-lg text-lg text-plate-100">{isAr ? 'احجز أونلاين وهنأكدلك الميعاد في أقرب وقت.' : 'Book online and we will confirm your appointment soon.'}</p>
           </div>
-        </div>
+          <div className="flex flex-wrap gap-3 md:justify-end">
+            <Link
+              to="/booking"
+              className="inline-flex min-h-12 items-center rounded-lg bg-white px-6 text-base font-bold text-plate-800 transition-colors hover:bg-plate-50"
+            >
+              {t('landing.ctaPrimary')}
+            </Link>
+            {waHref && (
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-white/40 px-6 text-base font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                <FontAwesomeIcon icon={faWhatsapp} />
+                {isAr ? 'واتساب' : 'WhatsApp'}
+              </a>
+            )}
+          </div>
+        </Reveal>
       </section>
 
     </div>

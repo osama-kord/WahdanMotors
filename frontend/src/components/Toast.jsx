@@ -45,7 +45,7 @@ export default function ToastHost() {
         >
           <FontAwesomeIcon
             icon={item.type === 'error' ? faTriangleExclamation : faCircleCheck}
-            className={item.type === 'error' ? 'text-white' : 'text-amber-400'}
+            className={item.type === 'error' ? 'text-white' : 'text-signal-400'}
           />
           <span>{item.message}</span>
         </div>

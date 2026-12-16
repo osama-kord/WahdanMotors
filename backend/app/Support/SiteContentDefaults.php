@@ -9,7 +9,7 @@ namespace App\Support;
 class SiteContentDefaults
 {
     public const HERO = [
-        'hero_badge_ar' => 'ورشة صيانة سيارات',
+        'hero_badge_ar' => 'مركز صيانة سيارات',
         'hero_badge_en' => 'Car repair workshop',
         'hero_title_ar' => 'سيارتك تستاهل',
         'hero_title_en' => 'Your car deserves',
@@ -48,7 +48,7 @@ class SiteContentDefaults
 
     public const STEPS = [
         ['ar' => 'احجز أونلاين أو اتصل بينا', 'en' => 'Book online or call us'],
-        ['ar' => 'وصّل سيارتك للورشة', 'en' => 'Bring your car in'],
+        ['ar' => 'وصّل سيارتك للمركز', 'en' => 'Bring your car in'],
         ['ar' => 'فريقنا يفحص ويصلح', 'en' => 'Our team inspects and fixes'],
         ['ar' => 'استلم سيارتك وانت مبسوط', 'en' => 'Pick up your car'],
     ];
@@ -67,7 +67,7 @@ class SiteContentDefaults
     ];
 
     public const FOOTER = [
-        'footer_text_ar' => 'ورشة صيانة سيارات. احجز ميعادك أونلاين أو كلمنا.',
+        'footer_text_ar' => 'مركز صيانة سيارات. احجز ميعادك أونلاين أو كلمنا.',
         'footer_text_en' => 'Car repair workshop. Book online or give us a call.',
     ];
 
@@ -79,6 +79,11 @@ class SiteContentDefaults
             'why_cards' => self::WHY_CARDS,
             'steps' => self::STEPS,
             'spotlight_bullets' => self::SPOTLIGHT_BULLETS,
+            // الأرقام والآراء والماركات والأسئلة لازم تكون من المركز نفسه، فبتبدأ فاضية
+            'stats' => [],
+            'testimonials' => [],
+            'brands' => [],
+            'faqs' => [],
         ]);
     }
 }

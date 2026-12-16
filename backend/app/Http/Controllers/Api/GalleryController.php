@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\GalleryItem;
+use App\Support\ImageUpload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -65,7 +66,7 @@ class GalleryController extends Controller
             'video_url' => ['nullable', 'string'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
-            'image' => ['nullable', 'image', 'max:10240'],
+            'image' => ['nullable', ...ImageUpload::rules()],
         ]);
 
         if ($validator->fails()) {
@@ -113,7 +114,7 @@ class GalleryController extends Controller
             'video_url' => ['sometimes', 'nullable', 'string'],
             'is_active' => ['sometimes', 'nullable', 'boolean'],
             'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'image' => ['sometimes', 'nullable', 'image', 'max:10240'],
+            'image' => ['sometimes', 'nullable', ...ImageUpload::rules()],
         ]);
 
         if ($validator->fails()) {

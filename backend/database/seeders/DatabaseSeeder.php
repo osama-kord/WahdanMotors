@@ -2,13 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Models\GalleryItem;
 use App\Models\Location;
 use App\Models\Service;
 use App\Models\SiteContent;
 use App\Models\User;
 use App\Models\WorkshopSettings;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -28,41 +28,47 @@ class DatabaseSeeder extends Seeder
         }
 
         Location::updateOrCreate(
-            ['name_ar' => 'ورشة وهدان موتورز'],
+            ['name_ar' => 'مركز وهدان موتورز'],
             [
-                'name_en' => 'Wahdan Motors Workshop',
-                'address_ar' => 'القاهرة، مصر',
-                'address_en' => 'Cairo, Egypt',
-                'phone' => '+201000000000',
-                'latitude' => 30.0444,
-                'longitude' => 31.2357,
-                'google_maps_url' => 'https://maps.google.com/?q=30.0444,31.2357',
+                'name_en' => 'Wahdan Motors Center',
+                'address_ar' => 'طنطا - شارع نجف الجامعة، أمام كلية طب الأسنان',
+                'address_en' => 'Nagaf El-Gamaa St., opposite the Faculty of Dentistry, Tanta, Egypt',
+                'phone' => '0403354820',
+                // دبوس "وهدان موتورز" على جوجل ماب
+                'latitude' => 30.7985111,
+                'longitude' => 30.9887814,
+                'google_maps_url' => 'https://maps.app.goo.gl/GrxwkzB1ZEZvRGYf7',
+                'facebook_url' => 'https://www.facebook.com/wahdanmotors',
                 'is_active' => true,
             ]
         );
 
-        $videos = [
-            ['kind' => 'video', 'title_ar' => 'تغيير زيت المحرك — شرح كامل', 'title_en' => 'Engine Oil Change — Full Tutorial', 'video_url' => 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'sort_order' => 1],
-            ['kind' => 'video', 'title_ar' => 'كيفية فحص الفرامل بنفسك', 'title_en' => 'How to Check Your Brakes', 'video_url' => 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'sort_order' => 2],
-        ];
-
-        foreach ($videos as $video) {
-            GalleryItem::updateOrCreate(['title_ar' => $video['title_ar']], $video);
-        }
-
         // Fixed admin account. firstOrCreate: the username is always "admin",
         // but the password/email are only set on first creation so re-seeding
         // never overwrites a password the admin later changed or reset.
-        User::firstOrCreate(
+        // Initial admin password: from ADMIN_INITIAL_PASSWORD, otherwise a random one
+        // printed once below. Never commit a real password to the repository.
+        $password = (string) env('ADMIN_INITIAL_PASSWORD', '');
+        $generated = $password === '';
+        if ($generated) {
+            $password = Str::password(16, symbols: false);
+        }
+
+        $admin = User::firstOrCreate(
             ['username' => 'admin'],
             [
                 'name' => 'admin',
                 'email' => 'osamagamalmohammed@gmail.com',
                 'phone' => null,
                 'role' => 'admin',
-                'password' => 'admin1234',
+                'password' => $password,
             ]
         );
+
+        if ($admin->wasRecentlyCreated && $generated && $this->command) {
+            $this->command->warn("Admin account created: username=admin password={$password}");
+            $this->command->warn('Save this password now and change it after the first login.');
+        }
 
         WorkshopSettings::getSolo();
         if (! SiteContent::exists()) {

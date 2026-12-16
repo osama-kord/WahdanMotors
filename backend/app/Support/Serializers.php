@@ -4,15 +4,19 @@ namespace App\Support;
 
 use App\Models\Booking;
 use App\Models\Customer;
+use App\Models\Inspection;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use App\Models\InvoicePayment;
 use App\Models\Part;
 use App\Models\PartUsage;
+use App\Models\QualityReview;
+use App\Models\Quotation;
 use App\Models\StockMovement;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
+use App\Models\WorkTask;
 
 /**
  * أشكال الـ API — نفس حقول السيريالايزرز في نسخة Django بالظبط.
@@ -91,7 +95,7 @@ class Serializers
             'quantity' => Money::fmt($i->quantity),
             'unit_price' => Money::fmt($i->unit_price),
             'total' => $i->total,
-            'quotation_line' => null,
+            'quotation_line' => $i->quotation_line_id,
             'warranty_days' => $i->warranty_days,
         ];
     }
@@ -107,7 +111,7 @@ class Serializers
             'unit_price' => Money::fmt($u->unit_price),
             'total' => $u->total,
             'returned_at' => $u->returned_at?->toIso8601String(),
-            'quotation_line' => null,
+            'quotation_line' => $u->quotation_line_id,
             'customer_supplied' => (bool) $u->customer_supplied,
             'warranty_days' => $u->warranty_days,
         ];
@@ -122,7 +126,7 @@ class Serializers
             'customer_name' => $wo->customer?->name,
             'customer_phone' => $wo->customer?->phone,
             'vehicle' => $wo->vehicle_id,
-            'vehicle_label' => $wo->vehicle?->label ?? '',
+            'vehicle_label' => $wo->vehicle?->label ?? '', 'vehicle_plate' => $wo->vehicle?->plate_number ?? '',
             'booking' => $wo->booking_id,
             'status' => $wo->status,
             'status_label' => WorkOrder::STATUS_LABELS[$wo->status] ?? $wo->status,
@@ -135,27 +139,67 @@ class Serializers
             'tax_rate' => Money::fmt($wo->tax_rate),
             'opened_at' => $wo->opened_at?->toIso8601String(),
             'closed_at' => $wo->closed_at?->toIso8601String(),
-            'items' => $wo->items()->get()->map(fn ($i) => self::workOrderItem($i))->values(),
-            'part_usages' => $wo->partUsages()->with('part')->get()->map(fn ($u) => self::partUsage($u))->values(),
+            'items' => $wo->rowsOf('items')->map(fn ($i) => self::workOrderItem($i))->values(),
+            'part_usages' => ($wo->relationLoaded('partUsages') ? $wo->partUsages : $wo->partUsages()->with('part')->get())
+                ->map(fn ($u) => self::partUsage($u))->values(),
             'labor_total' => $wo->labor_total,
             'parts_total' => $wo->parts_total,
             'subtotal' => $wo->subtotal,
             'tax_amount' => $wo->tax_amount,
             'total' => $wo->total,
-            'invoice_count' => $wo->invoices()->count(),
+            'invoice_count' => $wo->invoices_count ?? $wo->invoices()->count(),
             'allowed_next' => $wo->allowed_next,
-            'quotation' => null,
-            'inspections' => [],
-            'technician_ref' => null,
-            'technician_name' => '',
-            'tasks' => ['total' => 0, 'open' => 0, 'done' => 0, 'overdue' => 0],
-            'quality' => null,
+            'quotation' => self::workOrderQuotation($wo),
+            'inspections' => ($wo->relationLoaded('inspections') ? $wo->inspections : $wo->inspections()->with('items')->get())->map(fn ($i) => [
+                'id' => $i->id, 'number' => $i->number, 'stage' => $i->stage,
+                'stage_label' => Inspection::STAGES[$i->stage] ?? $i->stage, 'status' => $i->status,
+                'status_label' => Inspection::STATUSES[$i->status] ?? $i->status, 'counts' => $i->faultCounts(),
+            ])->values(),
+            'technician_ref' => $wo->technician_ref_id,
+            'technician_name' => $wo->technicianRef?->name ?? '',
+            'tasks' => self::workOrderTasks($wo),
+            'quality' => self::workOrderQuality($wo),
             'origin_work_order' => $wo->origin_work_order_id,
             'origin_number' => $wo->originWorkOrder?->number ?? '',
-            'warranty_covered' => false,
+            'warranty_covered' => $wo->relationLoaded('warrantyClaims')
+                ? $wo->warrantyClaims->contains('decision', 'accepted')
+                : $wo->warrantyClaims()->where('decision', 'accepted')->exists(),
             'source' => $wo->source,
             'utm_campaign' => $wo->utm_campaign,
         ];
+    }
+
+    /** المقايسة الحالية المربوطة بأمر الشغل (لو فيه). */
+    private static function workOrderQuotation(WorkOrder $wo): ?array
+    {
+        $q = $wo->activeQuotation();
+        if ($q === null) {
+            return null;
+        }
+
+        return ['id' => $q->id, 'label' => $q->label, 'status' => $q->status,
+            'status_label' => Quotation::STATUSES[$q->status] ?? $q->status,
+            'approved_total' => $q->approved_total, 'pending_count' => $q->pending_count];
+    }
+
+    private static function workOrderTasks(WorkOrder $wo): array
+    {
+        $rows = $wo->rowsOf('tasks');
+        $open = $rows->whereIn('status', WorkTask::OPEN);
+
+        return ['total' => $rows->count(), 'open' => $open->count(), 'done' => $rows->where('status', 'done')->count(),
+            'overdue' => $open->filter(fn ($t) => $t->due_at && $t->due_at->isPast())->count()];
+    }
+
+    private static function workOrderQuality(WorkOrder $wo): ?array
+    {
+        $r = $wo->relationLoaded('qualityReviews') ? $wo->qualityReviews->first() : $wo->qualityReviews()->first();
+        if ($r === null) {
+            return null;
+        }
+
+        return ['result' => $r->result, 'result_label' => QualityReview::RESULTS[$r->result] ?? $r->result,
+            'reviewed_at' => $r->reviewed_at?->toIso8601String(), 'notes' => $r->notes];
     }
 
     public static function invoiceLine(InvoiceLine $l): array
@@ -196,7 +240,7 @@ class Serializers
             'customer_name' => $inv->customer?->name,
             'customer_phone' => $inv->customer?->phone,
             'vehicle' => $inv->vehicle_id,
-            'vehicle_label' => $inv->vehicle?->label ?? '',
+            'vehicle_label' => $inv->vehicle?->label ?? '', 'vehicle_plate' => $inv->vehicle?->plate_number ?? '',
             'issued_at' => $inv->issued_at?->format('Y-m-d'),
             'due_at' => $inv->due_at?->format('Y-m-d'),
             'status' => $inv->status,
@@ -205,10 +249,10 @@ class Serializers
             'discount' => Money::fmt($inv->discount),
             'amount_paid' => Money::fmt($inv->amount_paid),
             'notes' => $inv->notes,
-            'quotation' => null,
-            'quotation_label' => '',
-            'lines' => $inv->lines()->get()->map(fn ($l) => self::invoiceLine($l))->values(),
-            'payments' => $inv->payments()->get()->map(fn ($p) => self::invoicePayment($p))->values(),
+            'quotation' => $inv->quotation_id,
+            'quotation_label' => $inv->quotation?->label ?? '',
+            'lines' => $inv->rowsOf('lines')->map(fn ($l) => self::invoiceLine($l))->values(),
+            'payments' => $inv->rowsOf('payments')->map(fn ($p) => self::invoicePayment($p))->values(),
             'subtotal' => $inv->subtotal,
             'tax_amount' => $inv->tax_amount,
             'total' => $inv->total,
@@ -221,7 +265,8 @@ class Serializers
 
     public static function customer(Customer $c): array
     {
-        $vehicles = $c->vehicles()->get()->map(fn ($v) => self::vehicle($v))->values();
+        $vehicles = ($c->relationLoaded('vehicles') ? $c->vehicles : $c->vehicles()->get())
+            ->map(fn ($v) => self::vehicle($v))->values();
 
         return [
             'id' => $c->id,

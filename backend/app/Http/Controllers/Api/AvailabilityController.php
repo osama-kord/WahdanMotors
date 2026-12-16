@@ -19,6 +19,12 @@ class AvailabilityController extends Controller
     {
     }
 
+    /** أقرب ميعاد فاضي، أو null لو مفيش خلال أسبوعين */
+    public function next(): JsonResponse
+    {
+        return response()->json(['next' => $this->availability->nextSlot()]);
+    }
+
     public function show(Request $request): JsonResponse
     {
         $raw = $request->query('date');

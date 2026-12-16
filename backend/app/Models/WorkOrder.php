@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 
 class WorkOrder extends Model
 {
@@ -58,7 +59,7 @@ class WorkOrder extends Model
 
     protected $fillable = [
         'number', 'customer_id', 'vehicle_id', 'booking_id', 'status', 'technician',
-        'origin_work_order_id', 'mileage_in', 'complaint', 'diagnosis', 'notes',
+        'origin_work_order_id', 'technician_ref_id', 'mileage_in', 'complaint', 'diagnosis', 'notes',
         'discount', 'tax_rate', 'opened_at', 'closed_at', 'source', 'utm_medium', 'utm_campaign',
     ];
 
@@ -72,6 +73,12 @@ class WorkOrder extends Model
 
     protected static function booted(): void
     {
+        // useCurrent() في SQLite بيكتب وقت UTC والتطبيق بيقراه بتوقيت مصر، فالأمر اللي يتفتح
+        // بين 12 و2 بالليل كان بيتسجّل بتاريخ امبارح. الوقت بييجي من التطبيق بدل القاعدة.
+        static::creating(function (WorkOrder $order) {
+            $order->opened_at ??= now();
+        });
+
         static::saving(function (WorkOrder $order) {
             if (! $order->number) {
                 $last = static::query()->orderByDesc('id')->value('id');
@@ -144,6 +151,64 @@ class WorkOrder extends Model
         return $this->hasMany(self::class, 'origin_work_order_id');
     }
 
+    public function technicianRef(): BelongsTo
+    {
+        return $this->belongsTo(Technician::class, 'technician_ref_id');
+    }
+
+    public function quotations(): HasMany
+    {
+        return $this->hasMany(Quotation::class);
+    }
+
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(Inspection::class)->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(WorkTask::class);
+    }
+
+    public function qualityReviews(): HasMany
+    {
+        return $this->hasMany(QualityReview::class)->orderByDesc('reviewed_at')->orderByDesc('id');
+    }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class)->orderByDesc('date')->orderByDesc('id');
+    }
+
+    public function warranties(): HasMany
+    {
+        return $this->hasMany(Warranty::class)->orderBy('end_date')->orderBy('id');
+    }
+
+    public function warrantyClaims(): HasMany
+    {
+        return $this->hasMany(WarrantyClaim::class)->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    /** المقايسة الحالية (آخر نسخة مش قديمة)، أو null. */
+    public function activeQuotation(): ?Quotation
+    {
+        if ($this->relationLoaded('quotations')) {
+            return $this->quotations->where('status', '!=', 'superseded')
+                ->sortByDesc(fn ($q) => [$q->version, $q->id])->first();
+        }
+
+        return $this->quotations()->where('status', '!=', 'superseded')
+            ->orderByDesc('version')->orderByDesc('id')->first();
+    }
+
+    /** Relations the list endpoint eager-loads so serializing many orders stays a fixed number of queries. */
+    public const LIST_RELATIONS = [
+        'customer', 'vehicle', 'items', 'partUsages.part', 'quotations.lines', 'inspections.items',
+        'technicianRef', 'tasks', 'qualityReviews', 'warrantyClaims', 'originWorkOrder',
+    ];
+
     public function copyAttributionFromBooking(): void
     {
         if ($this->source || $this->utm_campaign || ! $this->booking_id) {
@@ -157,9 +222,29 @@ class WorkOrder extends Model
         }
     }
 
+    /** التسليم = بداية الضمان: سجل ضمان لكل بند أجرة أو قطعة ليها مدة (القطع اللي من العميل مالهاش ضمان). */
     public function createWarranties(): void
     {
-        // الضمان هيتنقل في مرحلة «الباقي» — لحد دلوقتي مفيش تنفيذ هنا.
+        if (! \App\Support\AddonsCatalog::enabled('warranty')) {
+            return;
+        }
+        $start = Carbon::today();
+        foreach ($this->items()->where('warranty_days', '>', 0)->get() as $item) {
+            Warranty::firstOrCreate(
+                ['work_order_id' => $this->id, 'work_order_item_id' => $item->id],
+                ['description' => $item->description, 'days' => $item->warranty_days,
+                    'start_date' => $start->toDateString(),
+                    'end_date' => $start->copy()->addDays($item->warranty_days)->toDateString()]);
+        }
+        $usages = $this->partUsages()->with('part')->where('warranty_days', '>', 0)
+            ->where('customer_supplied', false)->whereNull('returned_at')->get();
+        foreach ($usages as $usage) {
+            Warranty::firstOrCreate(
+                ['work_order_id' => $this->id, 'part_usage_id' => $usage->id],
+                ['description' => $usage->part->name_ar, 'days' => $usage->warranty_days,
+                    'start_date' => $start->toDateString(),
+                    'end_date' => $start->copy()->addDays($usage->warranty_days)->toDateString()]);
+        }
     }
 
     public function applyServiceClose(): void
@@ -206,14 +291,23 @@ class WorkOrder extends Model
         return self::TRANSITIONS[$this->status] ?? [];
     }
 
+    /**
+     * The relation's rows: the eager-loaded collection when the list endpoint loaded it,
+     * otherwise a fresh query (so single-order endpoints always see the latest rows).
+     */
+    public function rowsOf(string $relation): Collection
+    {
+        return $this->relationLoaded($relation) ? $this->getRelation($relation) : $this->{$relation}()->get();
+    }
+
     public function getLaborTotalAttribute(): string
     {
-        return Money::fmt($this->items()->get()->sum(fn ($i) => (float) $i->total));
+        return Money::fmt($this->rowsOf('items')->sum(fn ($i) => (float) $i->total));
     }
 
     public function getPartsTotalAttribute(): string
     {
-        return Money::fmt($this->partUsages()->whereNull('returned_at')->get()
+        return Money::fmt($this->rowsOf('partUsages')->whereNull('returned_at')
             ->sum(fn ($p) => (float) $p->total));
     }
 
@@ -224,11 +318,18 @@ class WorkOrder extends Model
 
     public function getTaxAmountAttribute(): string
     {
-        return Money::fmt((float) $this->subtotal * (float) ($this->tax_rate ?? 0) / 100);
+        return self::taxOf($this->subtotal, $this->tax_rate);
     }
 
     public function getTotalAttribute(): string
     {
-        return Money::add($this->subtotal, $this->tax_amount);
+        $subtotal = $this->subtotal;
+
+        return Money::add($subtotal, self::taxOf($subtotal, $this->tax_rate));
+    }
+
+    private static function taxOf(string $subtotal, $rate): string
+    {
+        return Money::fmt((float) $subtotal * (float) ($rate ?? 0) / 100);
     }
 }

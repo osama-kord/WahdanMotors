@@ -6,10 +6,10 @@ import {
   faBars,
   faSun,
   faMoon,
-  faScrewdriverWrench,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
+import BrandLogo from './BrandLogo'
 
 export default function Navbar({ theme, onToggleTheme }) {
   const { t, i18n } = useTranslation()
@@ -42,11 +42,12 @@ export default function Navbar({ theme, onToggleTheme }) {
     localStorage.setItem('lang', next)
   }
 
-  // العميل يشوف: الرئيسية، خدمات، حجز، تواصل
+  // العميل يشوف: الرئيسية، خدمات، عروض، حجز، تواصل
   // الأدمن يشوف: كل ده + المفضلة + لوحة التحكم
   const links = [
     { to: '/',         label: t('nav.home') },
     { to: '/services', label: t('nav.services') },
+    { to: '/offers',   label: t('nav.offers') },
     { to: '/booking',  label: t('nav.booking') },
     { to: '/contact',  label: t('nav.contact') },
     ...(isStaff
@@ -57,31 +58,32 @@ export default function Navbar({ theme, onToggleTheme }) {
   ]
 
   const linkClass = ({ isActive }) =>
-    `relative block rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
+    `relative flex min-h-11 items-center px-3 text-[15px] font-semibold transition-colors after:absolute after:inset-x-3 after:-bottom-px after:h-[3px] after:rounded-full after:transition-colors ${
       isActive
-        ? 'bg-orange-700 text-white shadow-md shadow-amber-200 dark:shadow-amber-900/30'
+        ? 'text-plate-700 after:bg-plate-700 dark:text-white dark:after:bg-signal-400'
+        : 'text-slate-600 after:bg-transparent hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+    }`
+  const mobileLinkClass = ({ isActive }) =>
+    `flex min-h-12 items-center rounded-lg px-3 text-base font-semibold ${
+      isActive
+        ? 'bg-plate-50 text-plate-700 dark:bg-slate-800 dark:text-white'
         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
     }`
+  const iconBtn =
+    'flex min-h-11 min-w-11 items-center justify-center rounded-lg text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
 
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? 'border-b border-slate-200/80 bg-white/95 shadow-lg shadow-slate-200/40 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/95 dark:shadow-slate-900/40'
-          : 'bg-white/80 backdrop-blur dark:bg-slate-900/80'
+      className={`sticky top-0 z-50 border-b bg-white/95 backdrop-blur transition-shadow dark:bg-slate-950/95 ${
+        scrolled ? 'border-slate-200 shadow-[0_1px_0_rgba(14,15,18,0.04),0_8px_24px_-16px_rgba(14,15,18,0.25)] dark:border-slate-800' : 'border-slate-200/70 dark:border-slate-800/70'
       }`}
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        {/* logo */}
-        <Link to="/" className="flex min-h-11 items-center gap-2.5 group">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-md shadow-amber-200 dark:shadow-amber-900/40 transition group-hover:scale-105">
-            <FontAwesomeIcon icon={faScrewdriverWrench} className="text-white text-sm" />
-          </div>
-          <span className="text-lg font-black text-slate-900 dark:text-white">{t('brand')}</span>
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+        <Link to="/" aria-label={t('brand')} className="flex min-h-11 items-center">
+          <BrandLogo />
         </Link>
 
-        {/* desktop nav */}
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav aria-label={i18n.language === 'ar' ? 'الرئيسية' : 'Main'} className="hidden h-full items-stretch lg:flex">
           {links.map((l) => (
             <NavLink key={l.to} to={l.to} end={l.to === '/'} className={linkClass}>
               {l.label}
@@ -89,42 +91,42 @@ export default function Navbar({ theme, onToggleTheme }) {
           ))}
         </nav>
 
-        {/* actions: lang + theme + hamburger فقط */}
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={toggleLang}
-            className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-700 dark:hover:bg-amber-900/20"
-          >
+        <div className="flex items-center gap-1">
+          <button onClick={toggleLang} className={iconBtn} lang={i18n.language === 'ar' ? 'en' : 'ar'}>
             {i18n.language === 'ar' ? 'EN' : 'عربي'}
           </button>
-
           <button
             onClick={onToggleTheme}
-            aria-label="toggle theme"
-            className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-700 dark:hover:bg-amber-900/20"
+            aria-label={theme === 'dark' ? (i18n.language === 'ar' ? 'الوضع الفاتح' : 'Light mode') : (i18n.language === 'ar' ? 'الوضع الغامق' : 'Dark mode')}
+            className={iconBtn}
           >
             <FontAwesomeIcon icon={theme === 'dark' ? faSun : faMoon} />
           </button>
-
+          <Link
+            to="/booking"
+            className="ms-2 hidden min-h-11 items-center rounded-lg bg-signal-500 px-4 text-sm font-bold text-white transition-colors hover:bg-signal-600 lg:inline-flex"
+          >
+            {t('landing.ctaPrimary')}
+          </Link>
           <button
             onClick={() => setOpen(!open)}
-            aria-label="menu"
-            className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700 md:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 transition hover:border-amber-300"
+            aria-label={i18n.language === 'ar' ? 'القائمة' : 'Menu'}
+            aria-expanded={open}
+            className={`${iconBtn} lg:hidden`}
           >
             <FontAwesomeIcon icon={open ? faXmark : faBars} />
           </button>
         </div>
       </div>
 
-      {/* mobile menu */}
       {open && (
-        <nav className="flex flex-col gap-1 border-t border-slate-200 bg-white/95 px-4 py-3 md:hidden dark:border-slate-800 dark:bg-slate-900/95 backdrop-blur-xl animate-fade-up">
+        <nav className="flex flex-col gap-1 border-t border-slate-200 bg-white px-4 py-3 lg:hidden dark:border-slate-800 dark:bg-slate-950">
           {links.map((l) => (
             <NavLink
               key={l.to}
               to={l.to}
               end={l.to === '/'}
-              className={linkClass}
+              className={mobileLinkClass}
               onClick={() => setOpen(false)}
             >
               {l.label}

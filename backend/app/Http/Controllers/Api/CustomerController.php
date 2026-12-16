@@ -67,7 +67,7 @@ class CustomerController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Customer::orderBy('name');
+        $query = Customer::with(['vehicles' => fn ($v) => $v->chaperone(), 'vehicles.openWorkOrders'])->orderBy('name');
         $search = trim((string) $request->query('search', ''));
 
         if ($search !== '') {

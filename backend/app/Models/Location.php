@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class Location extends Model
 {
     protected $fillable = [
-        'name_ar', 'name_en', 'address_ar', 'address_en', 'phone', 'whatsapp',
-        'latitude', 'longitude', 'google_maps_url', 'is_active', 'sort_order',
+        'name_ar', 'name_en', 'address_ar', 'address_en', 'phone', 'mobile', 'whatsapp',
+        'latitude', 'longitude', 'google_maps_url', 'facebook_url', 'is_active', 'sort_order',
     ];
 
     protected $casts = [

@@ -6,6 +6,7 @@ use App\Support\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class Invoice extends Model
@@ -30,7 +31,7 @@ class Invoice extends Model
     protected $fillable = [
         'number', 'public_token', 'work_order_id', 'customer_id', 'vehicle_id',
         'issued_at', 'due_at', 'status', 'tax_rate', 'discount', 'amount_paid',
-        'notes', 'source', 'utm_medium', 'utm_campaign',
+        'notes', 'source', 'utm_medium', 'utm_campaign', 'quotation_id',
     ];
 
     protected $casts = [
@@ -65,6 +66,11 @@ class Invoice extends Model
         });
     }
 
+    public function quotation(): BelongsTo
+    {
+        return $this->belongsTo(Quotation::class);
+    }
+
     public function workOrder(): BelongsTo
     {
         return $this->belongsTo(WorkOrder::class);
@@ -90,9 +96,15 @@ class Invoice extends Model
         return $this->hasMany(InvoicePayment::class)->orderByDesc('paid_at')->orderByDesc('id');
     }
 
+    /** Eager-loaded rows when the list endpoint loaded them, otherwise a fresh query. */
+    public function rowsOf(string $relation): Collection
+    {
+        return $this->relationLoaded($relation) ? $this->getRelation($relation) : $this->{$relation}()->get();
+    }
+
     public function getSubtotalAttribute(): string
     {
-        return Money::fmt($this->lines()->get()->sum(fn ($l) => (float) $l->total));
+        return Money::fmt($this->rowsOf('lines')->sum(fn ($l) => (float) $l->total));
     }
 
     public function getTaxAmountAttribute(): string

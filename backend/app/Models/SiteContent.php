@@ -20,12 +20,25 @@ class SiteContent extends Model
         'why_cards' => ['keys' => ['title_ar', 'title_en', 'desc_ar', 'desc_en'], 'required' => 'title_ar', 'max' => 6, 'label_ar' => 'كروت المميزات', 'label_en' => 'feature cards'],
         'steps' => ['keys' => ['ar', 'en'], 'required' => 'ar', 'max' => 6, 'label_ar' => 'الخطوات', 'label_en' => 'steps'],
         'spotlight_bullets' => ['keys' => ['ar', 'en'], 'required' => 'ar', 'max' => 6, 'label_ar' => 'نقاط الفحص', 'label_en' => 'inspection points'],
+        // أقسام الرئيسية الإضافية: فاضية لحد ما صاحب المركز يملاها ببيانات حقيقية
+        'stats' => ['keys' => ['value', 'suffix', 'label_ar', 'label_en'], 'required' => 'label_ar', 'also' => ['value'], 'max' => 4, 'len' => 60,
+            'label_ar' => 'الأرقام', 'label_en' => 'numbers'],
+        'testimonials' => ['keys' => ['name', 'car', 'rating', 'text_ar', 'text_en'], 'required' => 'text_ar', 'also' => ['name'], 'max' => 12, 'len' => 500,
+            'label_ar' => 'آراء العملاء', 'label_en' => 'reviews'],
+        'brands' => ['keys' => ['name'], 'required' => 'name', 'max' => 24, 'len' => 40,
+            'label_ar' => 'الماركات', 'label_en' => 'brands'],
+        'faqs' => ['keys' => ['q_ar', 'q_en', 'a_ar', 'a_en'], 'required' => 'q_ar', 'also' => ['a_ar'], 'max' => 10, 'len' => 800,
+            'label_ar' => 'الأسئلة الشائعة', 'label_en' => 'FAQ'],
     ];
+
+    /** قوايم كل عنصر فيها بيتحفظ كـ JSON */
+    public const JSON_LISTS = ['trust_items', 'strip_items', 'why_cards', 'steps', 'spotlight_bullets', 'stats', 'testimonials', 'brands', 'faqs'];
 
     protected $fillable = [
         'phone', 'whatsapp',
         ...self::TEXT_FIELDS,
-        'trust_items', 'strip_items', 'why_cards', 'steps', 'spotlight_bullets',
+        ...self::JSON_LISTS,
+        'reviews_url', 'spotlight_image',
         'hours', 'is_published',
     ];
 
@@ -35,6 +48,10 @@ class SiteContent extends Model
         'why_cards' => 'array',
         'steps' => 'array',
         'spotlight_bullets' => 'array',
+        'stats' => 'array',
+        'testimonials' => 'array',
+        'brands' => 'array',
+        'faqs' => 'array',
         'hours' => 'array',
         'is_published' => 'boolean',
     ];
@@ -69,9 +86,11 @@ class SiteContent extends Model
         foreach (self::TEXT_FIELDS as $field) {
             $data[$field] = $this->{$field};
         }
-        foreach (['trust_items', 'strip_items', 'why_cards', 'steps', 'spotlight_bullets'] as $field) {
+        foreach (self::JSON_LISTS as $field) {
             $data[$field] = $this->{$field} ?? [];
         }
+        $data['reviews_url'] = $this->reviews_url ?: '';
+        $data['spotlight_image'] = $this->spotlight_image ? '/uploads/'.$this->spotlight_image : null;
         if ($includeMeta) {
             $data['is_published'] = (bool) $this->is_published;
             $data['updated_at'] = $this->updated_at?->toIso8601String();

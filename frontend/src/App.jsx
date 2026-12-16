@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import AdminDashboard from './admin/AdminDashboard'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import StickyBar from './components/StickyBar'
@@ -10,19 +9,33 @@ import ToastHost from './components/Toast'
 import SheetHost from './components/ActionSheet'
 import Booking from './pages/Booking'
 import Contact from './pages/Contact'
-import ForgotPassword from './pages/ForgotPassword'
 import Home from './pages/Home'
 import NotFound from './pages/NotFound'
-import PublicInvoice from './pages/PublicInvoice'
-import PublicQuotation from './pages/PublicQuotation'
 import { captureAttribution } from './utils/attribution'
-import PublicInspection from './pages/PublicInspection'
 import Services from './pages/Services'
+import OffersPage from './pages/OffersPage'
+
+// لوحة التحكم والصفحات اللي بتتفتح من لينك (فاتورة/مقايسة/فحص) بتتحمّل لما تتطلب بس،
+// عشان زائر الموقع العادي ما ينزّلش كود لوحة التحكم كله.
+const AdminDashboard = lazy(() => import('./admin/AdminDashboard'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const PublicInvoice = lazy(() => import('./pages/PublicInvoice'))
+const PublicQuotation = lazy(() => import('./pages/PublicQuotation'))
+const PublicInspection = lazy(() => import('./pages/PublicInspection'))
+
+function PageLoading() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+      <span className="h-8 w-8 animate-spin rounded-full border-4 border-signal-500 border-t-transparent" />
+    </div>
+  )
+}
 
 const NO_FOOTER_PATHS = ['/forgot', '/admin', '/invoice', '/quote', '/inspection']
 const TITLES = {
-  '/': 'وهدان موتورز | ورشة صيانة سيارات',
-  '/services': 'خدمات الورشة | وهدان موتورز',
+  '/': 'وهدان موتورز | مركز صيانة سيارات',
+  '/services': 'خدمات المركز | وهدان موتورز',
+  '/offers': 'العروض | وهدان موتورز',
   '/booking': 'احجز موعد صيانة | وهدان موتورز',
   '/contact': 'الموقع والتواصل | وهدان موتورز',
   '/admin': 'لوحة التحكم | وهدان موتورز',
@@ -80,9 +93,11 @@ export default function App() {
         </div>
       )}
       <main className="flex-1">
+        <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/"          element={<Home />} />
           <Route path="/services"  element={<Services />} />
+          <Route path="/offers"    element={<OffersPage />} />
           <Route path="/booking"   element={<Booking />} />
           <Route path="/contact"   element={<Contact />} />
           <Route path="/admin"     element={<AdminDashboard theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />} />
@@ -92,6 +107,7 @@ export default function App() {
           <Route path="/inspection/:token" element={<PublicInspection />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </main>
       {!hideFooter && <Footer />}
       {!hideBar && <StickyBar site={site} />}

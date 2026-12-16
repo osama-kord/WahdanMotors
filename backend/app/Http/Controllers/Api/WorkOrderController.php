@@ -8,9 +8,12 @@ use App\Models\InvoiceLine;
 use App\Models\Part;
 use App\Models\PartUsage;
 use App\Models\StockMovement;
+use App\Models\Technician;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
+use App\Models\WorkTask;
 use App\Services\AuditLogger;
+use App\Support\AddonsCatalog;
 use App\Support\Money;
 use App\Support\Serializers;
 use App\Support\UiLang;
@@ -38,11 +41,23 @@ class WorkOrderController extends Controller
             'This work order was delivered to the customer, so its lines, parts and totals are locked. If something needs changing, create a new work order.');
     }
 
+    private function needsApproval(Request $request, WorkOrder $order): ?JsonResponse
+    {
+        if (! AddonsCatalog::enabled('quotations')
+            || ! $order->quotations()->where('status', '!=', 'superseded')->exists()) {
+            return null;
+        }
+
+        return response()->json(['detail' => $this->tr($request,
+            'أمر الشغل ده عليه مقايسة، ومينفعش يتضاف عليه شغل أو قطع من برّه المقايسة. اعمل نسخة جديدة من المقايسة، ضيف فيها البند، وخلّي العميل يوافق عليه وبعدها نفّذ البنود المعتمدة.',
+            'This work order has a quotation, so work or parts cannot be added outside that quotation. Create a new version of the quotation, add the line to it, get the customer to approve it, then apply the approved lines.')], 400);
+    }
+
     private function normalizedData(Request $request): array
     {
         $data = $request->all();
         foreach (['customer' => 'customer_id', 'vehicle' => 'vehicle_id', 'booking' => 'booking_id',
-            'service' => 'service_id', 'part' => 'part_id'] as $alias => $field) {
+            'service' => 'service_id', 'part' => 'part_id', 'technician_ref' => 'technician_ref_id'] as $alias => $field) {
             if (array_key_exists($alias, $data) && ! array_key_exists($field, $data)) {
                 $data[$field] = $data[$alias];
             }
@@ -53,7 +68,8 @@ class WorkOrderController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = WorkOrder::with(['customer', 'vehicle'])->orderByDesc('opened_at')->orderByDesc('id');
+        $query = WorkOrder::with(WorkOrder::LIST_RELATIONS)->withCount('invoices')
+            ->orderByDesc('opened_at')->orderByDesc('id');
         $status = $request->query('status');
         if (in_array($status, WorkOrder::STATUSES, true)) {
             $query->where('status', $status);
@@ -84,6 +100,7 @@ class WorkOrderController extends Controller
             'booking_id' => ['nullable', 'integer', 'exists:bookings,id'],
             'status' => ['nullable', 'string', 'in:'.implode(',', WorkOrder::STATUSES)],
             'technician' => ['nullable', 'string', 'max:80'],
+            'technician_ref_id' => ['nullable', 'integer', 'exists:technicians,id'],
             'mileage_in' => ['nullable', 'integer', 'min:0'],
             'complaint' => ['nullable', 'string'],
             'diagnosis' => ['nullable', 'string'],
@@ -104,12 +121,17 @@ class WorkOrderController extends Controller
         }
 
         $v = $validator->validated();
+        // اختيار فني من السجل بيكتب اسمه في خانة الفني
+        if (! empty($v['technician_ref_id'])) {
+            $v['technician'] = Technician::find($v['technician_ref_id'])->name;
+        }
         $order = new WorkOrder([
             'customer_id' => $v['customer_id'],
             'vehicle_id' => $v['vehicle_id'] ?? null,
             'booking_id' => $v['booking_id'] ?? null,
             'status' => $status,
             'technician' => $v['technician'] ?? '',
+            'technician_ref_id' => $v['technician_ref_id'] ?? null,
             'mileage_in' => $v['mileage_in'] ?? null,
             'complaint' => $v['complaint'] ?? '',
             'diagnosis' => $v['diagnosis'] ?? '',
@@ -147,6 +169,7 @@ class WorkOrderController extends Controller
             'booking_id' => ['sometimes', 'nullable', 'integer', 'exists:bookings,id'],
             'status' => ['sometimes', 'string'],
             'technician' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'technician_ref_id' => ['sometimes', 'nullable', 'integer', 'exists:technicians,id'],
             'mileage_in' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'complaint' => ['sometimes', 'nullable', 'string'],
             'diagnosis' => ['sometimes', 'nullable', 'string'],
@@ -169,8 +192,20 @@ class WorkOrderController extends Controller
 
         $v = $validator->validated();
         $before = $workOrder->status;
+        if (array_key_exists('technician_ref_id', $v)) {
+            $v['technician'] = $v['technician_ref_id'] ? Technician::find($v['technician_ref_id'])->name : '';
+        }
+        foreach (['technician', 'complaint', 'diagnosis', 'notes'] as $text) {
+            if (array_key_exists($text, $v) && $v[$text] === null) {
+                $v[$text] = '';
+            }
+        }
+        foreach (['discount', 'tax_rate'] as $num) {
+            if (array_key_exists($num, $v) && $v[$num] === null) {
+                $v[$num] = 0;
+            }
+        }
         $workOrder->fill($v);
-        // technician_ref مش منقول بعد (مرحلة الفنيين) — بنتجاهله بدل ما نكسر الطلب
         $workOrder->save();
 
         if ($workOrder->status !== $before) {
@@ -208,6 +243,22 @@ class WorkOrderController extends Controller
                     'The invoice for this work order is void. Create a new invoice first, then deliver the car.');
             }
         }
+        if (AddonsCatalog::enabled('technicians') && in_array($value, [WorkOrder::STATUS_DONE, WorkOrder::STATUS_DELIVERED], true)) {
+            $n = $order->tasks()->whereIn('status', WorkTask::OPEN)->count();
+            if ($n) {
+                return $this->tr($request,
+                    "فيه {$n} مهمة لسه مخلصتش على أمر الشغل ده. اقفلها أو الغيها الأول.",
+                    "{$n} task(s) on this work order are not finished. Close or cancel them first.");
+            }
+        }
+        if ($value === WorkOrder::STATUS_DELIVERED && AddonsCatalog::enabled('technicians')) {
+            $last = $order->qualityReviews()->first();
+            if ($last === null || $last->result !== 'pass') {
+                return $this->tr($request,
+                    'لازم مراجعة جودة «مقبول» قبل تسليم العربية. سجّل المراجعة الأول.',
+                    'A “pass” quality review is required before delivering the car. Record the review first.');
+            }
+        }
         $allowed = WorkOrder::TRANSITIONS[$current] ?? [];
         if (! in_array($value, $allowed, true)) {
             $labels = WorkOrder::STATUS_LABELS;
@@ -233,6 +284,9 @@ class WorkOrderController extends Controller
     {
         if ($workOrder->status === WorkOrder::STATUS_DELIVERED) {
             return response()->json(['detail' => $this->lockedMessage($request)], 400);
+        }
+        if ($blocked = $this->needsApproval($request, $workOrder)) {
+            return $blocked;
         }
 
         $validator = Validator::make($this->normalizedData($request), [
@@ -286,6 +340,9 @@ class WorkOrderController extends Controller
     {
         if ($workOrder->status === WorkOrder::STATUS_DELIVERED) {
             return response()->json(['detail' => $this->lockedMessage($request)], 400);
+        }
+        if ($blocked = $this->needsApproval($request, $workOrder)) {
+            return $blocked;
         }
 
         $validator = Validator::make($this->normalizedData($request), [
@@ -400,6 +457,7 @@ class WorkOrderController extends Controller
                 'vehicle_id' => $workOrder->vehicle_id,
                 'tax_rate' => $workOrder->tax_rate,
                 'discount' => $workOrder->discount,
+                'quotation_id' => AddonsCatalog::enabled('quotations') ? $workOrder->activeQuotation()?->id : null,
             ]);
             foreach ($items as $item) {
                 InvoiceLine::create([

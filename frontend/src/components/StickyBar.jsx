@@ -12,16 +12,16 @@ export default function StickyBar({ site }) {
   const phone = site?.phone || ''
   const wa = waLink(site?.whatsapp, DEFAULT_WA_MESSAGE)
   const item =
-    'flex flex-1 items-center justify-center gap-2 py-3 text-sm font-black'
+    'flex min-h-14 flex-1 items-center justify-center gap-2 text-sm font-bold'
   return (
     <nav
       aria-label={isAr ? 'تواصل سريع' : 'Quick actions'}
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden dark:border-slate-800 dark:bg-slate-900"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white shadow-[0_-8px_24px_-12px_rgba(14,15,18,0.25)] md:hidden dark:border-slate-800 dark:bg-slate-950"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {phone && (
         <a href={`tel:${phone}`} className={`${item} text-slate-800 dark:text-slate-100`}>
-          <FontAwesomeIcon icon={faPhone} className="text-amber-500" />
+          <FontAwesomeIcon icon={faPhone} className="text-plate-600 dark:text-band" />
           {isAr ? 'اتصل' : 'Call'}
         </a>
       )}
@@ -31,7 +31,7 @@ export default function StickyBar({ site }) {
           {isAr ? 'واتساب' : 'WhatsApp'}
         </a>
       )}
-      <Link to="/booking" className={`${item} bg-orange-700 text-white`}>
+      <Link to="/booking" className={`${item} bg-signal-500 text-white`}>
         <FontAwesomeIcon icon={faCalendarCheck} />
         {isAr ? 'احجز' : 'Book'}
       </Link>

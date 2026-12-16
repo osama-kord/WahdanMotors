@@ -490,7 +490,7 @@ class ApiContractTest extends TestCase
             'phone' => '01001112233',
             'password' => 'password123',
         ])->assertStatus(403)
-            ->assertJsonPath('detail', 'التسجيل العام مقفول. الحسابات بتتعمل من إدارة الورشة فقط.');
+            ->assertJsonPath('detail', 'التسجيل العام مقفول. الحسابات بتتعمل من إدارة المركز فقط.');
 
         $this->assertDatabaseMissing('users', ['username' => 'newstaff']);
     }

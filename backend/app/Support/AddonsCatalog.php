@@ -26,7 +26,7 @@ class AddonsCatalog
             'ar_desc' => 'مدة ضمان على الشغل والقطع، وربط الشكاوى بأمر سابق، وقرار قبول أو رفض المطالبة.',
             'en_desc' => 'Warranty periods on labour and parts, linking complaints to earlier jobs, and accept or reject decisions.', 'gate' => 'write'],
         ['key' => 'stats', 'field' => 'addon_stats', 'ar' => 'الإحصائيات', 'en' => 'Statistics',
-            'ar_desc' => 'شاشة أرقام الورشة: الإيراد، أكتر خدمة وقطعة، والعملاء اللي بيرجعوا.',
+            'ar_desc' => 'شاشة أرقام المركز: الإيراد، أكتر خدمة وقطعة، والعملاء اللي بيرجعوا.',
             'en_desc' => 'The workshop numbers screen: revenue, top services and parts, returning customers.', 'gate' => 'write'],
         ['key' => 'audit', 'field' => 'addon_audit', 'ar' => 'سجل المراجعة', 'en' => 'Audit log',
             'ar_desc' => 'شاشة بتعرض مين عمل إيه ومتى. التسجيل شغال دايمًا حتى لو الشاشة مقفولة.',
@@ -78,6 +78,35 @@ class AddonsCatalog
             'gate' => $spec['gate'],
             'on' => $flags[$spec['key']],
         ], self::LIST);
+    }
+
+    /** مسارات الـ API الخاصة بكل إضافة (بعد /api/admin/). */
+    public const ROUTES = [
+        'campaigns' => ['#^campaigns/#'],
+        'quotations' => ['#^quotations/#'],
+        'inspections' => ['#^inspection(s|-templates)/#'],
+        'technicians' => ['#^(technicians|tasks)/#', '#^work-orders/\d+/(tasks|quality)/#'],
+        'accounting' => ['#^(expense-categories|expenses|suppliers|purchases|accounting)/#', '#^work-orders/\d+/profit/#'],
+        'warranty' => ['#^(warranties|warranty-claims)/#', '#^work-orders/\d+/(warranty|link-origin|warranty-claims)/#'],
+    ];
+
+    /** مفتاح الإضافة اللي المسار ده بتاعها، أو null. */
+    public static function addonForPath(string $path): ?string
+    {
+        $path = ltrim($path, '/');
+        if (! str_starts_with($path, 'api/admin/')) {
+            return null;
+        }
+        $rest = rtrim(substr($path, strlen('api/admin/')), '/').'/';
+        foreach (self::ROUTES as $key => $patterns) {
+            foreach ($patterns as $rx) {
+                if (preg_match($rx, $rest)) {
+                    return $key;
+                }
+            }
+        }
+
+        return null;
     }
 
     public static function spec(string $key): ?array

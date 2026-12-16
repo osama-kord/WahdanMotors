@@ -100,7 +100,7 @@ const longDate = (s, isAr) =>
   parse(s).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 const field =
-  'inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-start text-sm font-semibold text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-amber-900'
+  'inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-start text-sm font-semibold text-slate-900 outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-plate-900'
 
 // رقم معزول: ما يتلخبطش مع النص العربي حواليه
 const N = ({ children }) => (
@@ -145,7 +145,7 @@ function DateField({ label, value, onChange, min, max, isAr, L }) {
   const monthLabel = first.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
   const move = (n) => setView(new Date(view.getFullYear(), view.getMonth() + n, 1))
   const blocked = (s) => (min && s < min) || (max && s > max)
-  const arrow = 'flex h-11 w-11 items-center justify-center rounded-full text-lg font-black hover:bg-slate-100 dark:hover:bg-slate-800'
+  const arrow = 'flex h-11 w-11 items-center justify-center rounded-full text-lg font-extrabold hover:bg-slate-100 dark:hover:bg-slate-800'
 
   return (
     <div className="relative" ref={box}>
@@ -167,13 +167,13 @@ function DateField({ label, value, onChange, min, max, isAr, L }) {
         <div
           role="dialog"
           aria-label={label}
-          className="absolute start-0 top-full z-30 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+          className="absolute start-0 top-full z-30 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="flex items-center justify-between">
             <button type="button" aria-label={L.prev} className={arrow} onClick={() => move(-1)}>
               {isAr ? '›' : '‹'}
             </button>
-            <bdi className="text-sm font-black">{monthLabel}</bdi>
+            <bdi className="text-sm font-extrabold">{monthLabel}</bdi>
             <button type="button" aria-label={L.next} className={arrow} onClick={() => move(1)}>
               {isAr ? '‹' : '›'}
             </button>
@@ -198,7 +198,7 @@ function DateField({ label, value, onChange, min, max, isAr, L }) {
                     setOpen(false)
                   }}
                   className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
-                    on ? 'bg-orange-700 text-white' : 'hover:bg-amber-100 dark:hover:bg-slate-800'
+                    on ? 'bg-plate-700 text-white' : 'hover:bg-signal-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   <bdi dir="ltr">{d}</bdi>
@@ -214,9 +214,9 @@ function DateField({ label, value, onChange, min, max, isAr, L }) {
 
 function Stat({ label, children, sub, tone = '' }) {
   return (
-    <div className={`rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 ${tone}`}>
+    <div className={`rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 ${tone}`}>
       <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</div>
-      <div className="mt-1 text-2xl font-black">{children}</div>
+      <div className="mt-1 text-2xl font-extrabold">{children}</div>
       {sub && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
     </div>
   )
@@ -225,7 +225,7 @@ function Stat({ label, children, sub, tone = '' }) {
 function BestLine({ best, isAr, L }) {
   if (!best) return <p className="text-lg font-bold">{L.noBest}</p>
   const src = sourceName(best.source, isAr, L)
-  const name = best.campaign ? <bdi dir={isAr ? 'rtl' : 'ltr'}>{isAr ? '«' : '“'}<bdi dir="ltr" className="font-black">{best.campaign}</bdi>{isAr ? '»' : '”'}</bdi> : null
+  const name = best.campaign ? <bdi dir={isAr ? 'rtl' : 'ltr'}>{isAr ? '«' : '“'}<bdi dir="ltr" className="font-extrabold">{best.campaign}</bdi>{isAr ? '»' : '”'}</bdi> : null
   const bookings = <N>{best.bookings}</N>
   const orders = <N>{best.work_orders}</N>
   const sum = <N>{money(best.invoiced)}</N>
@@ -257,16 +257,16 @@ function Figures({ r, L, compact }) {
     <>
       <Tag className={cls}>
         {cap(L.cBookings)}
-        <div className="font-black"><N>{r.bookings}</N></div>
+        <div className="font-extrabold"><N>{r.bookings}</N></div>
         {r.cancelled > 0 && <div className="text-[11px] text-slate-500 dark:text-slate-400">{L.cancelledN(r.cancelled)}</div>}
       </Tag>
       <Tag className={cls}>
         {cap(L.cOrders)}
-        <div className="font-black"><N>{r.work_orders}</N></div>
+        <div className="font-extrabold"><N>{r.work_orders}</N></div>
       </Tag>
       <Tag className={cls}>
         {cap(L.cInvoiced)}
-        <div className={`font-black ${Number(r.invoiced) > 0 ? 'text-green-700 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'}`}><N>{money(r.invoiced)}</N> <span className="text-xs font-semibold">{L.egp}</span></div>
+        <div className={`font-extrabold ${Number(r.invoiced) > 0 ? 'text-green-700 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'}`}><N>{money(r.invoiced)}</N> <span className="text-xs font-semibold">{L.egp}</span></div>
       </Tag>
       <Tag className={cls}>
         {cap(L.cCollected)}
@@ -331,7 +331,7 @@ export default function CampaignsPanel() {
 
   const chip = (active) =>
     `min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
-      active ? 'bg-orange-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
+      active ? 'bg-plate-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
     }`
 
   const rangeText = range.from && range.to ? (
@@ -352,7 +352,7 @@ export default function CampaignsPanel() {
 
   const rowName = (r) => (
     <div className="min-w-0">
-      <div className="font-black">
+      <div className="font-extrabold">
         {r.campaign ? <bdi dir="ltr">{r.campaign}</bdi> : <span className="text-slate-500 dark:text-slate-400">{L.noName}</span>}
       </div>
       <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{sourceName(r.source, isAr, L)}</div>
@@ -390,8 +390,8 @@ export default function CampaignsPanel() {
 
       {data && (
         <div className={`mt-6 grid gap-4 ${state === 'loading' ? 'opacity-60' : ''}`}>
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
-            <div className="text-xs font-bold text-orange-700 dark:text-amber-400">{L.bestTitle}</div>
+          <div className="rounded-xl border border-signal-300 bg-signal-50 p-4 dark:border-signal-800 dark:bg-signal-950/40">
+            <div className="text-xs font-bold text-plate-700 dark:text-signal-400">{L.bestTitle}</div>
             <div className="mt-1"><BestLine best={data.best} isAr={isAr} L={L} /></div>
           </div>
 
@@ -417,7 +417,7 @@ export default function CampaignsPanel() {
                   { ...data.total, kind: 'total' }].filter((r) => r.kind !== 'none' || r.bookings > 0).map((r, i) => (
                   <div
                     key={`${r.kind}${i}`}
-                    className={`rounded-2xl border p-4 ${
+                    className={`rounded-xl border p-4 ${
                       r.kind === 'total'
                         ? 'border-slate-400 bg-slate-100 dark:border-slate-600 dark:bg-slate-900'
                         : r.kind === 'none'
@@ -428,13 +428,13 @@ export default function CampaignsPanel() {
                     {r.kind === 'row' && rowName(r)}
                     {r.kind === 'none' && (
                       <div>
-                        <div className="font-black">{L.noCampaign}</div>
+                        <div className="font-extrabold">{L.noCampaign}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">{L.noCampaignSub}</div>
                       </div>
                     )}
                     {r.kind === 'total' && (
                       <div>
-                        <div className="font-black">{L.total}</div>
+                        <div className="font-extrabold">{L.total}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">{L.totalSub}</div>
                       </div>
                     )}
@@ -446,7 +446,7 @@ export default function CampaignsPanel() {
               </div>
 
               {/* شاشة كبيرة: جدول */}
-              <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block dark:border-slate-800 dark:bg-slate-950">
+              <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block dark:border-slate-800 dark:bg-slate-950">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                     <tr className="text-start">
@@ -465,7 +465,7 @@ export default function CampaignsPanel() {
                     {data.no_campaign.bookings > 0 && (
                       <tr className="bg-slate-50 dark:bg-slate-900">
                         <td className="px-3 py-3">
-                          <div className="font-black">{L.noCampaign}</div>
+                          <div className="font-extrabold">{L.noCampaign}</div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">{L.noCampaignSub}</div>
                         </td>
                         <Figures r={data.no_campaign} L={L} />
@@ -473,7 +473,7 @@ export default function CampaignsPanel() {
                     )}
                     <tr className="bg-slate-100 dark:bg-slate-800/60">
                       <td className="px-3 py-3">
-                        <div className="font-black">{L.total}</div>
+                        <div className="font-extrabold">{L.total}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">{L.totalSub}</div>
                       </td>
                       <Figures r={data.total} L={L} />

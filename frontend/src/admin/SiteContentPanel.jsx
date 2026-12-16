@@ -4,11 +4,13 @@ import api from '../api/client'
 import { showToast } from '../components/Toast'
 import { clearSiteInfo } from '../utils/siteInfo'
 import FormActions from '../components/FormActions'
+import { prepareImage } from '../utils/imageUpload'
+import diagnosticsImg from '../assets/diagnostics.jpg'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 const cardClass =
-  'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900'
+  'rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900'
 
 function Field({ label, hint, children }) {
   return (
@@ -28,22 +30,34 @@ function ListEditor({ title, hint, items, onChange, fields, max, addLabel }) {
   const blank = Object.fromEntries(fields.map((f) => [f.key, '']))
   return (
     <div className={cardClass}>
-      <h3 className="font-black">{title}</h3>
+      <h3 className="font-extrabold">{title}</h3>
       {hint && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
       <div className="mt-4 grid gap-4">
         {items.map((row, i) => (
-          <div key={i} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+          <div key={i} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700 bg-white dark:bg-slate-900">
             <div className="grid gap-3 sm:grid-cols-2">
-              {fields.map((f) => (
-                <Field key={f.key} label={f.label}>
-                  <input
-                    className={inputClass}
-                    dir={f.key.endsWith('en') ? 'ltr' : 'rtl'}
-                    value={row[f.key] || ''}
-                    onChange={(e) => update(i, f.key, e.target.value)}
-                  />
-                </Field>
-              ))}
+              {fields.map((f) => {
+                const common = {
+                  className: inputClass,
+                  dir: f.dir || (f.key.endsWith('en') ? 'ltr' : 'rtl'),
+                  value: row[f.key] || '',
+                  placeholder: f.placeholder,
+                  onChange: (e) => update(i, f.key, e.target.value),
+                }
+                return (
+                  <div key={f.key} className={f.wide ? 'sm:col-span-2' : ''}>
+                    <Field label={f.label} hint={f.hint}>
+                      {f.type === 'textarea' && <textarea rows={3} {...common} />}
+                      {f.type === 'select' && (
+                        <select {...common}>
+                          {f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      )}
+                      {!f.type && <input inputMode={f.inputMode} maxLength={f.maxLength} {...common} />}
+                    </Field>
+                  </div>
+                )
+              })}
             </div>
             <button
               type="button"
@@ -59,7 +73,7 @@ function ListEditor({ title, hint, items, onChange, fields, max, addLabel }) {
         <button
           type="button"
           onClick={() => onChange([...items, { ...blank }])}
-          className="mt-3 rounded-lg border border-amber-400 px-3 py-1.5 text-sm font-bold text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-slate-800"
+          className="mt-3 rounded-lg border border-signal-400 px-3 py-1.5 text-sm font-bold text-signal-700 hover:bg-signal-50 dark:text-signal-300 dark:hover:bg-slate-800"
         >
           + {addLabel}
         </button>
@@ -68,8 +82,68 @@ function ListEditor({ title, hint, items, onChange, fields, max, addLabel }) {
   )
 }
 
+// صورة قسم الفحص: بترتفع لوحدها أول ما تختارها (مش مع زرار الحفظ)
+function SpotlightImage({ value, onSaved, isAr }) {
+  const [busy, setBusy] = useState(false)
+  const pickFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('image', await prepareImage(file))
+      const res = await api.post('/admin/site-content/spotlight-image/', fd)
+      onSaved(res.data.spotlight_image)
+      clearSiteInfo()
+      showToast(isAr ? 'اتغيرت صورة قسم الفحص' : 'Inspection photo updated')
+    } catch (err) {
+      const first = Object.values(err?.response?.data || {}).flat()[0]
+      showToast(typeof first === 'string' ? first : (isAr ? 'مش قادرين نرفع الصورة' : 'Could not upload the photo'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await api.delete('/admin/site-content/spotlight-image/')
+      onSaved(null)
+      clearSiteInfo()
+    } catch {
+      showToast(isAr ? 'مش قادرين نشيل الصورة' : 'Could not remove the photo', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-4">
+      <img src={value || diagnosticsImg} alt="" className="aspect-[4/3] w-40 rounded-lg object-cover" />
+      <div className="grid gap-2 text-sm">
+        <p className="text-slate-600 dark:text-slate-300">
+          {value
+            ? (isAr ? 'دي صورة من المركز ظاهرة جنب قسم الفحص.' : 'This photo from the center shows next to the inspection section.')
+            : (isAr ? 'دي صورة افتراضية، مش من المركز. ارفع صورة حقيقية من جوه المركز (جهاز الفحص أو الفنيين وهم شغالين).' : 'This is a stock photo, not from the center. Upload a real photo from inside (the scanner, or the team at work).')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <label className={`inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-signal-400 px-3 font-bold text-signal-700 hover:bg-signal-50 dark:text-signal-300 dark:hover:bg-slate-800 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+            {busy ? (isAr ? 'جاري الرفع...' : 'Uploading...') : value ? (isAr ? 'تغيير الصورة' : 'Change photo') : (isAr ? 'رفع صورة' : 'Upload photo')}
+            <input type="file" accept="image/*" className="sr-only" onChange={pickFile} disabled={busy} />
+          </label>
+          {value && (
+            <button type="button" onClick={remove} disabled={busy} className="min-h-10 px-2 font-bold text-red-600 hover:underline disabled:opacity-60">
+              {isAr ? 'رجّع الصورة الافتراضية' : 'Use the stock photo'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function SiteContentPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isAr = i18n.language === 'ar'
   const [data, setData] = useState(null)
   const [state, setState] = useState('loading')
   const [saving, setSaving] = useState(false)
@@ -111,7 +185,8 @@ export default function SiteContentPanel() {
     e.preventDefault()
     setSaving(true)
     try {
-      const { updated_at, ...payload } = data
+      // eslint-disable-next-line no-unused-vars
+      const { updated_at, spotlight_image, ...payload } = data
       const res = await api.patch('/admin/site-content/', payload)
       setData(res.data)
       clearSiteInfo()
@@ -130,7 +205,7 @@ export default function SiteContentPanel() {
       <p className="text-sm text-slate-500 dark:text-slate-400">{t('siteContent.intro')}</p>
 
       <div className={cardClass}>
-        <h3 className="font-black">{t('siteContent.section.hero')}</h3>
+        <h3 className="font-extrabold">{t('siteContent.section.hero')}</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {text('hero_badge_ar', label('badge', 'ar'))}
           {text('hero_badge_en', label('badge', 'en'))}
@@ -158,19 +233,84 @@ export default function SiteContentPanel() {
         fields={PAIR} items={data.steps} onChange={(v) => setData({ ...data, steps: v })} />
 
       <div className={cardClass}>
-        <h3 className="font-black">{t('siteContent.section.spotlight')}</h3>
+        <h3 className="font-extrabold">{t('siteContent.section.spotlight')}</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {text('spotlight_title_ar', label('title', 'ar'))}
           {text('spotlight_title_en', label('title', 'en'))}
           {text('spotlight_text_ar', label('desc', 'ar'))}
           {text('spotlight_text_en', label('desc', 'en'))}
         </div>
+        <SpotlightImage isAr={isAr} value={data.spotlight_image} onSaved={(v) => setData((d) => ({ ...d, spotlight_image: v }))} />
       </div>
       <ListEditor title={t('siteContent.section.bullets')} max={6} addLabel={t('siteContent.add.point')}
         fields={PAIR} items={data.spotlight_bullets} onChange={(v) => setData({ ...data, spotlight_bullets: v })} />
 
+      <div className="border-t border-slate-200 pt-6 dark:border-slate-800">
+        <h3 className="text-lg font-extrabold">{isAr ? 'أقسام بتظهر لما تملاها' : 'Sections that appear once filled in'}</h3>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {isAr
+            ? 'كل قسم من دول مستخبي من الرئيسية لحد ما تضيف فيه حاجة. اكتب أرقام وآراء حقيقية بس: العميل ممكن يتأكد منها.'
+            : 'Each of these stays hidden on the home page until you add something. Use real numbers and reviews only: customers can check them.'}
+        </p>
+      </div>
+
+      <ListEditor
+        title={isAr ? 'الأرقام (بتعدّ قدام العميل)' : 'Numbers (count up on screen)'}
+        hint={isAr ? 'زي: 15 + سنة خبرة، 4.8 تقييم جوجل. لحد 4 أرقام.' : 'Like: 15 + years of experience, 4.8 Google rating. Up to 4.'}
+        max={4} addLabel={isAr ? 'إضافة رقم' : 'Add a number'}
+        fields={[
+          { key: 'value', label: isAr ? 'الرقم' : 'Number', dir: 'ltr', inputMode: 'decimal', placeholder: '15' },
+          { key: 'suffix', label: isAr ? 'علامة جنب الرقم (اختياري)' : 'Sign next to it (optional)', dir: 'ltr', maxLength: 4, placeholder: '+' },
+          { key: 'label_ar', label: isAr ? 'الوصف (عربي)' : 'Label (Arabic)', placeholder: 'سنة خبرة' },
+          { key: 'label_en', label: isAr ? 'الوصف (English اختياري)' : 'Label (English, optional)', placeholder: 'Years of experience' },
+        ]}
+        items={data.stats || []} onChange={(v) => setData({ ...data, stats: v })} />
+
+      <ListEditor
+        title={isAr ? 'آراء العملاء' : 'Customer reviews'}
+        hint={isAr ? 'انقلها من تقييمات جوجل أو رسايل العملاء، باسم العميل زي ما كتبه.' : 'Copy them from Google reviews or customer messages, with the name as they wrote it.'}
+        max={12} addLabel={isAr ? 'إضافة رأي' : 'Add a review'}
+        fields={[
+          { key: 'name', label: isAr ? 'اسم العميل' : 'Customer name' },
+          { key: 'car', label: isAr ? 'العربية (اختياري)' : 'Car (optional)', placeholder: isAr ? 'هيونداي إلنترا' : 'Hyundai Elantra' },
+          { key: 'rating', label: isAr ? 'التقييم' : 'Rating', type: 'select', dir: 'ltr',
+            options: [['', isAr ? 'من غير نجوم' : 'No stars'], ['5', '★★★★★'], ['4', '★★★★'], ['3', '★★★'], ['2', '★★'], ['1', '★']] },
+          { key: 'text_ar', label: isAr ? 'الرأي (عربي)' : 'Review (Arabic)', type: 'textarea', wide: true },
+          { key: 'text_en', label: isAr ? 'الرأي (English اختياري)' : 'Review (English, optional)', type: 'textarea', wide: true },
+        ]}
+        items={data.testimonials || []} onChange={(v) => setData({ ...data, testimonials: v })} />
+
       <div className={cardClass}>
-        <h3 className="font-black">{t('siteContent.section.footer')}</h3>
+        <h3 className="font-extrabold">{isAr ? 'لينك تقييماتكم على جوجل' : 'Your Google reviews link'}</h3>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {isAr
+            ? 'افتح المركز على خرائط جوجل ← «مشاركة» ← انسخ اللينك. هيظهر زرار «شوف تقييماتنا على جوجل» جنب آراء العملاء.'
+            : 'Open the center on Google Maps → Share → copy the link. A "See our Google reviews" button shows next to the reviews.'}
+        </p>
+        <input className={`${inputClass} mt-3`} dir="ltr" placeholder="https://maps.app.goo.gl/..." value={data.reviews_url || ''} onChange={set('reviews_url')} />
+      </div>
+
+      <ListEditor
+        title={isAr ? 'الماركات اللي بتشتغلوا عليها' : 'Car makes you service'}
+        hint={isAr ? 'بتظهر في شريط بيتحرك. اكتب اسم الماركة بس.' : 'Shown in a moving strip. Just the make name.'}
+        max={24} addLabel={isAr ? 'إضافة ماركة' : 'Add a make'}
+        fields={[{ key: 'name', label: isAr ? 'الماركة' : 'Make', dir: 'auto', placeholder: isAr ? 'تويوتا' : 'Toyota' }]}
+        items={data.brands || []} onChange={(v) => setData({ ...data, brands: v })} />
+
+      <ListEditor
+        title={isAr ? 'الأسئلة الشائعة' : 'Frequently asked questions'}
+        hint={isAr ? 'الأسئلة اللي العملاء بيسألوها كتير على التليفون، زي الضمان ووقت الصيانة.' : 'What customers often ask on the phone, like warranty and how long a service takes.'}
+        max={10} addLabel={isAr ? 'إضافة سؤال' : 'Add a question'}
+        fields={[
+          { key: 'q_ar', label: isAr ? 'السؤال (عربي)' : 'Question (Arabic)', wide: true },
+          { key: 'a_ar', label: isAr ? 'الإجابة (عربي)' : 'Answer (Arabic)', type: 'textarea', wide: true },
+          { key: 'q_en', label: isAr ? 'السؤال (English اختياري)' : 'Question (English, optional)', wide: true },
+          { key: 'a_en', label: isAr ? 'الإجابة (English اختياري)' : 'Answer (English, optional)', type: 'textarea', wide: true },
+        ]}
+        items={data.faqs || []} onChange={(v) => setData({ ...data, faqs: v })} />
+
+      <div className={cardClass}>
+        <h3 className="font-extrabold">{t('siteContent.section.footer')}</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {text('footer_text_ar', label('footer', 'ar'))}
           {text('footer_text_en', label('footer', 'en'))}
@@ -179,7 +319,7 @@ export default function SiteContentPanel() {
 
       <FormActions>
         <button type="submit" disabled={saving}
-          className="rounded-xl bg-amber-500 px-8 py-3 font-black text-slate-950 shadow-lg hover:bg-amber-600 disabled:opacity-60">
+          className="rounded-lg bg-signal-500 px-8 py-3 font-extrabold text-white shadow-lg hover:bg-signal-600 disabled:opacity-60">
           {saving ? t('siteContent.saving') : t('siteContent.save')}
         </button>
       </FormActions>

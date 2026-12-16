@@ -10,7 +10,7 @@ import { formatDate, formatDateTime, dateSelectLabels } from '../utils/dates'
 import { Num } from '../utils/bidi'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 const btn = 'min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold dark:border-slate-700'
 
 const SPEC = { general: 'عام', mechanic: 'ميكانيكا', electric: 'كهرباء', body: 'سمكرة ودهان', ac: 'تكييف', diagnostic: 'فحص وكمبيوتر', tyres: 'كاوتش وبطاريات' }
@@ -94,9 +94,9 @@ export default function TechniciansPanel({ isAdmin }) {
     <section>
       <p className="text-sm text-slate-600 dark:text-slate-400">{L.subtitle}</p>
 
-      <h3 className="mt-5 text-base font-black">{L.techs}</h3>
+      <h3 className="mt-5 text-base font-extrabold">{L.techs}</h3>
       {isAdmin && (
-        <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+        <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800 bg-white dark:bg-slate-900">
           <input className={`${inputClass} sm:w-48`} placeholder={L.name} aria-label={L.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className={`${inputClass} sm:w-40`} placeholder={L.phone} aria-label={L.phone} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <select aria-label={L.specialty} className={`${inputClass} sm:w-40`} value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })}>
@@ -105,14 +105,14 @@ export default function TechniciansPanel({ isAdmin }) {
           <select aria-label={L.status} className={`${inputClass} sm:w-36`} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
             {Object.entries(stat).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <FormActions className="w-full"><button className="min-h-10 rounded-xl bg-amber-500 px-4 text-xs font-bold text-slate-950">{editing ? L.save : L.add}</button>
+          <FormActions className="w-full"><button className="min-h-10 rounded-lg bg-signal-500 px-4 text-xs font-bold text-white">{editing ? L.save : L.add}</button>
           {editing && <button type="button" className={btn} onClick={() => { setEditing(null); setForm(blank) }}>{L.cancel}</button>}</FormActions>
         </form>
       )}
       <div className="mt-2 grid gap-2">
         {list.length === 0 && <p className="text-sm text-slate-500">{L.empty}</p>}
         {list.map((t) => (
-          <div key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
+          <div key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800 bg-white dark:bg-slate-900">
             <b className="min-w-32">{t.name}</b>
             <span>{spec[t.specialty]}</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold dark:bg-slate-800">{stat[t.status]}</span>
@@ -129,7 +129,7 @@ export default function TechniciansPanel({ isAdmin }) {
         ))}
       </div>
 
-      <h3 className="mt-6 text-base font-black">{L.overdueTitle}</h3>
+      <h3 className="mt-6 text-base font-extrabold">{L.overdueTitle}</h3>
       <div className="mt-2 grid gap-2">
         {late.length === 0 && <p className="text-sm text-slate-500">{L.noOverdue}</p>}
         {late.map((t) => (
@@ -139,17 +139,17 @@ export default function TechniciansPanel({ isAdmin }) {
         ))}
       </div>
 
-      <h3 className="mt-6 text-base font-black">{L.productivity}</h3>
+      <h3 className="mt-6 text-base font-extrabold">{L.productivity}</h3>
       {!isAdmin ? (
         <p className="mt-2 text-sm text-slate-500">{L.adminOnly}</p>
       ) : (
         <>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             <label className="font-bold">{L.from}
-              <DateSelect className="mt-1 w-64" value={range.from} onChange={(v) => setRange({ ...range, from: v })} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear()} />
+              <DateSelect className="mt-1 w-72 max-w-full" value={range.from} onChange={(v) => setRange({ ...range, from: v })} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear()} />
             </label>
             <label className="font-bold">{L.to}
-              <DateSelect className="mt-1 w-64" value={range.to} onChange={(v) => setRange({ ...range, to: v })} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear()} />
+              <DateSelect className="mt-1 w-72 max-w-full" value={range.to} onChange={(v) => setRange({ ...range, to: v })} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear()} />
             </label>
             {prod && <span className="text-slate-500">{formatDate(prod.from, isAr)} → {formatDate(prod.to, isAr)}</span>}
           </div>

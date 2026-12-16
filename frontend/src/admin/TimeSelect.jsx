@@ -1,5 +1,5 @@
 const selectClass =
-  'rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 // وقت بصيغة 12 ساعة بالعربي (9:00 ص) بدل مدخل الوقت بتاع المتصفح اللي بيكتب AM/PM.
 // القيمة بتتخزن دايمًا HH:MM بنظام 24 ساعة.

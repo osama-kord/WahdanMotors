@@ -9,7 +9,7 @@ import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
 
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
 
 function PublishCard() {
   const { i18n } = useTranslation()
@@ -42,10 +42,10 @@ function PublishCard() {
     }
   }
   return (
-    <div className="mt-6 max-w-3xl rounded-2xl lg:max-w-none border border-slate-200 p-4 dark:border-slate-800">
+    <div className="mt-6 max-w-3xl rounded-xl lg:max-w-none border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 className="font-black">{ar ? 'الموقع جاهز للنشر' : 'Site ready to publish'}</h3>
+          <h3 className="font-extrabold">{ar ? 'الموقع جاهز للنشر' : 'Site ready to publish'}</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {!ar
               ? (on
@@ -111,8 +111,8 @@ function AddonsCard() {
   }
   if (!catalog.length) return <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.loading}</p>
   return (
-    <div className="mt-6 max-w-3xl rounded-2xl border border-slate-200 p-4 dark:border-slate-800 lg:max-w-none">
-      <h3 className="font-black">{L.title}</h3>
+    <div className="mt-6 max-w-3xl rounded-xl border border-slate-200 p-4 dark:border-slate-800 lg:max-w-none bg-white dark:bg-slate-900">
+      <h3 className="font-extrabold">{L.title}</h3>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{L.intro}</p>
       <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
         {catalog.map((f) => {
@@ -156,7 +156,7 @@ const DAYS = [
 
 const T = {
   ar: {
-    title: 'إعدادات الورشة',
+    title: 'إعدادات المركز',
     subtitle: 'مواعيد العمل لكل يوم ومدة الميعاد وعدد العربيات. أي تغيير هنا بيتطبق على صفحة الحجز ومواعيد الموقع فورًا.',
     days: 'مواعيد العمل',
     hours: 'ساعات العمل',
@@ -249,7 +249,7 @@ export default function SettingsPanel() {
   if (state === 'loading') return <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">...</p>
   if (state === 'error')
     return (
-      <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+      <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
         <p>{L.loadError}</p>
         <button onClick={load} className="mt-3 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white">
           {L.save}
@@ -265,14 +265,14 @@ export default function SettingsPanel() {
       <AddonsCard />
       <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
 
-      <form onSubmit={save} className="mt-4 grid gap-5 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+      <form onSubmit={save} className="mt-4 grid gap-5 rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div>
-          <h3 className="text-sm font-black">{L.days}</h3>
+          <h3 className="text-sm font-extrabold">{L.days}</h3>
           <div className="mt-3 grid gap-3">
             {DAYS.map((d) => {
               const h = form.hours.find((x) => x.day === d.value)
               return (
-                <div key={d.value} className="rounded-xl border border-slate-200 p-3 lg:flex lg:items-center lg:gap-8 lg:py-2 dark:border-slate-800">
+                <div key={d.value} className="rounded-xl border border-slate-200 p-3 lg:flex lg:items-center lg:gap-8 lg:py-2 dark:border-slate-800 bg-white dark:bg-slate-900">
                   <div className="flex items-center justify-between gap-3 lg:w-56 lg:shrink-0">
                     <span className="text-sm font-bold">{d[isAr ? 'ar' : 'en']}</span>
                     <label className="flex items-center gap-1.5 text-sm">
@@ -350,7 +350,7 @@ export default function SettingsPanel() {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-600 disabled:opacity-60"
+            className="rounded-lg bg-signal-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-signal-600 disabled:opacity-60"
           >
             {saving ? L.saving : L.save}
           </button>
