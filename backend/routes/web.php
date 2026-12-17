@@ -11,6 +11,9 @@ use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\GalleryController;
 use App\Http\Controllers\Api\OfferController;
+use App\Http\Controllers\Api\OverviewController;
+use App\Http\Controllers\Api\BackupController;
+use App\Http\Controllers\Api\NotificationsController;
 use App\Http\Controllers\Api\InspectionController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\LocationController;
@@ -123,6 +126,7 @@ Route::prefix('api')->group(function () {
         Route::post('admin/invoices/{invoice}/payments/{paymentId}/reverse/', [InvoiceController::class, 'reversePayment']);
 
         Route::get('admin/addons/', [AddonsController::class, 'index']);
+        Route::get('admin/overview/', [OverviewController::class, 'show']);
         Route::get('admin/workshop/stats/', [StatsController::class, 'show']);
 
         Route::get('admin/reminders/', [CustomerController::class, 'reminders']);
@@ -201,6 +205,17 @@ Route::prefix('api')->group(function () {
 
     // ── Admin only (superuser equivalent) ───────────────────
     Route::middleware('admin')->group(function () {
+        Route::get('admin/notifications/', [NotificationsController::class, 'show']);
+        Route::put('admin/notifications/telegram-token/', [NotificationsController::class, 'setToken']);
+        Route::post('admin/notifications/telegram-link/', [NotificationsController::class, 'startLink']);
+        Route::post('admin/notifications/telegram-link/check/', [NotificationsController::class, 'checkLink']);
+        Route::delete('admin/notifications/telegram-chats/{chatId}/', [NotificationsController::class, 'removeChat']);
+        Route::post('admin/notifications/test/', [NotificationsController::class, 'test']);
+
+        Route::get('admin/backups/', [BackupController::class, 'index']);
+        Route::post('admin/backups/', [BackupController::class, 'store']);
+        Route::get('admin/backups/download/', [BackupController::class, 'download']);
+
         Route::get('admin/services/', [ServiceController::class, 'adminIndex']);
         Route::post('admin/services/', [ServiceController::class, 'store']);
         Route::get('admin/services/{service}/', [ServiceController::class, 'show']);

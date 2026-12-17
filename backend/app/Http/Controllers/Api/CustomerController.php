@@ -121,7 +121,7 @@ class CustomerController extends Controller
         ]);
 
         $msg = "✅ عميل جديد اتضاف!\n👤 الاسم: {$customer->name}\n📱 الموبايل: {$customer->phone}\n";
-        $this->whatsapp->notifyOwner($msg);
+        $this->whatsapp->notifyOwnerLater($msg);
 
         return response()->json(Serializers::customer($customer), 201);
     }

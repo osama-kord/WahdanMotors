@@ -33,11 +33,11 @@ function sourceLabel(value, isAr) {
   return key === 'direct' ? 'Direct' : key
 }
 
-export default function BookingsPanel({ onOpenWorkOrder }) {
+export default function BookingsPanel({ onOpenWorkOrder, initialFilter = 'all' }) {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [bookings, setBookings] = useState([])
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState(initialFilter)
   const [listState, setListState] = useState('loading')
   const [sources, setSources] = useState([])
   const [converting, setConverting] = useState(null)
@@ -73,6 +73,8 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
         setBookings(all)
         setTotal(count)
         setListState('ready')
+        // رقم الحجوزات الجديدة في القائمة الجانبية يتحدّث بعد أي تغيير هنا
+        window.dispatchEvent(new Event('overview-refresh'))
       })
       .catch(() => setListState('error'))
   }, [fetchPages])

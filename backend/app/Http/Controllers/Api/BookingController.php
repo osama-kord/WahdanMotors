@@ -192,7 +192,7 @@ class BookingController extends Controller
             ."📅 الموعد: {$dateString} {$booking->preferred_time_formatted}\n"
             ."📣 المصدر: {$booking->source}\n"
             ."🆔 رقم الحجز: #{$booking->id}";
-        $this->whatsapp->notifyOwner($msg);
+        $this->whatsapp->notifyOwnerLater($msg);
 
         return response()->json($this->serialize($booking->load('service')), 201);
     }

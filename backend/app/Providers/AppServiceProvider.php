@@ -6,6 +6,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use App\Services\Backup;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,5 +39,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('booking|'.$request->ip()),
             Limit::perHour(20)->by('booking-hour|'.$request->ip()),
         ]);
+
+        // نسخة احتياطية يومية بعد ما الرد يوصل (الاستضافة مفيهاش cron)
+        if (! $this->app->runningInConsole() && ! $this->app->runningUnitTests()) {
+            $this->app->terminating(fn () => $this->app->make(Backup::class)->ensureDaily());
+        }
     }
 }
