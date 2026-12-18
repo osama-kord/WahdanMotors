@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { showToast } from './Toast'
+import { useBackClose } from '../utils/backStack'
 
 // Short actions (a confirm, a reason, an amount) open as a bottom sheet on mobile and a
 // centred modal on desktop. Used instead of the browser's confirm() / prompt() / alert().
@@ -82,6 +83,12 @@ export default function SheetHost() {
     spec.resolve(result)
     setSpec(null)
   }
+  // زرار الرجوع = إلغاء (إلا لو بيحفظ دلوقتي)
+  useBackClose(Boolean(spec), () => {
+    if (busy) return false
+    close(null)
+    return undefined
+  })
 
   useEffect(() => {
     if (!spec) return undefined

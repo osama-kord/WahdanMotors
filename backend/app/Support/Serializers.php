@@ -303,6 +303,9 @@ class Serializers
             'source' => $b->source,
             'utm_medium' => $b->utm_medium,
             'utm_campaign' => $b->utm_campaign,
+            'offer' => $b->offer_id,
+            'offer_title' => (string) ($b->offer_title ?? ''),
+            'offer_price' => $b->offer_price !== null ? Money::fmt($b->offer_price) : null,
             'created_at' => $b->created_at?->toIso8601String(),
         ];
         if ($admin) {

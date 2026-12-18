@@ -190,6 +190,9 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   const [saving, setSaving] = useState(false)
   const [itemForm, setItemForm] = useState({ description: '', quantity: 1, unit_price: '', warranty_days: '' })
   const [partForm, setPartForm] = useState({ part: '', quantity: 1, supplied: false })
+  // فورم إضافة البند أو صرف القطعة بيتفتح بس لما تدوس على الزرار
+  const [openForm, setOpenForm] = useState(null)
+  useEffect(() => { setOpenForm(null) }, [selected?.id])
   const setNotice = (m, type = 'error') => { if (m) showToast(m, type) } // toast, not an inline line
 
   const load = useCallback(() => {
@@ -289,6 +292,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
         warranty_days: itemForm.warranty_days || 0,
       })
       setItemForm({ description: '', quantity: 1, unit_price: '', warranty_days: '' })
+      setOpenForm(null)
       refreshSelected(selected.id)
     } catch (err) {
       setNotice(apiErrorMessage(err, L.error))
@@ -313,6 +317,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
         ...(partForm.supplied ? { unit_price: partForm.price || 0 } : {}),
       })
       setPartForm({ part: '', quantity: 1, supplied: false, price: '', warranty: '' })
+      setOpenForm(null)
       refreshSelected(selected.id)
       api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
     } catch (err) {
@@ -369,6 +374,22 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
   }
 
   const AL = i18n.language === 'ar' ? 'إجراء' : 'Actions'
+  // نفس قواعد السيرفر: اللي اتسلّم مقفول، واللي عليه مقايسة الإضافة بتعدّي من المقايسة
+  const isDelivered = selected?.status === 'delivered'
+  const viaQuotation = Boolean(addons.quotations && selected?.quotation)
+  const canAddLines = !isDelivered && !viaQuotation
+  const formBox = 'mt-2 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/60'
+  const fieldLabel = 'grid gap-1 text-xs font-bold text-slate-500 dark:text-slate-400'
+  const addToggle = (key, label) => (
+    <button
+      type="button"
+      onClick={() => setOpenForm(openForm === key ? null : key)}
+      aria-expanded={openForm === key}
+      className="mt-2 rounded-xl border border-dashed border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:border-plate-700 hover:text-plate-700 dark:border-slate-700 dark:text-slate-200"
+    >
+      {openForm === key ? (isArQ ? 'إلغاء' : 'Cancel') : `+ ${label}`}
+    </button>
+  )
   const renderDetail = (o) => (
       selected?.id === o.id && (
         <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
@@ -411,21 +432,34 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                   <td className="py-1.5 text-end"><Num>{fmtMoney(it.unit_price)}</Num></td>
                   <td className="py-1.5 text-end font-bold"><Num>{fmtMoney(it.total)}</Num></td>
                   <td className="py-1.5 text-end">
-                    <button onClick={() => removeItem(it.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>
+                    {!isDelivered && <button onClick={() => removeItem(it.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table></div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
-            <input className={`${inputClass} w-24`} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
-            <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
+          {canAddLines && addToggle('item', L.addItem)}
+          {canAddLines && openForm === 'item' && (
+          <div className={formBox}>
+            <label className={`${fieldLabel} sm:col-span-2`}>{L.description}
+              <input autoFocus className={inputClass} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
+            </label>
+            <label className={fieldLabel}>{isArQ ? 'الكمية' : 'Quantity'}
+              <input className={inputClass} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
+            </label>
+            <label className={fieldLabel}>{L.price}
+              <input className={inputClass} type="number" min="0" value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
+            </label>
             {addons.warranty && (
-<input className={`${inputClass} w-28`} type="number" min="0" aria-label="warranty-days" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={itemForm.warranty_days} onChange={(e) => setItemForm({ ...itemForm, warranty_days: e.target.value })} />
+              <label className={fieldLabel}>{isArQ ? 'ضمان (يوم)' : 'Warranty (days)'}
+                <input className={inputClass} type="number" min="0" aria-label="warranty-days" placeholder={isArQ ? 'اختياري' : 'Optional'} value={itemForm.warranty_days} onChange={(e) => setItemForm({ ...itemForm, warranty_days: e.target.value })} />
+              </label>
             )}
-            <button onClick={addItem} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addItem}</button>
+            <div className="flex items-end sm:col-span-2">
+              <button onClick={addItem} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addItem}</button>
+            </div>
           </div>
+          )}
 
           <h4 className="mt-5 text-sm font-extrabold">{L.parts}</h4>
           <div className="mt-2 overflow-x-auto"><table className="w-full text-sm">
@@ -449,32 +483,51 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                   <td className="py-1.5 text-end"><Num>{fmtMoney(u.unit_price)}</Num></td>
                   <td className="py-1.5 text-end font-bold"><Num>{fmtMoney(u.total)}</Num></td>
                   <td className="py-1.5 text-end">
-                    <button onClick={() => removePart(u.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>
+                    {!isDelivered && <button onClick={() => removePart(u.id)} className="text-xs text-red-700 dark:text-red-400">{L.delete}</button>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table></div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <select className={`${inputClass} sm:w-72`} value={partForm.part} onChange={(e) => setPartForm({ ...partForm, part: e.target.value })}>
-              <option value="">{L.part}</option>
-              {parts.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_ar} — {L.stock} {p.stock_qty}</option>
-              ))}
-            </select>
-            <input className={`${inputClass} w-24`} type="number" min="1" value={partForm.quantity} onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })} />
-            <label className="flex items-center gap-1 text-xs font-bold">
-              <input type="checkbox" checked={partForm.supplied} onChange={(e) => setPartForm({ ...partForm, supplied: e.target.checked })} />
-              {i18n.language === 'ar' ? 'القطعة من العميل (مش بتتخصم من المخزن)' : 'Customer-supplied (no stock deduction)'}
+          {canAddLines && addToggle('part', L.addPart)}
+          {canAddLines && openForm === 'part' && (
+          <div className={formBox}>
+            <label className={`${fieldLabel} sm:col-span-2`}>{L.part}
+              <select autoFocus className={inputClass} value={partForm.part} onChange={(e) => setPartForm({ ...partForm, part: e.target.value })}>
+                <option value="">{isArQ ? 'اختار القطعة' : 'Pick a part'}</option>
+                {parts.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name_ar} — {L.stock} {p.stock_qty}</option>
+                ))}
+              </select>
+            </label>
+            <label className={fieldLabel}>{isArQ ? 'الكمية' : 'Quantity'}
+              <input className={inputClass} type="number" min="1" value={partForm.quantity} onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })} />
             </label>
             {addons.warranty && !partForm.supplied && (
-              <input className={`${inputClass} w-28`} type="number" min="0" aria-label="part-warranty" placeholder={i18n.language === 'ar' ? 'ضمان (يوم)' : 'Warranty (days)'} value={partForm.warranty ?? ''} onChange={(e) => setPartForm({ ...partForm, warranty: e.target.value })} />
+              <label className={fieldLabel}>{isArQ ? 'ضمان (يوم)' : 'Warranty (days)'}
+                <input className={inputClass} type="number" min="0" aria-label="part-warranty" placeholder={isArQ ? 'من بيانات القطعة' : 'From the part'} value={partForm.warranty ?? ''} onChange={(e) => setPartForm({ ...partForm, warranty: e.target.value })} />
+              </label>
             )}
             {partForm.supplied && (
-              <input className={`${inputClass} w-28`} type="number" min="0" placeholder={i18n.language === 'ar' ? 'سعر التركيب' : 'Fitting price'} value={partForm.price || ''} onChange={(e) => setPartForm({ ...partForm, price: e.target.value })} />
+              <label className={fieldLabel}>{isArQ ? 'سعر التركيب' : 'Fitting price'}
+                <input className={inputClass} type="number" min="0" value={partForm.price || ''} onChange={(e) => setPartForm({ ...partForm, price: e.target.value })} />
+              </label>
             )}
-            <button onClick={addPart} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addPart}</button>
+            <label className="flex items-center gap-2 text-xs font-bold sm:col-span-2">
+              <input type="checkbox" checked={partForm.supplied} onChange={(e) => setPartForm({ ...partForm, supplied: e.target.checked })} />
+              {isArQ ? 'القطعة من العميل (مش بتتخصم من المخزن)' : 'Customer-supplied (no stock deduction)'}
+            </label>
+            <div className="flex items-end sm:col-span-2">
+              <button onClick={addPart} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addPart}</button>
+            </div>
           </div>
+          )}
+
+          {isDelivered && (
+            <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              {isArQ ? 'العربية اتسلّمت، فالبنود والقطع والحساب مقفولين. لو محتاج تعدّل حاجة اعمل أمر شغل جديد.' : 'Delivered: lines, parts and totals are locked. Create a new work order if something needs changing.'}
+            </p>
+          )}
 
           {addons.quotations && selected.quotation && (
             <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200">

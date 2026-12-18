@@ -90,6 +90,19 @@ export default function Booking() {
     api.get('/services/').then((res) => setServices(res.data)).catch(() => {})
   }, [])
 
+  // جاي من «احجز العرض»: بنجيب العرض عشان العميل يشوف هو حاجز على إيه، ورقمه بيتبعت مع الحجز
+  const offerParam = /^\d+$/.test(params.get('offer') || '') ? params.get('offer') : ''
+  const [offer, setOffer] = useState(null)
+  useEffect(() => {
+    if (!offerParam) return
+    api.get('/offers/')
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : res.data?.results || []
+        setOffer(list.find((o) => String(o.id) === offerParam) || null)
+      })
+      .catch(() => {})
+  }, [offerParam])
+
   // المواعيد المتاحة: بنسأل الورشة عن سعة اليوم المختار
   useEffect(() => {
     if (!form.preferred_date) {
@@ -153,7 +166,7 @@ export default function Booking() {
     setState('submitting')
     setSubmitError('')
     try {
-      const payload = { ...form, ...getAttribution(window.location.search) }
+      const payload = { ...form, ...getAttribution(window.location.search), ...(offer ? { offer: offer.id } : {}) }
       let body = payload
       if (photos.length) {
         // فيه صور: multipart، والمصغّرة بنفس رقم الصورة عشان السيرفر يربطهم صح
@@ -282,6 +295,17 @@ export default function Booking() {
       <h1 className="text-3xl font-extrabold text-slate-950 sm:text-4xl dark:text-white">{t('booking.title')}</h1>
       <p className="mt-2 max-w-xl text-slate-600 dark:text-slate-300">{t('booking.subtitle')}</p>
 
+      {offer && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-signal-500/40 bg-signal-500/10 px-4 py-3 text-sm">
+          <p className="font-bold text-slate-900 dark:text-white">
+            🏷️ {isAr ? 'بتحجز على عرض:' : 'Booking the offer:'} <Bidi text={isAr ? offer.title_ar : offer.title_en || offer.title_ar} />
+            {offer.price != null && <span className="ms-2 text-signal-600 dark:text-signal-400"><Ltr>{Number(offer.price).toLocaleString('en-US')}</Ltr> {isAr ? 'جنيه' : 'EGP'}</span>}
+          </p>
+          <button type="button" onClick={() => setOffer(null)} className="text-xs font-bold text-slate-600 underline dark:text-slate-300">
+            {isAr ? 'احجز من غير العرض' : 'Book without the offer'}
+          </button>
+        </div>
+      )}
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
       <form onSubmit={submit} className="grid gap-6" noValidate>
         <fieldset className={`${box} grid gap-5 sm:grid-cols-2`}>

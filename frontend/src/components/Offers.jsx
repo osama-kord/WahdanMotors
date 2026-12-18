@@ -18,8 +18,8 @@ export function OfferCard({ offer: o, single = false }) {
   const off = o.price != null && o.old_price != null && Number(o.old_price) > 0
     ? Math.round((1 - Number(o.price) / Number(o.old_price)) * 100)
     : 0
-  const note = `${isAr ? 'العرض' : 'Offer'}: ${title}`
-  const params = new URLSearchParams({ note, ...(o.service_id ? { service: String(o.service_id) } : {}) })
+  // رقم العرض بيتبعت مع الحجز، فالورشة بتشوف العرض على الحجز نفسه
+  const params = new URLSearchParams({ offer: String(o.id), ...(o.service_id ? { service: String(o.service_id) } : {}) })
   return (
     <li className={`flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_16px_40px_-28px_rgba(14,15,18,0.45)] dark:border-slate-800 dark:bg-slate-900 ${single ? 'md:flex-row' : ''}`}>
       <div className={`relative ${single ? 'md:w-1/2 md:shrink-0' : ''}`}>

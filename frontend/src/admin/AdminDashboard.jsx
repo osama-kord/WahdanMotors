@@ -28,6 +28,7 @@ import SettingsPanel from './SettingsPanel'
 import SiteContentPanel from './SiteContentPanel'
 import AccountPanel from './AccountPanel'
 import { AddonsContext, OFF } from './addons'
+import { useBackClose } from '../utils/backStack'
 
 const inputClass =
   'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -151,6 +152,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButtonRef = useRef(null)
   const menuCloseRef = useRef(null)
+  useBackClose(menuOpen, () => setMenuOpen(false))
   // الإضافات من السيرفر: الحالة + الاسم والوصف. أي إضافة جديدة بتظهر في الإعدادات لوحدها.
   const reloadAddons = () =>
     api
@@ -168,13 +170,30 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
     return wanted === 'vehicles' ? 'customers' : wanted
   })
 
-  // التاب المفتوح بيفضل في اللينك، فالريلود بيرجّعك لنفس المكان
+  // التاب المفتوح بيفضل في اللينك، فالريلود بيرجّعك لنفس المكان.
+  // وكل تنقّل بين الأقسام خطوة في الـ history: زرار الرجوع يرجّعك للقسم اللي قبله، مش برّه اللوحة.
+  const firstTabSync = useRef(true)
   useEffect(() => {
     const url = new URL(window.location.href)
+    const first = firstTabSync.current
+    firstTabSync.current = false
     if (url.searchParams.get('tab') === tabRaw) return
     url.searchParams.set('tab', tabRaw)
-    window.history.replaceState({}, '', url)
+    const { overlayDepth, ...state } = window.history.state || {}
+    // أول فتح، أو التنقّل جه من جوّه قائمة/فورم مفتوح: نستعمل نفس الخطوة بدل ما نزوّد واحدة
+    if (first || overlayDepth) window.history.replaceState(state, '', url)
+    else window.history.pushState(state, '', url)
   }, [tabRaw])
+
+  // زرار الرجوع/التقدّم: نفتح القسم اللي في اللينك
+  useEffect(() => {
+    const onPop = () => {
+      const wanted = new URLSearchParams(window.location.search).get('tab') || 'bookings'
+      setTab(wanted === 'vehicles' ? 'customers' : wanted)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   useEffect(() => {
     api
@@ -426,7 +445,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
                 <FontAwesomeIcon icon={faXmark} />
               </button>
             </div>
-            <Link to="/" className="mt-1 flex min-h-11 items-center px-2 text-sm font-semibold text-plate-700 dark:text-signal-400">
+            <Link to="/" replace className="mt-1 flex min-h-11 items-center px-2 text-sm font-semibold text-plate-700 dark:text-signal-400">
               {isAr ? 'شوف الموقع' : 'View site'}
             </Link>
             <nav className="mt-2 grid content-start gap-4">{navButtons('sheet')}</nav>

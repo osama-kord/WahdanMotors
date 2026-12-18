@@ -7,12 +7,15 @@ import { appendImage } from '../utils/imageUpload'
 import { apiErrorMessage } from '../utils/apiErrors'
 import { showToast } from '../components/Toast'
 import { askConfirm, askText } from '../components/ActionSheet'
+import { useBackClose } from '../utils/backStack'
 
 const T = {
   ar: {
     camera: 'صوّر',
     gallery: 'من الصور',
-    stageFor: 'الصور الجديدة هتتحفظ في:',
+    addTitle: 'إضافة صور',
+    stageFor: 'الأول اختار الصورة من أنهي مرحلة، وبعدين صوّر أو اختار من الموبايل:',
+    manageHint: 'دوس على أي صورة عشان تكبّرها، أو تكتب لها وصف، أو تنقلها لمرحلة تانية، أو تمسحها.',
     empty: 'مفيش صور لسه. صوّر المشكلة من الموبايل على طول.',
     uploading: (i, n) => `بيرفع ${i} من ${n}...`,
     uploaded: (n) => (n === 1 ? 'الصورة اترفعت' : `${n} صور اترفعوا`),
@@ -30,7 +33,9 @@ const T = {
   en: {
     camera: 'Take photo',
     gallery: 'From photos',
-    stageFor: 'New photos go to:',
+    addTitle: 'Add photos',
+    stageFor: 'First pick the stage, then take a photo or choose from your phone:',
+    manageHint: 'Tap any photo to enlarge it, add a caption, move it to another stage or delete it.',
     empty: 'No photos yet. Snap the problem straight from your phone.',
     uploading: (i, n) => `Uploading ${i} of ${n}...`,
     uploaded: (n) => (n === 1 ? 'Photo uploaded' : `${n} photos uploaded`),
@@ -60,6 +65,7 @@ export default function PhotoAlbum({ endpoint, title, stages = null }) {
   const [stage, setStage] = useState(stageKeys[0] || '')
   const [progress, setProgress] = useState(null)
   const [open, setOpen] = useState(null)
+  useBackClose(open !== null, () => setOpen(null))
   const cameraRef = useRef(null)
   const pickRef = useRef(null)
 
@@ -143,8 +149,10 @@ export default function PhotoAlbum({ endpoint, title, stages = null }) {
         {photos?.length > 0 && <span className="text-xs text-slate-500 dark:text-slate-400">{L.count(photos.length)}</span>}
       </div>
 
+      <div className="mt-3 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-700">
+      <p className="text-sm font-extrabold">{L.addTitle}</p>
       {stages && (
-        <div className="mt-3">
+        <div className="mt-2">
           <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.stageFor}</p>
           <div className="mt-1 flex flex-wrap gap-2" role="radiogroup">
             {stageKeys.map((k) => (
@@ -185,6 +193,8 @@ export default function PhotoAlbum({ endpoint, title, stages = null }) {
         </button>
       </div>
       {progress && <p className="mt-2 text-sm font-bold text-plate-700 dark:text-band" role="status">{progress}</p>}
+      </div>
+      {photos?.length > 0 && <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{L.manageHint}</p>}
 
       {photos && photos.length === 0 && !progress && (
         <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{L.empty}</p>

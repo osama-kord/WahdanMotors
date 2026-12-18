@@ -4,7 +4,7 @@ import api from '../api/client'
 import { showToast } from '../components/Toast'
 import { askConfirm } from '../components/ActionSheet'
 import { formatDate, formatClock } from '../utils/dates'
-import { Ltr } from '../utils/bidi'
+import { Bidi, Ltr } from '../utils/bidi'
 import { VehicleTag } from '../components/Plate'
 import PhotoGrid from '../components/PhotoGrid'
 
@@ -27,6 +27,17 @@ const SOURCE_AR = {
   instagram: 'إنستجرام',
   whatsapp: 'واتساب',
   google: 'جوجل',
+}
+
+// الحجز جه من «احجز العرض»: اسم العرض وسعره وقت الحجز
+function OfferBadge({ b, isAr }) {
+  if (!b.offer_title) return null
+  return (
+    <span className="mt-1 inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-signal-500/10 px-2 py-0.5 text-[11px] font-bold text-signal-700 dark:text-signal-400">
+      🏷️ {isAr ? 'عرض:' : 'Offer:'} <Bidi text={b.offer_title} />
+      {b.offer_price != null && <> · <Ltr>{Number(b.offer_price).toLocaleString('en-US')}</Ltr> {isAr ? 'جنيه' : 'EGP'}</>}
+    </span>
+  )
 }
 
 function sourceLabel(value, isAr) {
@@ -229,6 +240,7 @@ export default function BookingsPanel({ onOpenWorkOrder, initialFilter = 'all', 
                   <td className="px-3 py-3"><VehicleTag label={b.vehicle_label} plate={b.plate_number} /></td>
                   <td className="px-3 py-3">
                     {isAr ? b.service_name_ar : b.service_name_en}
+                    {b.offer_title && <div><OfferBadge b={b} isAr={isAr} /></div>}
                     {b.notes && <p className="mt-1 max-w-xs text-xs text-slate-600 dark:text-slate-300">{b.notes}</p>}
                     {b.photos?.length > 0 && (
                       <div className="mt-2 w-40"><PhotoGrid photos={b.photos} ar={isAr} className="grid-cols-3" /></div>
@@ -321,7 +333,7 @@ export default function BookingsPanel({ onOpenWorkOrder, initialFilter = 'all', 
                 </div>
                 <div className="col-span-2">
                   <dt className={labelClass}>{t('admin.service')}</dt>
-                  <dd className="mt-0.5">{isAr ? b.service_name_ar : b.service_name_en}</dd>
+                  <dd className="mt-0.5">{isAr ? b.service_name_ar : b.service_name_en}{b.offer_title && <div><OfferBadge b={b} isAr={isAr} /></div>}</dd>
                 </div>
                 {b.notes && (
                   <div className="col-span-2">

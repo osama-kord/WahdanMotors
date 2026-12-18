@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlay, faXmark, faChevronLeft, faChevronRight, faExpand } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
 import { useInView } from '../utils/useInView'
+import { useBackClose } from '../utils/backStack'
 
 // الـ API بيرجّع رابط الصورة في image (والنسخة القديمة كانت url)
 const photoSrc = (p) => p.image || p.url
@@ -320,6 +321,7 @@ export default function Gallery({ framed = false }) {
   const isAr = i18n.language === 'ar'
   const [items, setItems] = useState([])
   const [lightbox, setLightbox] = useState(null)
+  useBackClose(lightbox !== null, () => setLightbox(null))
 
   useEffect(() => {
     api.get('/gallery/').then((res) => setItems(res.data)).catch(() => {})

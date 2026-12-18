@@ -56,7 +56,7 @@ export default function PublicInspection() {
         <p className="text-sm text-slate-500"><Ltr>{data.number}</Ltr> · {formatDate(data.date, true)}</p>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><dt className="text-xs font-bold text-slate-500">العميل</dt><dd className="font-bold">{data.customer_name}</dd></div>
-          <div><dt className="text-xs font-bold text-slate-500">العربية</dt><dd className="mt-1 font-bold"><VehicleTag label={data.vehicle_label} plate={data.vehicle_plate} size="sm" /></dd></div>
+          <div className="col-span-2 min-w-0 sm:col-span-1"><dt className="text-xs font-bold text-slate-500">العربية</dt><dd className="mt-1 font-bold"><VehicleTag label={data.vehicle_label} plate={data.vehicle_plate} size="sm" /></dd></div>
           {data.mileage != null && <div><dt className="text-xs font-bold text-slate-500">العداد</dt><dd className="font-bold"><Ltr>{Number(data.mileage).toLocaleString('en-US')} km</Ltr></dd></div>}
           {data.fuel_label && <div><dt className="text-xs font-bold text-slate-500">البنزين</dt><dd className="font-bold">{data.fuel_label}</dd></div>}
           {data.warning_lights && <div className="col-span-2"><dt className="text-xs font-bold text-slate-500">لمبات التحذير</dt><dd>{data.warning_lights}</dd></div>}

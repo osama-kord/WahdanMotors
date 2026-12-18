@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useBackClose } from '../utils/backStack'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronLeft, faChevronRight, faXmark } from '@fortawesome/free-solid-svg-icons'
 
@@ -9,6 +10,7 @@ import { faChevronLeft, faChevronRight, faXmark } from '@fortawesome/free-solid-
 export default function PhotoGrid({ photos, ar = true, className = 'grid-cols-3 sm:grid-cols-4' }) {
   const [at, setAt] = useState(null)
   const open = at === null ? null : photos[at]
+  useBackClose(open !== null, () => setAt(null))
 
   useEffect(() => {
     if (at === null) return undefined

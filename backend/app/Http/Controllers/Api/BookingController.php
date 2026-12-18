@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingPhoto;
+use App\Models\Offer;
 use App\Models\WorkOrderPhoto;
 use App\Models\Customer;
 use App\Models\Vehicle;
@@ -145,6 +146,8 @@ class BookingController extends Controller
             'notes' => ['nullable', 'string'],
             'preferred_date' => ['required', 'date', 'after_or_equal:today'],
             'preferred_time' => ['required', 'string', $this->timeRule()],
+            // جاي من «احجز العرض»: رقم العرض (لو العرض خلص أو اتشال بنتجاهله)
+            'offer' => ['nullable', 'integer'],
             // صور المشكلة: اختيارية، 3 بالكتير. الواجهة بتصغّرها لـ WebP (غالبًا 100–300 كيلو)
             'photos' => ['nullable', 'array', 'max:'.self::MAX_PHOTOS],
             'photos.*' => ImageUpload::rules(self::PHOTO_MAX_KB),
@@ -183,6 +186,13 @@ class BookingController extends Controller
             'status' => 'pending',
         ]);
 
+        $offer = ! empty($v['offer']) ? Offer::live()->find((int) $v['offer']) : null;
+        if ($offer) {
+            $booking->offer_id = $offer->id;
+            $booking->offer_title = mb_substr((string) $offer->title_ar, 0, 150);
+            $booking->offer_price = $offer->price;
+        }
+
         // المصدر: من الفورم، أو من باراميترات اللينك نفسه، وإلا "direct"
         $source = self::cleanText(
             $request->input('source') ?? $request->input('utm_source')
@@ -212,6 +222,7 @@ class BookingController extends Controller
             ."📱 الموبايل: {$booking->phone}\n"
             ."🚗 السيارة: ".($booking->vehicle?->label ?: '—')."\n"
             ."🔧 الخدمة: ".($service?->name_ar ?? '')."\n"
+            .($booking->offerLine() !== '' ? "🏷️ العرض: {$booking->offerLine()}\n" : '')
             ."📅 الموعد: {$dateString} {$booking->preferred_time_formatted}\n"
             ."📣 المصدر: {$booking->source}\n"
             ."🆔 رقم الحجز: #{$booking->id}"
@@ -224,7 +235,7 @@ class BookingController extends Controller
             'time' => $booking->preferred_time_formatted,
             'photos' => $photoCount,
             'source' => $booking->source,
-        ]);
+        ] + ($booking->offer_title !== '' ? ['offer' => $booking->offerLine()] : []));
 
         return response()->json($this->serialize($booking->load('service')), 201);
     }
@@ -382,6 +393,9 @@ class BookingController extends Controller
             $this->linkCustomerAndVehicle($booking);
 
             $complaint = (string) ($booking->service?->name_ar ?? '');
+            if ($booking->offerLine() !== '') {
+                $complaint .= "\nحجز على عرض: ".$booking->offerLine();
+            }
             if (trim((string) $booking->notes) !== '') {
                 $complaint .= "\n".trim((string) $booking->notes);
             }
