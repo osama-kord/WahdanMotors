@@ -308,6 +308,8 @@ class Serializers
         if ($admin) {
             $data['work_order_id'] = $b->workOrder?->id;
             $data['work_order_number'] = $b->workOrder?->number;
+            $data['photos'] = ($b->relationLoaded('photos') ? $b->photos : $b->photos()->get())
+                ->map(fn ($p) => $p->toApi())->values();
         }
 
         return $data;

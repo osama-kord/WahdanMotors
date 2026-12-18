@@ -4,7 +4,8 @@ export function Ltr({ children, className }) {
   return <bdi dir="ltr" className={className}>{children}</bdi>
 }
 
-const RUN = /\+?\d[\d:.,\-/]*\d|\+?\d/g
+// أكواد زي WO-0001 و INV-0001 بتتعزل كوحدة واحدة كمان
+const RUN = /[A-Za-z]{1,6}-\d+|\+?\d[\d:.,\-/]*\d|\+?\d/g
 
 // نص فيه أرقام (رقم موبايل، ساعات عمل): بنلف كل رقم لوحده
 export function Bidi({ text }) {
@@ -13,7 +14,7 @@ export function Bidi({ text }) {
   let last = 0
   for (const m of s.matchAll(RUN)) {
     if (m.index > last) parts.push(s.slice(last, m.index))
-    parts.push(<Ltr key={m.index}>{m[0]}</Ltr>)
+    parts.push(<Ltr key={m.index} className="whitespace-nowrap">{m[0]}</Ltr>)
     last = m.index + m[0].length
   }
   if (last < s.length) parts.push(s.slice(last))

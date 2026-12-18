@@ -19,7 +19,7 @@ function Gallery({ photos }) {
       {photos.map((p, i) => (
         <a key={i} href={p.url} target="_blank" rel="noreferrer">
           <img src={p.thumb_url} alt={p.caption || ''} className="h-20 w-28 rounded-lg object-cover" />
-          {p.caption && <span className="block max-w-28 truncate text-[11px] text-slate-500">{p.caption}</span>}
+          {p.caption && <span className="block max-w-28 truncate text-xs text-slate-500">{p.caption}</span>}
         </a>
       ))}
     </div>

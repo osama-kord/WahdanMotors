@@ -23,6 +23,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // سجل المراجعة: أي إضافة أو تعديل في البيانات الأساسية بيتسجّل لوحده
+        foreach (\App\Observers\AuditTrail::models() as $model) {
+            $model::observe(\App\Observers\AuditTrail::class);
+        }
+
         $byEmailAndIp = fn (Request $request) => strtolower(trim((string) $request->input('email', ''))).'|'.$request->ip();
 
         RateLimiter::for('forgot-password', fn (Request $request) => Limit::perMinute(5)->by($byEmailAndIp($request)));

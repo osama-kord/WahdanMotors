@@ -165,8 +165,12 @@ class SpaController extends Controller
     {
         $data = ['@context' => 'https://schema.org', '@type' => 'AutoRepair', 'name' => self::SITE_NAME,
             'url' => $this->baseUrl($request).'/'];
+        $data['image'] = $this->baseUrl($request).'/og-image.jpg';
         if ($location?->phone) {
             $data['telephone'] = $location->phone;
+        }
+        if ($location?->facebook_url) {
+            $data['sameAs'] = [$location->facebook_url];
         }
         if ($location?->address_ar) {
             $data['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $location->address_ar, 'addressCountry' => 'EG'];
@@ -211,6 +215,13 @@ class SpaController extends Controller
         $tags[] = '<meta property="og:type" content="website" />';
         $tags[] = '<meta property="og:locale" content="ar_EG" />';
         $tags[] = '<meta property="og:site_name" content="'.self::SITE_NAME.'" />';
+        // صورة المعاينة لما اللينك يتبعت على واتساب أو فيسبوك (public/og-image.jpg في الواجهة)
+        $image = $this->baseUrl($request).'/og-image.jpg';
+        $tags[] = '<meta property="og:image" content="'.$e($image).'" />';
+        $tags[] = '<meta property="og:image:width" content="1200" />';
+        $tags[] = '<meta property="og:image:height" content="630" />';
+        $tags[] = '<meta property="og:image:alt" content="واجهة مركز وهدان موتورز لخدمة السيارات" />';
+        $tags[] = '<meta name="twitter:card" content="summary_large_image" />';
         if ($known && ! $this->isPrivate($path)) {
             $norm = $this->normalize($path);
             $canonical = $this->baseUrl($request).($norm === '/' ? '/' : $norm);

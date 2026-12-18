@@ -72,7 +72,7 @@ const T = {
 function Card({ label, value, tone }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{label}</p>
       <p className={`mt-1 text-lg font-extrabold ${tone || ''}`} dir="ltr">{n(value)}</p>
     </div>
   )
@@ -270,7 +270,7 @@ function ExpensesTab({ L, isAr }) {
               <b dir="ltr">{n(e.amount)}</b> · {e.category_name}
               <span className="ms-2 text-xs text-slate-500">{formatDate(e.date, isAr)}</span>
               <span className="ms-2 text-xs text-slate-500">{(METHODS[e.method] || [e.method, e.method])[isAr ? 0 : 1]}</span>
-              {e.work_order_number && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold dark:bg-slate-800">{e.work_order_number}</span>}
+              {e.work_order_number && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold dark:bg-slate-800">{e.work_order_number}</span>}
               {e.description && <span className="ms-2 text-xs text-slate-500">{e.description}</span>}
             </span>
             <span className="flex gap-2">
@@ -375,7 +375,7 @@ function SuppliersTab({ L, isAr }) {
         {purchases.map((p) => (
           <li key={p.id} className="py-2">
             <button className="flex w-full flex-wrap items-center justify-between gap-2 text-start" onClick={() => setSel(sel?.id === p.id ? null : p)}>
-              <span><b>{p.number}</b> · {p.supplier_name} <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold dark:bg-slate-800">{supStatus(p.status)}</span></span>
+              <span><b>{p.number}</b> · {p.supplier_name} <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold dark:bg-slate-800">{supStatus(p.status)}</span></span>
               <span className="text-xs" dir="ltr">{n(p.total)} · {L.remaining} {n(p.balance)}</span>
             </button>
             {sel?.id === p.id && (

@@ -306,7 +306,7 @@ function PhotoSlider({ photos, isAr, onOpen, hold }) {
                   : 'opacity-45 hover:opacity-90'
               }`}
             >
-              <img src={photoSrc(p)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+              <img src={p.thumb_url || photoSrc(p)} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
             </button>
           ))}
         </div>

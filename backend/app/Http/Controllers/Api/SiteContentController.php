@@ -8,7 +8,6 @@ use App\Support\ImageUpload;
 use App\Support\UiLang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -115,10 +114,8 @@ class SiteContentController extends Controller
             return response()->json($v->errors()->toArray(), 400);
         }
         $content = SiteContent::getSolo();
-        if ($content->spotlight_image) {
-            Storage::disk('uploads')->delete($content->spotlight_image);
-        }
-        $content->spotlight_image = $request->file('image')->store('site', 'uploads');
+        ImageUpload::delete($content->spotlight_image);
+        $content->spotlight_image = ImageUpload::store($request->file('image'), 'site', $request->file('thumb'));
         $content->save();
 
         return response()->json($content->toApiArray());
@@ -128,7 +125,7 @@ class SiteContentController extends Controller
     {
         $content = SiteContent::getSolo();
         if ($content->spotlight_image) {
-            Storage::disk('uploads')->delete($content->spotlight_image);
+            ImageUpload::delete($content->spotlight_image);
             $content->spotlight_image = null;
             $content->save();
         }

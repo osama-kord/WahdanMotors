@@ -13,6 +13,9 @@ use App\Http\Controllers\Api\GalleryController;
 use App\Http\Controllers\Api\OfferController;
 use App\Http\Controllers\Api\OverviewController;
 use App\Http\Controllers\Api\BackupController;
+use App\Http\Controllers\Api\SummaryController;
+use App\Http\Controllers\Api\SystemController;
+use App\Http\Controllers\Api\WorkOrderPhotoController;
 use App\Http\Controllers\Api\NotificationsController;
 use App\Http\Controllers\Api\InspectionController;
 use App\Http\Controllers\Api\InvoiceController;
@@ -114,6 +117,10 @@ Route::prefix('api')->group(function () {
         Route::post('admin/work-orders/{workOrder}/parts/', [WorkOrderController::class, 'partsStore']);
         Route::delete('admin/work-orders/{workOrder}/parts/{usageId}/', [WorkOrderController::class, 'partDestroy']);
         Route::post('admin/work-orders/{workOrder}/invoice/', [WorkOrderController::class, 'invoiceStore']);
+        Route::get('admin/work-orders/{workOrder}/photos/', [WorkOrderPhotoController::class, 'index']);
+        Route::post('admin/work-orders/{workOrder}/photos/', [WorkOrderPhotoController::class, 'store']);
+        Route::patch('admin/work-orders/{workOrder}/photos/{photo}/', [WorkOrderPhotoController::class, 'update']);
+        Route::delete('admin/work-orders/{workOrder}/photos/{photo}/', [WorkOrderPhotoController::class, 'destroy']);
 
         Route::get('admin/invoices/', [InvoiceController::class, 'index']);
         Route::post('admin/invoices/', [InvoiceController::class, 'store']);
@@ -205,6 +212,11 @@ Route::prefix('api')->group(function () {
 
     // ── Admin only (superuser equivalent) ───────────────────
     Route::middleware('admin')->group(function () {
+        // الحذف النهائي للأدمن بس: الحجوزات الوهمية وأوامر الشغل الفاضية اللي اتعملت بالغلط
+        Route::delete('admin/bookings/{booking}/', [BookingController::class, 'destroy']);
+        Route::delete('admin/work-orders/{workOrder}/', [WorkOrderController::class, 'destroy']);
+        Route::get('admin/workshop/summary/', [SummaryController::class, 'show']);
+
         Route::get('admin/notifications/', [NotificationsController::class, 'show']);
         Route::put('admin/notifications/telegram-token/', [NotificationsController::class, 'setToken']);
         Route::post('admin/notifications/telegram-link/', [NotificationsController::class, 'startLink']);
@@ -215,6 +227,9 @@ Route::prefix('api')->group(function () {
         Route::get('admin/backups/', [BackupController::class, 'index']);
         Route::post('admin/backups/', [BackupController::class, 'store']);
         Route::get('admin/backups/download/', [BackupController::class, 'download']);
+
+        Route::get('admin/system/migrations/', [SystemController::class, 'migrations']);
+        Route::post('admin/system/migrate/', [SystemController::class, 'migrate']);
 
         Route::get('admin/services/', [ServiceController::class, 'adminIndex']);
         Route::post('admin/services/', [ServiceController::class, 'store']);

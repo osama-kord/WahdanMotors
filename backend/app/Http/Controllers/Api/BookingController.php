@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\BookingPhoto;
+use App\Models\WorkOrderPhoto;
 use App\Models\Customer;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Services\AuditLogger;
 use App\Services\Availability;
 use App\Services\WhatsAppService;
+use App\Support\ImageUpload;
 use App\Support\PhoneNumber;
 use App\Support\Serializers;
 use App\Support\UiLang;
@@ -18,10 +21,15 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class BookingController extends Controller
 {
+    public const MAX_PHOTOS = 3;
+
+    public const PHOTO_MAX_KB = 3072;
+
     public function __construct(
         private WhatsAppService $whatsapp,
         private Availability $availability,
@@ -137,8 +145,14 @@ class BookingController extends Controller
             'notes' => ['nullable', 'string'],
             'preferred_date' => ['required', 'date', 'after_or_equal:today'],
             'preferred_time' => ['required', 'string', $this->timeRule()],
+            // صور المشكلة: اختيارية، 3 بالكتير. الواجهة بتصغّرها لـ WebP (غالبًا 100–300 كيلو)
+            'photos' => ['nullable', 'array', 'max:'.self::MAX_PHOTOS],
+            'photos.*' => ImageUpload::rules(self::PHOTO_MAX_KB),
         ], [
             'preferred_date.after_or_equal' => 'لا يمكن الحجز في تاريخ سابق',
+            'photos.max' => UiLang::tr($request, 'بالكتير '.self::MAX_PHOTOS.' صور', 'Up to '.self::MAX_PHOTOS.' photos'),
+            'photos.*' => UiLang::tr($request, 'الصور لازم تكون JPG أو PNG أو WebP (حد أقصى 3 ميجا للصورة)',
+                'Photos must be JPG, PNG or WebP (3 MB max each)'),
         ]);
 
         if ($validator->fails()) {
@@ -182,6 +196,15 @@ class BookingController extends Controller
 
         $this->linkCustomerAndVehicle($booking);
 
+        $thumbs = (array) $request->file('photos_thumb', []);
+        foreach (array_values((array) $request->file('photos', [])) as $i => $file) {
+            BookingPhoto::create([
+                'booking_id' => $booking->id,
+                'path' => ImageUpload::store($file, 'bookings', $thumbs[$i] ?? null),
+            ]);
+        }
+        $photoCount = $booking->photos()->count();
+
         $service = $booking->service;
         $dateString = $booking->preferred_date?->format('Y-m-d');
         $msg = "🔔 حجز جديد!\n"
@@ -191,15 +214,24 @@ class BookingController extends Controller
             ."🔧 الخدمة: ".($service?->name_ar ?? '')."\n"
             ."📅 الموعد: {$dateString} {$booking->preferred_time_formatted}\n"
             ."📣 المصدر: {$booking->source}\n"
-            ."🆔 رقم الحجز: #{$booking->id}";
+            ."🆔 رقم الحجز: #{$booking->id}"
+            .($photoCount ? "\n📷 العميل بعت {$photoCount} صورة للمشكلة (في لوحة التحكم)" : '');
         $this->whatsapp->notifyOwnerLater($msg);
+        // من غير مستخدم: في السجل بيظهر إنه جه من الموقع
+        $this->audit->log($request, 'booking_create', $booking, "#{$booking->id} {$booking->customer_name}", null, [
+            'service' => $service?->name_ar ?? '',
+            'date' => $dateString,
+            'time' => $booking->preferred_time_formatted,
+            'photos' => $photoCount,
+            'source' => $booking->source,
+        ]);
 
         return response()->json($this->serialize($booking->load('service')), 201);
     }
 
     public function adminIndex(Request $request): JsonResponse
     {
-        $query = Booking::with(['service', 'vehicle', 'workOrder'])
+        $query = Booking::with(['service', 'vehicle', 'workOrder', 'photos'])
             ->orderByDesc('created_at')->orderByDesc('id');
 
         $status = (string) $request->query('status', '');
@@ -220,9 +252,40 @@ class BookingController extends Controller
 
     public function show(Booking $booking): JsonResponse
     {
-        $booking->load(['service', 'vehicle', 'workOrder']);
+        $booking->load(['service', 'vehicle', 'workOrder', 'photos']);
 
         return response()->json($this->serialize($booking, admin: true));
+    }
+
+    /**
+     * حذف نهائي (للأدمن بس): عشان الحجوزات الوهمية أو المكررة اللي بتيجي من الفورم المفتوح.
+     * الحجز اللي اتحوّل لأمر شغل مايتحذفش، لأنه مربوط بالشغل والحسابات.
+     */
+    public function destroy(Request $request, Booking $booking): JsonResponse
+    {
+        if ($booking->status === 'converted' || WorkOrder::where('booking_id', $booking->id)->exists()) {
+            return response()->json(['detail' => UiLang::tr($request,
+                'الحجز ده اتحوّل لأمر شغل، فمينفعش يتحذف.',
+                'This booking became a work order, so it cannot be deleted.')], 400);
+        }
+
+        $label = "#{$booking->id} {$booking->customer_name}";
+        $before = [
+            'label' => $label,
+            'phone' => $booking->phone,
+            'date' => substr((string) $booking->preferred_date, 0, 10),
+            'time' => (string) $booking->preferred_time,
+            'status' => $booking->status,
+        ];
+        $paths = $booking->photos()->pluck('path')->all();
+        $booking->delete(); // صفوف الصور بتتمسح معاه (cascade)
+        foreach ($paths as $path) {
+            ImageUpload::delete($path);
+        }
+        $this->audit->log($request, 'delete', $booking, $label, $before,
+            objectType: 'booking', objectId: $booking->id);
+
+        return response()->json(null, 204);
     }
 
     public function update(Request $request, Booking $booking): JsonResponse
@@ -331,11 +394,29 @@ class BookingController extends Controller
                 'status' => WorkOrder::STATUS_OPEN,
             ]);
 
+            // صور العميل تتنقل لأمر الشغل كصور «عند الاستلام» (نسخة من الملف، عشان مسح واحدة ميمسحش التانية)
+            $disk = Storage::disk('uploads');
+            foreach ($booking->photos as $photo) {
+                $copy = 'work-orders/'.basename($photo->path);
+                if ($disk->exists($photo->path) && $disk->copy($photo->path, $copy)) {
+                    if ($disk->exists(ImageUpload::thumbPath($photo->path))) {
+                        $disk->copy(ImageUpload::thumbPath($photo->path), ImageUpload::thumbPath($copy));
+                    }
+                    WorkOrderPhoto::create(['work_order_id' => $order->id, 'stage' => 'before', 'path' => $copy,
+                        'caption' => 'من العميل وقت الحجز']); // بيانات محفوظة بتظهر للعميل في المقايسة، فعربي دايمًا
+                }
+            }
+
             $booking->status = 'converted';
             $booking->save();
 
             return [201, Serializers::workOrder($order->load(['customer', 'vehicle']))];
         });
+
+        if ($result[0] === 201) {
+            $this->audit->log($request, 'work_order_create', null, "{$result[1]['number']} · من حجز #{$booking->id} {$booking->customer_name}",
+                null, ['booking' => $booking->id], objectType: 'workorder', objectId: $result[1]['id']);
+        }
 
         return response()->json($result[1], $result[0]);
     }

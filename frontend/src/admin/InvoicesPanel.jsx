@@ -355,6 +355,8 @@ export default function InvoicesPanel() {
   const commitStatus = async (status) => {
     const res = await api.patch(`/admin/invoices/${selected.id}/`, { status })
     setSelected(res.data)
+    // الكارت فوق يتحدّث على طول (الحالة وزرار الواتساب) من غير ما يستنى تحميل القايمة
+    setInvoices((list) => (Array.isArray(list) ? list.map((x) => (x.id === res.data.id ? { ...x, ...res.data } : x)) : list))
     load()
   }
 
@@ -411,6 +413,9 @@ export default function InvoicesPanel() {
               {selected.status !== 'void' && (
                 <button onClick={() => setShowReceipt(true)} className="min-h-9 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.receiptPrint}</button>
               )}
+              {selected.status !== 'draft' && selected.status !== 'void' && selected.public_token && (
+                <button onClick={() => shareWhatsApp(selected)} className="min-h-9 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">{L.share}</button>
+              )}
               {selected.status === 'draft' && (
                 <button onClick={() => setStatus('sent')} className="min-h-9 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold dark:border-slate-700">{L.markSent}</button>
               )}
@@ -432,8 +437,8 @@ export default function InvoicesPanel() {
                       <b dir="ltr"><Num>{fmtMoney(p.amount)} EGP</Num></b>
                       <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{formatDate(p.paid_at, isAr)}</span>
                       {p.method && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{(METHODS[p.method] || [p.method, p.method])[i18n.language === 'ar' ? 0 : 1]}</span>}
-                      {p.reversal_of && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{L.reversal}</span>}
-                      {p.reversed && <span className="ms-2 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{L.reversed}</span>}
+                      {p.reversal_of && <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{L.reversal}</span>}
+                      {p.reversed && <span className="ms-2 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{L.reversed}</span>}
                       {p.note && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">{p.note}</span>}
                     </span>
                     {Number(p.amount) > 0 && !p.reversed && selected.status !== 'void' && (

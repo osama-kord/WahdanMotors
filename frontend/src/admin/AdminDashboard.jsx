@@ -6,6 +6,7 @@ import { faBars, faEye, faEyeSlash, faMoon, faSun, faXmark } from '@fortawesome/
 import BrandLogo from '../components/BrandLogo'
 import api from '../api/client'
 import BookingsPanel from './BookingsPanel'
+import SummaryPanel from './SummaryPanel'
 import CustomersPanel from './CustomersPanel'
 import RemindersPanel from './RemindersPanel'
 import LocationPanel from './LocationPanel'
@@ -25,7 +26,6 @@ import AccountingPanel from './AccountingPanel'
 import WarrantyPanel from './WarrantyPanel'
 import SettingsPanel from './SettingsPanel'
 import SiteContentPanel from './SiteContentPanel'
-import HomePanel from './HomePanel'
 import AccountPanel from './AccountPanel'
 import { AddonsContext, OFF } from './addons'
 
@@ -105,7 +105,7 @@ function LoginForm({ onLogin }) {
           </div>
         </div>
         {state === 'error' && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{errorText}</p>}
-        <Link to="/forgot" className="w-fit text-sm font-semibold text-plate-700 hover:underline dark:text-band">
+        <Link to="/forgot" className="w-fit py-2 text-sm font-semibold text-plate-700 hover:underline dark:text-band">
           {t('admin.forgotPassword')}
         </Link>
         <button
@@ -146,8 +146,8 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const [addons, setAddons] = useState(OFF)
   const [catalog, setCatalog] = useState([])
   const [overview, setOverview] = useState(null)
-  const [overviewState, setOverviewState] = useState('loading')
   const [bookingsFilter, setBookingsFilter] = useState('all')
+  const [auditRange, setAuditRange] = useState({ from: '', to: '' }) // من «السجل الكامل» في الملخص
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButtonRef = useRef(null)
   const menuCloseRef = useRef(null)
@@ -164,7 +164,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   // ورابط تابات قديمة (?tab=vehicles) بيفضل شغال ويودّي لملف العملاء
   const [tabRaw, setTab] = useState(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab')
-    if (!wanted) return 'home'
+    if (!wanted) return 'bookings'
     return wanted === 'vehicles' ? 'customers' : wanted
   })
 
@@ -190,11 +190,8 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const loadOverview = useCallback(() => {
     api
       .get('/admin/overview/')
-      .then((res) => {
-        setOverview(res.data)
-        setOverviewState('ready')
-      })
-      .catch(() => setOverviewState('error'))
+      .then((res) => setOverview(res.data))
+      .catch(() => {})
   }, [])
 
   // الملخص بيتحدّث: أول ما تدخل، كل دقيقة (لو الصفحة ظاهرة)، مع كل تنقّل، وبعد أي تغيير في الحجوزات
@@ -254,8 +251,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
 
   const isAdmin = role === 'admin'
   const allTabs = [
-    { key: 'home', label: t('admin.tabHome') },
-    ...(isAdmin ? [{ key: 'campaigns', label: t('admin.tabCampaigns') }, { key: 'stats', label: t('admin.tabStats') }] : []),
+    ...(isAdmin ? [{ key: 'summary', label: t('admin.tabSummary') }, { key: 'campaigns', label: t('admin.tabCampaigns') }, { key: 'stats', label: t('admin.tabStats') }] : []),
     { key: 'workOrders', label: t('admin.tabWorkOrders') },
     { key: 'inspections', label: t('admin.tabInspections') },
     { key: 'technicians', label: t('admin.tabTechnicians') },
@@ -285,14 +281,15 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const addonTab = { campaigns: 'campaigns', inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting', stats: 'stats', audit: 'audit' }
   const tabs = allTabs.filter((tb) => !addonTab[tb.key] || addons[addonTab[tb.key]])
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
-  const tab = byKey[tabRaw] ? tabRaw : 'home'
+  // ?tab=home القديم (أو أي تاب مقفول) بيفتح الحجوزات
+  const tab = byKey[tabRaw] ? tabRaw : 'bookings'
   const groups = [
-    { label: '', keys: ['home'] },
     { label: isAr ? 'التشغيل' : 'Operations', keys: ['bookings', 'workOrders', 'inspections', 'technicians', 'quotations', 'warranty', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
-    { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['campaigns', 'parts', 'invoices', 'accounting', 'stats'] },
+    { label: isAr ? 'التقارير' : 'Reports', keys: ['summary', 'stats', 'audit'] },
+    { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['campaigns', 'parts', 'invoices', 'accounting'] },
     { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'hours', 'services', 'offers', 'gallery', 'content'] },
-    { label: isAr ? 'الإدارة' : 'Admin', keys: ['account', 'settings', 'audit'] },
+    { label: isAr ? 'الإدارة' : 'Admin', keys: ['account', 'settings'] },
   ]
     .map((g) => ({ ...g, items: g.keys.map((k) => byKey[k]).filter(Boolean) }))
     .filter((g) => g.items.length > 0)
@@ -305,11 +302,11 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const pending = overview?.pending_bookings || 0
   const pendingLabel = isAr ? `${pending} حجز جديد` : `${pending} new booking(s)`
 
-  // التنقّل من القائمة بيرجّع فلتر الحجوزات لـ"الكل"، ومن الرئيسية ممكن يفتح على "قيد الانتظار"
+  // التنقّل من القائمة بيرجّع فلتر الحجوزات لـ"الكل"
   const navigate = (key, opts = {}) => {
     setBookingsFilter(opts.bookingsFilter || 'all')
+    setAuditRange({ from: '', to: '' })
     setTab(key)
-    if (key === 'home') loadOverview()
     setMenuOpen(false)
     window.scrollTo({ top: 0 })
   }
@@ -445,10 +442,15 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         <h1 className="min-w-0 text-2xl font-extrabold text-slate-950 sm:text-3xl dark:text-white">{t(`admin.title_${tab}`)}</h1>
       )}
 
-      {tab === 'home' && <HomePanel data={overview} state={overviewState} onRetry={loadOverview} onNavigate={navigate} />}
       {tab === 'campaigns' && isAdmin && <CampaignsPanel />}
       {tab === 'stats' && <StatsPanel />}
-      {tab === 'audit' && <AuditPanel />}
+      {tab === 'summary' && isAdmin && (
+        <SummaryPanel
+          onNavigate={navigate}
+          onOpenAudit={addons.audit ? (range) => { setAuditRange(range); setTab('audit') } : null}
+        />
+      )}
+      {tab === 'audit' && <AuditPanel key={`${auditRange.from}-${auditRange.to}`} initialFrom={auditRange.from} initialTo={auditRange.to} />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} isAdmin={isAdmin} />}
       {tab === 'technicians' && addons.technicians && <TechniciansPanel isAdmin={isAdmin} />}
       {tab === 'warranty' && addons.warranty && <WarrantyPanel isAdmin={isAdmin} />}
@@ -475,6 +477,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         <BookingsPanel
           key={bookingsFilter}
           initialFilter={bookingsFilter}
+          isAdmin={isAdmin}
           onOpenWorkOrder={(id) => {
             setOpenOrderId(id)
             setTab('workOrders')

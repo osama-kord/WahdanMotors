@@ -6,6 +6,7 @@ import { fmtMoney } from '../utils/money'
 import { Ltr } from '../utils/bidi'
 import { formatDateTimeISO } from '../utils/dates'
 import { VehicleTag } from '../components/Plate'
+import PhotoGrid from '../components/PhotoGrid'
 const money = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const KIND = { labor: 'أجرة', part: 'قطعة غيار' }
 
@@ -101,6 +102,13 @@ export default function PublicQuotation() {
           </div>
         </section>
         {q.notes && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{q.notes}</p>}
+
+        {q.photos?.length > 0 && (
+          <section className="mt-5">
+            <h2 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-white">صور المشكلة من المركز</h2>
+            <PhotoGrid photos={q.photos} />
+          </section>
+        )}
 
         <ul className="mt-5 grid gap-3">
           {q.lines.map((l) => {

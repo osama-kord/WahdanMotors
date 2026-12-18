@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\PhoneNumber;
 use App\Http\Controllers\Controller;
 use App\Models\Location;
 use App\Models\SiteContent;
@@ -48,8 +49,8 @@ class SiteInfoController extends Controller
             'phone' => $phone,
             'mobile' => $mobile,
             'facebook' => $locationData['facebook_url'] ?? '',
-            // الواتساب: الرقم المخصص له، وإلا الموبايل (الأرضي غالبًا مالوش واتساب)، وإلا التليفون
-            'whatsapp' => ($locationData['whatsapp'] ?? '') ?: ($mobile ?: $phone),
+            // الواتساب: الرقم المخصص له، وإلا الموبايل. الأرضي مالوش واتساب، فلو مفيش موبايل بيرجع فاضي والزرار يستخبى
+            'whatsapp' => ($locationData['whatsapp'] ?? '') ?: ($mobile ?: (PhoneNumber::kind($phone) === 'mobile' ? $phone : '')),
             'hours' => [
                 'open_time' => substr((string) $settings->open_time, 0, 5),
                 'close_time' => substr((string) $settings->close_time, 0, 5),

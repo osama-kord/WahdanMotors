@@ -6,6 +6,7 @@ import api from '../api/client'
 import WorkOrderTasks from './WorkOrderTasks'
 import WorkOrderProfit from './WorkOrderProfit'
 import WorkOrderWarranty from './WorkOrderWarranty'
+import PhotoAlbum from './PhotoAlbum'
 import { useAddons } from './addons'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
@@ -327,6 +328,29 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
     api.get('/admin/parts/').then((r) => setParts(r.data)).catch(() => {})
   }
 
+  // حذف نهائي (للأدمن) لأمر اتعمل بالغلط: بس لو لسه فاضي. السيرفر بيتأكد من الباقي ويقول السبب لو رفض.
+  const canDelete = (o) =>
+    isAdmin && ['draft', 'open', 'cancelled'].includes(o.status) &&
+    !(o.items?.length) && !(o.part_usages?.length) && !(o.invoice_count > 0)
+  const removeOrder = async () => {
+    const ar = i18n.language === 'ar'
+    const ok = await askConfirm(
+      ar
+        ? `حذف ${selected.number} نهائيًا؟ هيتمسح هو وصوره كأنه ما اتعملش، وهيتسجل في سجل المراجعة.${selected.booking ? ' الحجز اللي جه منه هيرجع «مؤكد».' : ''}`
+        : `Delete ${selected.number} for good? It and its photos are removed as if never created, and it is written to the audit log.${selected.booking ? ' Its booking goes back to Confirmed.' : ''}`,
+      { tone: 'danger', confirmLabel: ar ? 'احذف' : 'Delete' },
+    )
+    if (!ok) return
+    try {
+      await api.delete(`/admin/work-orders/${selected.id}/`)
+      setNotice(ar ? `${selected.number} اتحذف` : `${selected.number} deleted`, 'success')
+      setSelected(null)
+      load()
+    } catch (err) {
+      setNotice(err?.response?.data?.detail || apiErrorMessage(err, L.error))
+    }
+  }
+
   const makeInvoice = async () => {
     try {
       const res = await api.post(`/admin/work-orders/${selected.id}/invoice/`)
@@ -411,12 +435,12 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
                   <td className="py-1.5">
                     {u.part_name}
                     {u.customer_supplied && (
-                      <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+                      <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
                         {i18n.language === 'ar' ? 'من العميل' : 'Customer part'}
                       </span>
                     )}
                     {u.returned_at && (
-                      <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="ms-2 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                         {L.returned}
                       </span>
                     )}
@@ -464,6 +488,14 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               {isArQ ? 'الفحوصات' : 'Inspections'}: {selected.inspections.map((i) => `${i.number} (${i.stage_label} · ${i.status_label})`).join(' · ')}
             </p>
           )}
+          <PhotoAlbum
+            key={selected.id}
+            endpoint={`/admin/work-orders/${selected.id}/photos/`}
+            title={isArQ ? 'صور العربية والمشكلة' : 'Car and problem photos'}
+            stages={isArQ
+              ? { before: 'عند الاستلام', during: 'أثناء الشغل', after: 'بعد التصليح' }
+              : { before: 'On arrival', during: 'During work', after: 'After repair' }}
+          />
           {isAdmin && addons.accounting && <WorkOrderProfit order={selected} />}
           {addons.warranty && <WorkOrderWarranty order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />}
           {addons.technicians && <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />}
@@ -478,6 +510,14 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
             </button>
           </div>
+          {canDelete(selected) && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-red-200 px-3 py-2 text-xs text-slate-600 dark:border-red-900 dark:text-slate-300">
+              <span>{i18n.language === 'ar' ? 'اتعمل بالغلط؟ طالما لسه فاضي تقدر تحذفه.' : 'Created by mistake? While it is still empty you can delete it.'}</span>
+              <button onClick={removeOrder} className="min-h-9 rounded-lg px-3 py-1.5 font-bold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950">
+                {i18n.language === 'ar' ? 'حذف أمر الشغل' : 'Delete work order'}
+              </button>
+            </div>
+          )}
         </div>
       )
   )

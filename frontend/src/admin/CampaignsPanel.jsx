@@ -178,7 +178,7 @@ function DateField({ label, value, onChange, min, max, isAr, L }) {
               {isAr ? '‹' : '›'}
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-7 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400">
+          <div className="mt-2 grid grid-cols-7 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
             {weekdays.map((w) => (
               <span key={w} className="truncate py-1 text-[10px]">{w}</span>
             ))}
@@ -252,13 +252,13 @@ function Figures({ r, L, compact }) {
   // نفس الأرقام للجدول وللكروت: الفلوس بالأخضر، واللي لسه ما اتفوترش لوحده بخط منقّط
   const Tag = compact ? 'div' : 'td'
   const cls = compact ? '' : 'px-3 py-3 align-top'
-  const cap = (text) => compact && <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{text}</div>
+  const cap = (text) => compact && <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{text}</div>
   return (
     <>
       <Tag className={cls}>
         {cap(L.cBookings)}
         <div className="font-extrabold"><N>{r.bookings}</N></div>
-        {r.cancelled > 0 && <div className="text-[11px] text-slate-500 dark:text-slate-400">{L.cancelledN(r.cancelled)}</div>}
+        {r.cancelled > 0 && <div className="text-xs text-slate-500 dark:text-slate-400">{L.cancelledN(r.cancelled)}</div>}
       </Tag>
       <Tag className={cls}>
         {cap(L.cOrders)}
@@ -277,7 +277,7 @@ function Figures({ r, L, compact }) {
           {cap(L.cWaiting)}
           <div className="font-bold"><N>{r.waiting}</N></div>
           {Number(r.waiting_value) > 0 && (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400"><N>{money(r.waiting_value)}</N> {L.egp} · {L.estimate}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400"><N>{money(r.waiting_value)}</N> {L.egp} · {L.estimate}</div>
           )}
         </div>
       </Tag>
