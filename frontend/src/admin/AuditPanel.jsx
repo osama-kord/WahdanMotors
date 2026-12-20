@@ -132,6 +132,7 @@ const ACTIONS_EN = {
   account_update: 'Login details changed',
   recovery_issue: 'Recovery code issued',
   recovery_reset: 'Password reset with a recovery code',
+  email_reset: 'Password reset with an email code',
   recovery_failed: 'Wrong recovery code',
   recovery_lock: 'Locked after wrong recovery codes',
 }

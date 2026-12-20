@@ -14,12 +14,14 @@ const inputClass =
 const T = {
   ar: {
     subtitle:
-      'من هنا تغيّر اسم المستخدم أو كلمة المرور اللي بتدخل بيها لوحة التحكم. الحساب اللي بتعدّله هو حسابك انت بس، ولازم تكتب كلمة المرور الحالية قبل أي تغيير.',
+      'من هنا تغيّر اسم المستخدم أو الإيميل أو كلمة المرور اللي بتدخل بيها لوحة التحكم. الحساب اللي بتعدّله هو حسابك انت بس، ولازم تكتب كلمة المرور الحالية قبل أي تغيير.',
     currentAccount: 'الحساب الحالي',
     currentPassword: 'كلمة المرور الحالية',
     currentPasswordHint: 'مطلوبة قبل تغيير الاسم أو كلمة المرور',
     username: 'اسم المستخدم',
     usernameHint: 'سيبها زي ما هي لو مش عايز تغيّرها',
+    email: 'الإيميل',
+    emailHint: 'لو نسيت كلمة المرور، كود الاسترجاع بيوصل على الإيميل ده',
     newPassword: 'كلمة المرور الجديدة',
     newPasswordHint: 'سيبها فاضية لو مش عايز تغيّرها',
     confirmPassword: 'تأكيد كلمة المرور الجديدة',
@@ -28,6 +30,7 @@ const T = {
     savedUsername: 'اتغيّر اسم المستخدم. استخدمه في الدخول من المرة الجاية.',
     savedPassword: 'اتغيّرت كلمة المرور. أي جهاز تاني فاتح اللوحة هيتقفل.',
     savedBoth: 'اتغيّر اسم المستخدم وكلمة المرور.',
+    savedEmail: 'اتحفظت التغييرات.',
     minLength: 'كلمة المرور {{n}} حروف على الأقل، ومش أرقام بس، ومش كلمة شائعة.',
     show: 'إظهار كلمة المرور',
     hide: 'إخفاء كلمة المرور',
@@ -36,7 +39,7 @@ const T = {
     retry: 'جرّب تاني',
     recoveryTitle: 'كود الاستعادة',
     recoverySubtitle:
-      'لو نسيت كلمة المرور، الكود ده هو اللي بترجع بيه من صفحة «نسيت كلمة المرور». بيظهر مرة واحدة بس، فاحفظه بره البرنامج (ورقة أو مدير كلمات مرور).',
+      'طريقة تانية ترجع بيها لو نسيت كلمة المرور، حتى من غير إيميل. بيظهر مرة واحدة بس، فاحفظه بره البرنامج (ورقة أو مدير كلمات مرور).',
     recoveryNone: 'مفيش كود لسه — اعمل واحد دلوقتي.',
     recoveryHas: 'آخر كود اتعمل: {{date}}',
     recoveryButton: 'اعمل كود جديد',
@@ -58,6 +61,8 @@ const T = {
     currentPasswordHint: 'Required before changing the username or the password',
     username: 'Username',
     usernameHint: 'Leave it as it is to keep the current one',
+    email: 'Email',
+    emailHint: 'If you forget your password, the reset code is sent to this email',
     newPassword: 'New password',
     newPasswordHint: 'Leave it empty to keep the current one',
     confirmPassword: 'Confirm new password',
@@ -66,6 +71,7 @@ const T = {
     savedUsername: 'Username changed. Use it the next time you sign in.',
     savedPassword: 'Password changed. Any other device signed in to the dashboard is now signed out.',
     savedBoth: 'Username and password changed.',
+    savedEmail: 'Changes saved.',
     minLength: 'The password must be at least {{n}} characters, not all digits, and not a common word.',
     show: 'Show password',
     hide: 'Hide password',
@@ -74,7 +80,7 @@ const T = {
     retry: 'Try again',
     recoveryTitle: 'Recovery code',
     recoverySubtitle:
-      'If you forget your password, this code is how you get back in from the forgot-password page. It is shown once, so keep it outside the app (on paper or in a password manager).',
+      'Another way back in if you forget your password, even without email. It is shown once, so keep it outside the app (on paper or in a password manager).',
     recoveryNone: 'No code yet - create one now.',
     recoveryHas: 'Last code created: {{date}}',
     recoveryButton: 'Create a new code',
@@ -125,7 +131,7 @@ export default function AccountPanel() {
   const L = T[lang]
   const [state, setState] = useState('loading')
   const [account, setAccount] = useState(null)
-  const [form, setForm] = useState({ current_password: '', username: '', password: '', confirm_password: '' })
+  const [form, setForm] = useState({ current_password: '', username: '', email: '', password: '', confirm_password: '' })
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState({})
   const [done, setDone] = useState('')
@@ -141,7 +147,7 @@ export default function AccountPanel() {
       .get('/auth/account/')
       .then(({ data }) => {
         setAccount(data)
-        setForm({ current_password: '', username: data.username, password: '', confirm_password: '' })
+        setForm({ current_password: '', username: data.username, email: data.email || '', password: '', confirm_password: '' })
         setState('ready')
       })
       .catch(() => setState('error'))
@@ -179,9 +185,12 @@ export default function AccountPanel() {
     try {
       const { data } = await api.post('/auth/account/', { ...form, lang })
       const changed = data.changed || []
-      setAccount((a) => ({ ...a, username: data.username }))
-      setForm({ current_password: '', username: data.username, password: '', confirm_password: '' })
-      setDone(changed.length === 2 ? L.savedBoth : changed.includes('password') ? L.savedPassword : L.savedUsername)
+      setAccount((a) => ({ ...a, username: data.username, email: data.email }))
+      setForm({ current_password: '', username: data.username, email: data.email || '', password: '', confirm_password: '' })
+      const onlyUsername = changed.length === 1 && changed[0] === 'username'
+      const onlyPassword = changed.length === 1 && changed[0] === 'password'
+      const userAndPass = changed.length === 2 && changed.includes('username') && changed.includes('password')
+      setDone(onlyUsername ? L.savedUsername : onlyPassword ? L.savedPassword : userAndPass ? L.savedBoth : L.savedEmail)
       if (data.recovery_code) {
         setCode(data.recovery_code)
         setCodeNote(L.codeAfterPassword)
@@ -272,6 +281,26 @@ export default function AccountPanel() {
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.usernameHint}</p>
           </div>
           <div>
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400" htmlFor="account-email">
+              {L.email}
+            </label>
+            <input
+              id="account-email"
+              type="email"
+              className={inputClass}
+              value={form.email}
+              onChange={set('email')}
+              autoComplete="email"
+              dir="ltr"
+            />
+            {fieldErrors('email').map((text) => (
+              <p key={text} className="mt-1 text-sm text-red-700 dark:text-red-400">
+                {text}
+              </p>
+            ))}
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.emailHint}</p>
+          </div>
+          <div className="sm:col-span-2">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400" htmlFor="account-current">
               {L.currentPassword}
             </label>

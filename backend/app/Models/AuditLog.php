@@ -47,6 +47,7 @@ class AuditLog extends Model
         'account_update' => 'تغيير بيانات الدخول',
         'recovery_issue' => 'إصدار كود استعادة',
         'recovery_reset' => 'دخول بكود استعادة',
+        'email_reset' => 'تغيير كلمة المرور بكود الإيميل',
         'recovery_failed' => 'كود استعادة غلط',
         'recovery_lock' => 'قفل مؤقت بعد كود استعادة غلط',
     ];
