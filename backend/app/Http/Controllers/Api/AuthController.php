@@ -125,6 +125,44 @@ class AuthController extends Controller
         return null;
     }
 
+    /** o*****d@gmail.com — يبان كفاية إنه إيميلك، من غير ما يتكشف كله */
+    private function maskEmail(string $email): string
+    {
+        [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');
+        $len = mb_strlen($name);
+        $masked = $len <= 2
+            ? mb_substr($name, 0, 1).'*'
+            : mb_substr($name, 0, 1).str_repeat('*', min(6, $len - 2)).mb_substr($name, -1);
+
+        return $masked.'@'.$domain;
+    }
+
+    /** الخطوة الأولى: تلاقي حسابك (زي فيسبوك) وتعرف الكود هيروح على أنهي إيميل */
+    public function findAccount(Request $request): JsonResponse
+    {
+        if ($missing = $this->loginMissing($request)) {
+            return $missing;
+        }
+
+        $email = $this->resetEmailFor($request);
+        if ($email === null) {
+            return response()->json(['errors' => [
+                'login' => [PasswordRules::err('account_not_found', UiLang::tr(
+                    $request,
+                    'مش لاقيين حساب بالبيانات دي',
+                    'No account matches that'
+                ))],
+            ]], 404);
+        }
+
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        return response()->json([
+            'username' => $user->username,
+            'masked_email' => $this->maskEmail($email),
+        ]);
+    }
+
     public function forgotPassword(Request $request): JsonResponse
     {
         if ($missing = $this->loginMissing($request)) {
@@ -281,7 +319,11 @@ class AuthController extends Controller
 
         $this->audit->log($request, 'email_reset', $user, $user->username, objectType: 'user', objectId: $user->id);
 
-        return response()->json(['ok' => true, 'username' => $user->username]);
+        // زي فيسبوك: بعد تغيير الباسورد بتدخل على طول، من غير ما تكتبه تاني
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return response()->json(['ok' => true, 'username' => $user->username, 'role' => $user->role, 'logged_in' => true]);
     }
 
     // ===== حساب المستخدم وكود الاستعادة (نفس نسخة GitHub) =====

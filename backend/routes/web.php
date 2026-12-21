@@ -59,6 +59,7 @@ Route::prefix('api')->group(function () {
     Route::post('auth/login/', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('auth/logout/', [AuthController::class, 'logout']);
     Route::post('auth/register/', [AuthController::class, 'register']);
+    Route::post('auth/find-account/', [AuthController::class, 'findAccount'])->middleware('throttle:find-account');
     Route::post('auth/forgot-password/', [AuthController::class, 'forgotPassword'])->middleware('throttle:forgot-password');
     Route::post('auth/verify-reset-code/', [AuthController::class, 'verifyResetCode'])->middleware('throttle:verify-reset-code');
     Route::post('auth/reset-password/', [AuthController::class, 'resetPassword'])->middleware('throttle:reset-password');
