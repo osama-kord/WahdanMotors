@@ -430,6 +430,30 @@ class ApiContractTest extends TestCase
             ->assertOk();
     }
 
+    public function test_find_account_masks_email_and_reset_signs_in(): void
+    {
+        $this->makeUser('admin', 'chief');
+
+        $this->postJson('/api/auth/find-account/', ['login' => 'nobody@test.com'])
+            ->assertStatus(404)->assertJsonPath('errors.login.0.code', 'account_not_found');
+
+        $this->postJson('/api/auth/find-account/', ['login' => 'CHIEF@test.com'])
+            ->assertOk()
+            ->assertJsonPath('username', 'chief')
+            ->assertJsonPath('masked_email', 'c***f@test.com');
+
+        $this->postJson('/api/auth/forgot-password/', ['login' => 'chief'])->assertOk();
+        PasswordResetCode::where('email', 'chief@test.com')->update(['code_hash' => Hash::make('654321')]);
+        $token = $this->postJson('/api/auth/verify-reset-code/', ['login' => 'chief', 'code' => '654321'])->json('reset_token');
+
+        $this->postJson('/api/auth/reset-password/', [
+            'login' => 'chief', 'reset_token' => $token,
+            'password' => 'Wahdan.Chief@2027', 'confirm_password' => 'Wahdan.Chief@2027',
+        ])->assertOk()->assertJsonPath('logged_in', true);
+
+        $this->getJson('/api/auth/me/')->assertOk()->assertJsonPath('username', 'chief');
+    }
+
     public function test_account_email_can_be_changed(): void
     {
         $admin = $this->makeUser('admin', 'owner');
