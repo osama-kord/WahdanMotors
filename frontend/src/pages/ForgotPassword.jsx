@@ -21,16 +21,20 @@ import { errorText } from '../utils/passwordErrors'
 const T = {
   ar: {
     heading: 'نسيت كلمة المرور',
-    byEmail: 'كود على الإيميل',
-    byRecovery: 'عندي كود استعادة',
-    emailLead: 'اكتب الإيميل أو اسم المستخدم، وهنبعت كود من 6 أرقام على إيميل الحساب.',
-    login: 'الإيميل أو اسم المستخدم',
+    step: 'خطوة {{n}} من 3',
+    emailLead: 'اكتب إيميل حسابك، وهنبعتلك عليه كود من 6 أرقام.',
+    login: 'الإيميل',
+    verify: 'تأكيد الكود',
+    verifying: 'بنتأكد من الكود...',
+    passwordLead: 'الكود صح ✓ اختار كلمة المرور الجديدة وأكّدها.',
+    useRecovery: 'عندي كود استعادة بدل الإيميل',
+    backToEmail: 'رجوع للاسترجاع بالإيميل',
     sendCode: 'ابعت الكود',
     sendingCode: 'بنبعت الكود...',
     sentLead: 'لو الحساب موجود وعليه إيميل، الكود هيوصل خلال دقايق. بص في الـ Spam كمان. الكود صالح 10 دقايق.',
     emailCode: 'الكود اللي وصلك على الإيميل',
     resend: 'ابعت كود جديد',
-    changeLogin: 'غيّر الإيميل أو اسم المستخدم',
+    changeLogin: 'غيّر الإيميل',
     recoveryLead: 'اكتب اسم المستخدم وكود الاستعادة اللي حفظته من شاشة «حسابي»، وبعدين اختار كلمة مرور جديدة.',
     username: 'اسم المستخدم',
     code: 'كود الاستعادة',
@@ -45,7 +49,6 @@ const T = {
     doneUsername: 'اسم المستخدم:',
     toLogin: 'الدخول للوحة التحكم',
     back: 'رجوع لتسجيل الدخول',
-    noCode: 'مفيش كود استعادة معاك؟ استخدم «كود على الإيميل».',
     minLength: 'كلمة المرور {{n}} حروف على الأقل، ومش أرقام بس، ومش كلمة شائعة.',
     codeTitle: 'كود الاستعادة الجديد',
     codeCopy: 'انسخ الكود',
@@ -56,16 +59,20 @@ const T = {
   },
   en: {
     heading: 'Forgot your password',
-    byEmail: 'Code by email',
-    byRecovery: 'I have a recovery code',
-    emailLead: 'Enter your email or username and we will send a 6-digit code to the account email.',
-    login: 'Email or username',
+    step: 'Step {{n}} of 3',
+    emailLead: 'Enter your account email and we will send you a 6-digit code.',
+    login: 'Email',
+    verify: 'Check the code',
+    verifying: 'Checking the code...',
+    passwordLead: 'The code is right ✓ Pick your new password and confirm it.',
+    useRecovery: 'I have a recovery code instead',
+    backToEmail: 'Back to reset by email',
     sendCode: 'Send the code',
     sendingCode: 'Sending the code...',
     sentLead: 'If the account exists and has an email, the code arrives within minutes. Check spam too. The code is valid for 10 minutes.',
     emailCode: 'The code from the email',
     resend: 'Send a new code',
-    changeLogin: 'Use another email or username',
+    changeLogin: 'Use another email',
     recoveryLead: 'Enter your username and the recovery code you saved from My account, then pick a new password.',
     username: 'Username',
     code: 'Recovery code',
@@ -80,7 +87,6 @@ const T = {
     doneUsername: 'Username:',
     toLogin: 'Go to the dashboard',
     back: 'Back to sign in',
-    noCode: 'No recovery code? Use "Code by email".',
     minLength: 'The password must be at least {{n}} characters, not all digits, and not a common word.',
     codeTitle: 'Your new recovery code',
     codeCopy: 'Copy the code',
@@ -190,7 +196,8 @@ export default function ForgotPassword() {
   const L = T[lang]
 
   const [method, setMethod] = useState('email') // email | recovery
-  const [step, setStep] = useState('request') // email flow: request | code
+  const [step, setStep] = useState('request') // email flow: request | code | password
+  const [resetToken, setResetToken] = useState('')
   const [form, setForm] = useState({ login: '', username: '', code: '', password: '', confirm_password: '' })
   const [state, setState] = useState('idle') // idle | loading | done
   const [errors, setErrors] = useState({})
@@ -210,6 +217,7 @@ export default function ForgotPassword() {
   const switchMethod = (next) => {
     setMethod(next)
     setStep('request')
+    setResetToken('')
     setErrors({})
     setForm((f) => ({ ...f, code: '', password: '', confirm_password: '' }))
   }
@@ -228,15 +236,29 @@ export default function ForgotPassword() {
     }
   }
 
+  const verifyCode = async (e) => {
+    e.preventDefault()
+    setState('loading')
+    setErrors({})
+    try {
+      const { data } = await api.post('/auth/verify-reset-code/', { login: form.login, code: form.code, lang })
+      setResetToken(data.reset_token)
+      setForm((f) => ({ ...f, password: '', confirm_password: '' }))
+      setStep('password')
+      setState('idle')
+    } catch (err) {
+      failWith(err)
+    }
+  }
+
   const resetByEmail = async (e) => {
     e.preventDefault()
     setState('loading')
     setErrors({})
     try {
-      const { data: verified } = await api.post('/auth/verify-reset-code/', { login: form.login, code: form.code, lang })
       const { data } = await api.post('/auth/reset-password/', {
         login: form.login,
-        reset_token: verified.reset_token,
+        reset_token: resetToken,
         password: form.password,
         confirm_password: form.confirm_password,
         lang,
@@ -244,7 +266,12 @@ export default function ForgotPassword() {
       setResult({ username: data.username })
       setState('done')
     } catch (err) {
+      const expired = err?.response?.data?.errors?.detail?.[0]?.code === 'reset_session_expired'
       failWith(err)
+      if (expired) {
+        setStep('request')
+        setResetToken('')
+      }
     }
   }
 
@@ -270,12 +297,7 @@ export default function ForgotPassword() {
   const fieldError = (key) => (errors[key] || []).map((item) => errorText(item, lang))
   const general = fieldError('detail')
 
-  const tabClass = (active) =>
-    `flex-1 min-h-10 rounded-md px-3 text-sm font-bold transition-colors ${
-      active
-        ? 'bg-white text-slate-950 shadow-sm dark:bg-slate-700 dark:text-white'
-        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-    }`
+  const stepNumber = { request: 1, code: 2, password: 3 }[step]
 
   const generalBox = general.map((text) => (
     <div key={text} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
@@ -318,14 +340,16 @@ export default function ForgotPassword() {
             </div>
           ) : (
             <>
-              <div role="tablist" className="mb-5 flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-                <button type="button" role="tab" aria-selected={method === 'email'} className={tabClass(method === 'email')} onClick={() => switchMethod('email')}>
-                  {L.byEmail}
-                </button>
-                <button type="button" role="tab" aria-selected={method === 'recovery'} className={tabClass(method === 'recovery')} onClick={() => switchMethod('recovery')}>
-                  {L.byRecovery}
-                </button>
-              </div>
+              {method === 'email' && (
+                <div className="mb-4">
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.step.replace('{{n}}', String(stepNumber))}</p>
+                  <div className="mt-2 grid grid-cols-3 gap-1.5" aria-hidden="true">
+                    {[1, 2, 3].map((n) => (
+                      <span key={n} className={`h-1.5 rounded-full ${n <= stepNumber ? 'bg-signal-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {method === 'email' && step === 'request' && (
                 <>
@@ -333,7 +357,7 @@ export default function ForgotPassword() {
                   <form onSubmit={sendCode} className="mt-5 space-y-5" noValidate>
                     <div>
                       <label htmlFor="fp-login" className={labelClass}>{L.login}</label>
-                      <IconInput id="fp-login" icon={faEnvelope} type="text" value={form.login} onChange={set('login')} autoComplete="email" dir="ltr" />
+                      <IconInput id="fp-login" icon={faEnvelope} type="email" inputMode="email" value={form.login} onChange={set('login')} autoComplete="email" dir="ltr" />
                       <FieldErrors list={fieldError('login')} />
                     </div>
                     {generalBox}
@@ -345,7 +369,7 @@ export default function ForgotPassword() {
               {method === 'email' && step === 'code' && (
                 <>
                   <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{L.sentLead}</p>
-                  <form onSubmit={resetByEmail} className="mt-5 space-y-5" noValidate>
+                  <form onSubmit={verifyCode} className="mt-5 space-y-5" noValidate>
                     <div>
                       <label htmlFor="fp-email-code" className={labelClass}>{L.emailCode}</label>
                       <IconInput
@@ -362,10 +386,8 @@ export default function ForgotPassword() {
                       />
                       <FieldErrors list={fieldError('code')} />
                     </div>
-
-                    <NewPasswordFields form={form} set={set} errors={fieldError} L={L} idPrefix="fp-email" />
                     {generalBox}
-                    <SubmitButton loading={state === 'loading'} label={L.submit} loadingLabel={L.sending} isAr={isAr} />
+                    <SubmitButton loading={state === 'loading'} label={L.verify} loadingLabel={L.verifying} isAr={isAr} />
                   </form>
                   <div className="mt-4 flex flex-wrap justify-between gap-2 text-sm">
                     <button type="button" onClick={sendCode} disabled={state === 'loading'} className="font-semibold text-plate-700 hover:underline disabled:opacity-60 dark:text-band">
@@ -376,6 +398,25 @@ export default function ForgotPassword() {
                     </button>
                   </div>
                 </>
+              )}
+
+              {method === 'email' && step === 'password' && (
+                <>
+                  <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{L.passwordLead}</p>
+                  <form onSubmit={resetByEmail} className="mt-5 space-y-5" noValidate>
+                    <NewPasswordFields form={form} set={set} errors={fieldError} L={L} idPrefix="fp-email" />
+                    {generalBox}
+                    <SubmitButton loading={state === 'loading'} label={L.submit} loadingLabel={L.sending} isAr={isAr} />
+                  </form>
+                </>
+              )}
+
+              {method === 'email' && step === 'request' && (
+                <div className="mt-4 text-center">
+                  <button type="button" onClick={() => switchMethod('recovery')} className="text-xs font-semibold text-slate-500 hover:underline dark:text-slate-400">
+                    {L.useRecovery}
+                  </button>
+                </div>
               )}
 
               {method === 'recovery' && (
@@ -399,7 +440,11 @@ export default function ForgotPassword() {
                     {generalBox}
                     <SubmitButton loading={state === 'loading'} label={L.submit} loadingLabel={L.sending} isAr={isAr} />
                   </form>
-                  <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">{L.noCode}</p>
+                  <div className="mt-4 text-center">
+                    <button type="button" onClick={() => switchMethod('email')} className="text-xs font-semibold text-slate-500 hover:underline dark:text-slate-400">
+                      {L.backToEmail}
+                    </button>
+                  </div>
                 </>
               )}
             </>
