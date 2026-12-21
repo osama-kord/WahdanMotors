@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { formatDate } from '../utils/dates'
 import { fmtMoney } from '../utils/money'
 import { Num } from '../utils/bidi'
+import { useBackClose } from '../utils/backStack'
 
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 
@@ -54,6 +55,7 @@ const L = {
 // the injected print style exists only while the receipt is open, so the A4
 // public invoice print keeps its normal page size everywhere else.
 export default function ThermalReceipt({ inv, isAr = true, onClose }) {
+  useBackClose(Boolean(inv), () => onClose?.())
   if (!inv) return null
   const t = L[isAr ? 'ar' : 'en']
   const money = (v) => fmtMoney(v)

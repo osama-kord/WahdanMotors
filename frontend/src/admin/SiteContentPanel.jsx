@@ -62,7 +62,7 @@ function ListEditor({ title, hint, items, onChange, fields, max, addLabel }) {
             <button
               type="button"
               onClick={() => onChange(items.filter((_, idx) => idx !== i))}
-              className="mt-2 text-xs font-bold text-red-600 hover:underline"
+              className="mt-1 py-2 text-xs font-bold text-red-600 hover:underline"
             >
               {t('siteContent.removeItem')}
             </button>

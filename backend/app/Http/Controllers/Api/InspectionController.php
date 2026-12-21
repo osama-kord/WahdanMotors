@@ -16,7 +16,6 @@ use App\Support\UiLang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -99,7 +98,7 @@ class InspectionController extends Controller
     private static function photo(InspectionPhoto $p): array
     {
         return [
-            'id' => $p->id, 'item' => $p->inspection_item_id, 'url' => $p->url, 'thumb_url' => $p->url,
+            'id' => $p->id, 'item' => $p->inspection_item_id, 'url' => $p->url, 'thumb_url' => ImageUpload::thumbUrl($p->path),
             'caption' => $p->caption, 'created_at' => $p->created_at?->toIso8601String(),
         ];
     }
@@ -471,7 +470,7 @@ class InspectionController extends Controller
                 'An inspection that was completed or shared with the customer cannot be deleted.'));
         }
         foreach ($inspection->photos as $p) {
-            Storage::disk('uploads')->delete($p->path);
+            ImageUpload::delete($p->path);
         }
         $before = ['status' => $inspection->status, 'stage' => $inspection->stage];
         $label = $inspection->number;
@@ -542,7 +541,7 @@ class InspectionController extends Controller
             return $blocked;
         }
         foreach ($row->photos as $p) {
-            Storage::disk('uploads')->delete($p->path);
+            ImageUpload::delete($p->path);
         }
         $row->delete();
 
@@ -574,7 +573,7 @@ class InspectionController extends Controller
                 'الحد الأقصى '.self::MAX_PHOTOS.' صورة للفحص الواحد',
                 'A maximum of '.self::MAX_PHOTOS.' photos per inspection'));
         }
-        $path = $file->store('inspections', 'uploads');
+        $path = ImageUpload::store($file, 'inspections', $request->file('thumb'));
         $photo = InspectionPhoto::create([
             'inspection_id' => $inspection->id, 'inspection_item_id' => $item?->id, 'path' => $path,
             'caption' => mb_substr((string) ($request->input('caption') ?? ''), 0, 200),
@@ -591,7 +590,7 @@ class InspectionController extends Controller
             return $blocked;
         }
         $row = InspectionPhoto::with('item')->where('inspection_id', $inspection->id)->findOrFail($photo);
-        Storage::disk('uploads')->delete($row->path);
+        ImageUpload::delete($row->path);
         $this->audit->log($request, 'inspection_photo', $inspection, $inspection->number,
             ['removed' => $row->id, 'item' => $row->item?->name]);
         $row->delete();
@@ -673,7 +672,7 @@ class InspectionController extends Controller
                     'condition_label' => InspectionItem::CONDITIONS[$i->condition] ?? $i->condition,
                     'severity' => $i->severity, 'severity_label' => InspectionItem::SEVERITIES[$i->severity] ?? '',
                     'notes' => $i->notes,
-                    'photos' => $i->photos->map(fn ($p) => ['url' => $p->url, 'thumb_url' => $p->url, 'caption' => $p->caption])->values(),
+                    'photos' => $i->photos->map(fn ($p) => ['url' => $p->url, 'thumb_url' => ImageUpload::thumbUrl($p->path), 'caption' => $p->caption])->values(),
                 ])->values()];
             }
         }
@@ -687,7 +686,7 @@ class InspectionController extends Controller
             'exterior_notes' => $ins->exterior_notes, 'belongings' => $ins->belongings, 'summary' => $ins->summary,
             'inspector' => $ins->inspector, 'counts' => $ins->faultCounts(), 'groups' => $groups,
             'photos' => $ins->photos->whereNull('inspection_item_id')
-                ->map(fn ($p) => ['url' => $p->url, 'thumb_url' => $p->url, 'caption' => $p->caption])->values(),
+                ->map(fn ($p) => ['url' => $p->url, 'thumb_url' => ImageUpload::thumbUrl($p->path), 'caption' => $p->caption])->values(),
         ]);
     }
 }

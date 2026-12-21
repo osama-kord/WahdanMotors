@@ -67,7 +67,7 @@ export function VehicleTag({ label, plate, size = 'xs', className = '' }) {
   const name = (suffix && raw.endsWith(suffix) ? raw.slice(0, -suffix.length) : raw === plate ? '' : raw).trim()
   if (!plate && !name) return <span className="text-slate-400">—</span>
   return (
-    <span className={`inline-flex items-center gap-2 align-middle ${className}`}>
+    <span className={`inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 align-middle ${className}`}>
       {plate && <Plate value={plate} size={size} />}
       {name && <bdi className="whitespace-nowrap text-slate-600 dark:text-slate-300">{name}</bdi>}
     </span>

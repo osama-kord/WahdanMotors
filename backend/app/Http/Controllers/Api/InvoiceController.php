@@ -93,6 +93,8 @@ class InvoiceController extends Controller
             'discount' => $v['discount'] ?? 0,
             'notes' => $v['notes'] ?? '',
         ]);
+        $this->audit->log($request, 'invoice_create', $invoice, trim($invoice->number.' · '.($invoice->customer?->name ?? '')),
+            null, ['status' => $invoice->status]);
 
         return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])), 201);
     }
@@ -160,8 +162,25 @@ class InvoiceController extends Controller
             return response()->json($validator->errors()->toArray(), 400);
         }
 
+        // اللي المستخدم بعته بس (مش اللي بيتملى أوتوماتيك زي تاريخ الإصدار)
+        $tracked = array_values(array_intersect(
+            ['status', 'issued_at', 'due_at', 'tax_rate', 'discount', 'notes', 'customer_id', 'vehicle_id', 'work_order_id'],
+            array_keys($validator->validated())));
+        $old = $invoice->only($tracked);
         $invoice->fill($validator->validated());
         $invoice->save();
+
+        $changed = array_keys(array_intersect_key($invoice->getChanges(), array_flip($tracked)));
+        if (in_array('status', $changed, true)) {
+            $this->audit->log($request, 'invoice_status', $invoice, $invoice->number,
+                ['status' => $old['status']], ['status' => $invoice->status]);
+        }
+        $edits = array_values(array_diff($changed, ['status']));
+        if ($edits) {
+            $fmt = fn ($vals) => array_map(fn ($x) => $x instanceof \DateTimeInterface ? $x->format('Y-m-d') : $x, $vals);
+            $this->audit->log($request, 'invoice_edit', $invoice, $invoice->number,
+                $fmt(array_intersect_key($old, array_flip($edits))), $fmt($invoice->only($edits)));
+        }
 
         return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])));
     }
@@ -194,6 +213,8 @@ class InvoiceController extends Controller
             'quantity' => $v['quantity'] ?? 1,
             'unit_price' => $v['unit_price'] ?? 0,
         ]);
+        $this->audit->log($request, 'invoice_edit', $invoice, "{$invoice->number}: إضافة بند {$line->description}",
+            null, ['quantity' => Money::fmt($line->quantity), 'unit_price' => Money::fmt($line->unit_price)]);
 
         return response()->json(Serializers::invoiceLine($line), 201);
     }

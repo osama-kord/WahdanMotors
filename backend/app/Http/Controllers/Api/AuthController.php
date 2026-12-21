@@ -48,6 +48,7 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        $this->audit->log($request, 'login', $user, $user->username);
 
         return response()->json([
             'username' => $user->username,

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { showToast } from '../components/Toast'
+import { askConfirm } from '../components/ActionSheet'
 import { formatDate, formatClock } from '../utils/dates'
-import { Ltr } from '../utils/bidi'
+import { Bidi, Ltr } from '../utils/bidi'
 import { VehicleTag } from '../components/Plate'
+import PhotoGrid from '../components/PhotoGrid'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
 const CONVERTED_AR = 'اتحوّل لأمر شغل'
@@ -27,17 +29,28 @@ const SOURCE_AR = {
   google: 'جوجل',
 }
 
+// الحجز جه من «احجز العرض»: اسم العرض وسعره وقت الحجز
+function OfferBadge({ b, isAr }) {
+  if (!b.offer_title) return null
+  return (
+    <span className="mt-1 inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-signal-500/10 px-2 py-0.5 text-[11px] font-bold text-signal-700 dark:text-signal-400">
+      🏷️ {isAr ? 'عرض:' : 'Offer:'} <Bidi text={b.offer_title} />
+      {b.offer_price != null && <> · <Ltr>{Number(b.offer_price).toLocaleString('en-US')}</Ltr> {isAr ? 'جنيه' : 'EGP'}</>}
+    </span>
+  )
+}
+
 function sourceLabel(value, isAr) {
   const key = (value || 'direct').trim().toLowerCase() || 'direct'
   if (isAr) return SOURCE_AR[key] || key
   return key === 'direct' ? 'Direct' : key
 }
 
-export default function BookingsPanel({ onOpenWorkOrder }) {
+export default function BookingsPanel({ onOpenWorkOrder, initialFilter = 'all', isAdmin = false }) {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [bookings, setBookings] = useState([])
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState(initialFilter)
   const [listState, setListState] = useState('loading')
   const [sources, setSources] = useState([])
   const [converting, setConverting] = useState(null)
@@ -73,6 +86,8 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
         setBookings(all)
         setTotal(count)
         setListState('ready')
+        // رقم الحجوزات الجديدة في القائمة الجانبية يتحدّث بعد أي تغيير هنا
+        window.dispatchEvent(new Event('overview-refresh'))
       })
       .catch(() => setListState('error'))
   }, [fetchPages])
@@ -120,6 +135,27 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
   }
 
   const statusLabel = (st) => (st === 'converted' ? (isAr ? CONVERTED_AR : 'Converted to work order') : t(`admin.${st}`))
+
+  // حذف نهائي (للأدمن): للحجوزات الوهمية أو المكررة. اللي اتحوّل لأمر شغل مالوش حذف.
+  const remove = async (b) => {
+    const ok = await askConfirm(
+      isAr
+        ? `حذف حجز ${b.customer_name} نهائيًا؟ هيتمسح هو وصوره، وهيتسجل في سجل المراجعة. لو الحجز حقيقي والعميل لغاه، الأفضل تخليه «ملغي».`
+        : `Delete ${b.customer_name}'s booking for good? It and its photos are removed and it is written to the audit log. If it was real and the customer cancelled, set it to Cancelled instead.`,
+      { tone: 'danger', confirmLabel: isAr ? 'احذف' : 'Delete' },
+    )
+    if (!ok) return
+    try {
+      await api.delete(`/admin/bookings/${b.id}/`)
+      setBookings((list) => list.filter((x) => x.id !== b.id))
+      setTotal((n) => Math.max(0, n - 1))
+      showToast(isAr ? 'الحجز اتحذف' : 'Booking deleted')
+      window.dispatchEvent(new Event('overview-refresh')) // عداد الحجوزات الجديدة
+      load({ silent: true })
+    } catch (err) {
+      showToast(err?.response?.data?.detail || (isAr ? 'مش قادرين نحذف الحجز' : 'Could not delete the booking'), 'error')
+    }
+  }
 
   const convert = async (b) => {
     setConverting(b.id)
@@ -202,14 +238,21 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                     <div dir="ltr" className="whitespace-nowrap text-start font-mono text-xs text-slate-500 dark:text-slate-400">{b.phone}</div>
                   </td>
                   <td className="px-3 py-3"><VehicleTag label={b.vehicle_label} plate={b.plate_number} /></td>
-                  <td className="px-3 py-3">{isAr ? b.service_name_ar : b.service_name_en}</td>
+                  <td className="px-3 py-3">
+                    {isAr ? b.service_name_ar : b.service_name_en}
+                    {b.offer_title && <div><OfferBadge b={b} isAr={isAr} /></div>}
+                    {b.notes && <p className="mt-1 max-w-xs text-xs text-slate-600 dark:text-slate-300">{b.notes}</p>}
+                    {b.photos?.length > 0 && (
+                      <div className="mt-2 w-40"><PhotoGrid photos={b.photos} ar={isAr} className="grid-cols-3" /></div>
+                    )}
+                  </td>
                   <td className="px-3 py-3">
                     <span className="whitespace-nowrap">{formatDate(b.preferred_date, isAr)}</span>{' '}
                     <Ltr className="whitespace-nowrap text-slate-500 dark:text-slate-400">{formatClock(b.preferred_time, isAr)}</Ltr>
                   </td>
                   <td className="px-3 py-3">
                     <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${badgeClass[b.status]}`}>{statusLabel(b.status)}</span>
-                    <div className="mt-1 whitespace-nowrap text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    <div className="mt-1 whitespace-nowrap text-xs font-bold text-slate-600 dark:text-slate-300">
                       {sourceLabel(b.source, isAr)}{b.utm_campaign ? <> · <Ltr>{b.utm_campaign}</Ltr></> : ''}
                     </div>
                   </td>
@@ -241,6 +284,14 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                             {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
                           </button>
                         )}
+                        {isAdmin && (
+                          <button
+                            onClick={() => remove(b)}
+                            className="min-h-9 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+                          >
+                            {isAr ? 'حذف' : 'Delete'}
+                          </button>
+                        )}
                       </div>
                     )}
                   </td>
@@ -268,7 +319,7 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                   >
                     {statusLabel(b.status)}
                   </span>
-                  <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     {sourceLabel(b.source, isAr)}
                     {b.utm_campaign ? ` · ${b.utm_campaign}` : ''}
                   </span>
@@ -282,8 +333,20 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                 </div>
                 <div className="col-span-2">
                   <dt className={labelClass}>{t('admin.service')}</dt>
-                  <dd className="mt-0.5">{isAr ? b.service_name_ar : b.service_name_en}</dd>
+                  <dd className="mt-0.5">{isAr ? b.service_name_ar : b.service_name_en}{b.offer_title && <div><OfferBadge b={b} isAr={isAr} /></div>}</dd>
                 </div>
+                {b.notes && (
+                  <div className="col-span-2">
+                    <dt className={labelClass}>{isAr ? 'ملاحظات العميل' : 'Customer notes'}</dt>
+                    <dd className="mt-0.5 whitespace-pre-line">{b.notes}</dd>
+                  </div>
+                )}
+                {b.photos?.length > 0 && (
+                  <div className="col-span-2">
+                    <dt className={labelClass}>{isAr ? `صور من العميل (${b.photos.length})` : `Customer photos (${b.photos.length})`}</dt>
+                    <dd className="mt-1"><PhotoGrid photos={b.photos} ar={isAr} className="grid-cols-3" /></dd>
+                  </div>
+                )}
                 <div>
                   <dt className={labelClass}>{t('admin.appointment')}</dt>
                   <dd className="mt-0.5 whitespace-nowrap">
@@ -321,6 +384,14 @@ export default function BookingsPanel({ onOpenWorkOrder }) {
                             className="w-full rounded-lg bg-signal-500 px-2 py-2 text-sm font-bold text-white hover:bg-signal-600 disabled:opacity-60"
                           >
                             {isAr ? 'حوّل لأمر شغل' : 'Convert to work order'}
+                          </button>
+                        )}
+                        {isAdmin && (
+                          <button
+                            onClick={() => remove(b)}
+                            className="w-full rounded-lg border border-red-200 px-2 py-2 text-sm font-bold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+                          >
+                            {isAr ? 'حذف الحجز' : 'Delete booking'}
                           </button>
                         )}
                       </div>

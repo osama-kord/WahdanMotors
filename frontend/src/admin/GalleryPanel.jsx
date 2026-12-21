@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
-import { prepareImage } from '../utils/imageUpload'
+import { appendImage } from '../utils/imageUpload'
 import { showToast } from '../components/Toast'
 import { askConfirm } from '../components/ActionSheet'
 import Drawer, { Field } from '../components/Drawer'
@@ -100,7 +100,7 @@ export default function GalleryPanel() {
     fd.append('video_url', form.video_url || '')
     fd.append('is_active', form.is_active)
     if (form.sort_order !== '' && form.sort_order != null) fd.append('sort_order', form.sort_order)
-    if (form.image) fd.append('image', await prepareImage(form.image))
+    if (form.image) await appendImage(fd, form.image)
 
     try {
       if (editingId) {
@@ -235,8 +235,65 @@ export default function GalleryPanel() {
         <p className="mt-8 text-slate-500 dark:text-slate-400">{t('gallery.empty')}</p>
       )}
 
+      {/* الموبايل: كروت بدل الجدول عشان العنوان ميتكسرش كلمة في كل سطر */}
       {listState === 'ready' && items.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2 md:hidden">
+          {items.map((item) => (
+            <li
+              key={item.id}
+              className={`overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${item.is_active ? '' : 'opacity-70'}`}
+            >
+              <div className="flex gap-3 p-3">
+                {item.kind === 'photo' && (item.image || item.url) ? (
+                  <img
+                    src={item.thumb_url || item.image || item.url}
+                    alt=""
+                    loading="lazy"
+                    className="h-20 w-24 shrink-0 rounded-lg object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-signal-50 text-xs font-bold text-signal-700 dark:bg-signal-900/40 dark:text-signal-200">
+                    {item.kind === 'video' ? 'YouTube' : '—'}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-snug">{isAr ? item.title_ar : (item.title_en || item.title_ar)}</p>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${
+                    item.kind === 'photo'
+                      ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      : 'bg-signal-100 text-signal-700 dark:bg-signal-900 dark:text-signal-200'
+                  }`}>
+                    {item.kind === 'photo' ? t('gallery.photo') : t('gallery.video')}
+                  </span>
+                  <label className="mt-2 flex min-h-[32px] cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={item.is_active}
+                      onChange={() => toggleActive(item)}
+                      className="h-5 w-5 rounded border-slate-300 text-plate-700 focus:ring-plate-500 dark:border-slate-700"
+                    />
+                    {t('gallery.showOnSite')}
+                  </label>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 border-t border-slate-100 dark:border-slate-800">
+                <button onClick={() => openEdit(item)} className="h-11 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                  {t('gallery.edit')}
+                </button>
+                <button
+                  onClick={() => remove(item)}
+                  className="h-11 border-s border-slate-100 text-sm font-semibold text-red-600 hover:bg-red-50 dark:border-slate-800 dark:hover:bg-red-950/40"
+                >
+                  {t('gallery.delete')}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {listState === 'ready' && items.length > 0 && (
+        <div className="mt-6 hidden overflow-x-auto rounded-xl border md:block border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
@@ -265,7 +322,7 @@ export default function GalleryPanel() {
                   <td className="px-4 py-3">
                     {item.kind === 'photo' && (item.image || item.url) ? (
                       <img
-                        src={item.image || item.thumb_url || item.url}
+                        src={item.thumb_url || item.image || item.url}
                         alt="preview"
                         className="h-12 w-16 rounded object-cover"
                       />
@@ -290,13 +347,13 @@ export default function GalleryPanel() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => openEdit(item)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700"
+                        className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold dark:border-slate-700"
                       >
                         {t('gallery.edit')}
                       </button>
                       <button
                         onClick={() => remove(item)}
-                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 dark:border-red-900"
+                        className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-600 dark:border-red-900"
                       >
                         {t('gallery.delete')}
                       </button>

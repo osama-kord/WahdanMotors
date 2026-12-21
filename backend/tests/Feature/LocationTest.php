@@ -34,10 +34,10 @@ class LocationTest extends TestCase
             ->assertJsonPath('phone', '0403354820')
             ->assertJsonPath('whatsapp', '201098765432');
 
-        // تفريغه يرجّع الواتساب لرقم التليفون في الموقع العام
+        // تفريغه مع رقم أرضي بس: الأرضي مالوش واتساب، فالزرار يستخبى بدل ما يفتح رقم غلط
         $this->actingAs($admin)->patchJson("/api/admin/locations/{$id}/", ['whatsapp' => null])
             ->assertOk()->assertJsonPath('whatsapp', '');
-        $this->getJson('/api/site-info/')->assertJsonPath('whatsapp', '0403354820');
+        $this->getJson('/api/site-info/')->assertJsonPath('whatsapp', '');
 
         // الموبايل بيظهر تحت الأرضي، والواتساب الفاضي بيروح للموبايل مش للأرضي
         $this->actingAs($admin)->patchJson("/api/admin/locations/{$id}/", ['mobile' => '01012345678'])

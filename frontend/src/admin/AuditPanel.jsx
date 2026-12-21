@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import DateSelect from '../components/DateSelect'
 import { formatDate, formatDateTime, dateSelectLabels } from '../utils/dates'
+import { Bidi } from '../utils/bidi'
 
 const T = {
   ar: {
-    subtitle: 'سجل للقراءة فقط: مين سجّل دفعة، غيّر حالة أمر شغل، أو غيّر رصيد المخزن، ومتى.',
+    subtitle: 'سجل للقراءة فقط بكل حاجة حصلت: مين عمل إيه، وإمتى، وإيه اللي اتغير (قبل وبعد).',
+    fromSite: 'من الموقع',
     user: 'المستخدم',
     allUsers: 'كل المستخدمين',
     type: 'النوع',
@@ -48,9 +50,23 @@ const T = {
     follow_up: 'متابعة',
     repair: 'إصلاح',
     unchecked: 'لسه',
+    // حقول البيانات الأساسية والموقع
+    name: 'الاسم', phone: 'الموبايل', notes: 'ملاحظات', price: 'السعر', old_price: 'السعر القديم',
+    name_ar: 'الاسم', name_en: 'الاسم (إنجليزي)', title_ar: 'العنوان', title_en: 'العنوان (إنجليزي)',
+    description_ar: 'الوصف', description_en: 'الوصف (إنجليزي)', description: 'الوصف', is_active: 'ظاهر',
+    sale_price: 'سعر البيع', cost_price: 'سعر الشراء', reorder_level: 'حد الطلب', code: 'الكود', unit: 'الوحدة',
+    complaint: 'الشكوى', diagnosis: 'التشخيص', technician: 'الفني', mileage_in: 'العداد', discount: 'الخصم',
+    tax_rate: 'الضريبة', unit_price: 'سعر الوحدة', service: 'الخدمة', date: 'التاريخ', time: 'الوقت',
+    photos: 'الصور', source: 'المصدر', booking: 'رقم الحجز', make: 'الماركة', model: 'الموديل', year: 'السنة',
+    plate_number: 'النمرة', color: 'اللون', mileage: 'العداد', address_ar: 'العنوان', whatsapp: 'واتساب',
+    mobile: 'الموبايل', hours: 'مواعيد العمل', max_per_slot: 'عربيات في الميعاد', daily_capacity: 'عربيات في اليوم',
+    slot_minutes: 'مدة الميعاد', duration_minutes: 'المدة (دقيقة)', starts_on: 'يبدأ', ends_on: 'ينتهي', method: 'الطريقة',
+    issued_at: 'تاريخ الإصدار', due_at: 'تاريخ الاستحقاق', customer_id: 'العميل', vehicle_id: 'العربية', image: 'الصورة',
+    next_maintenance_date: 'ميعاد الصيانة الجاية', last_service_mileage: 'عداد آخر صيانة', service_interval_months: 'الصيانة كل (شهر)', service_interval_km: 'الصيانة كل (كم)', vin: 'رقم الشاسيه',
   },
   en: {
-    subtitle: 'Read-only log: who recorded a payment, changed a work order status or changed stock, and when.',
+    subtitle: 'Read-only log of everything: who did what, when, and what changed (before and after).',
+    fromSite: 'Website',
     user: 'User',
     allUsers: 'All users',
     type: 'Type',
@@ -135,13 +151,30 @@ const ACTIONS_EN = {
   email_reset: 'Password reset with an email code',
   recovery_failed: 'Wrong recovery code',
   recovery_lock: 'Locked after wrong recovery codes',
+  booking_create: 'New booking',
+  work_order_create: 'Work order opened',
+  work_order_edit: 'Work order edited',
+  work_order_item: 'Line added to a work order',
+  work_order_photo: 'Work order photo',
+  invoice_create: 'Invoice created',
+  invoice_status: 'Invoice status changed',
+  invoice_edit: 'Invoice edited',
+  customer_save: 'Customer added or edited',
+  vehicle_save: 'Vehicle added or edited',
+  part_save: 'Part added or edited',
+  service_save: 'Service or price added or edited',
+  site_update: 'Website edited',
+  settings_update: 'Settings changed',
+  login: 'Signed in',
+  backup_download: 'Backup downloaded',
+  system_migrate: 'Database updated',
 }
 
-export default function AuditPanel() {
+export default function AuditPanel({ initialFrom = '', initialTo = '' }) {
   const { i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const L = T[isAr ? 'ar' : 'en']
-  const [filters, setFilters] = useState({ user: '', action: '', from: '', to: '' })
+  const [filters, setFilters] = useState({ user: '', action: '', from: initialFrom, to: initialTo })
   const [data, setData] = useState(null)
   const [state, setState] = useState('loading')
 
@@ -215,7 +248,7 @@ export default function AuditPanel() {
           {data.results.length === 0 && <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{L.none}</p>}
           <div className="mt-2 space-y-2">
             {data.results.map((r) => (
-              <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
+              <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm [overflow-wrap:anywhere] dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <b>{isAr ? r.action_label : ACTIONS_EN[r.action] || r.action_label}</b>
                   <span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
@@ -223,10 +256,10 @@ export default function AuditPanel() {
                   </span>
                 </div>
                 <p className="mt-1 text-slate-600 dark:text-slate-300">
-                  {r.username || '-'} · {r.object_label}
+                  {r.username || L.fromSite || 'Website'} · <Bidi text={r.object_label} />
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.before}: {show(r.before)}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{L.after}: {show(r.after)}</p>
+                {r.before && Object.keys(r.before).length > 0 && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{L.before}: {show(r.before)}</p>}
+                {r.after && Object.keys(r.after).length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">{L.after}: {show(r.after)}</p>}
               </div>
             ))}
           </div>

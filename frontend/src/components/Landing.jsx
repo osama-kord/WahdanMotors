@@ -230,10 +230,10 @@ export function Testimonials({ items, reviewsUrl, isAr }) {
                   className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                   <FontAwesomeIcon icon={PrevIcon} />
                 </button>
-                <div className="flex gap-2">
+                <div className="flex">
                   {Array.from({ length: pages }, (_, i) => (
                     <button key={i} type="button" onClick={() => go(i)} aria-label={`${i + 1}`} aria-current={i === at ? 'true' : undefined}
-                      className="flex h-6 items-center">
+                      className="flex h-11 min-w-[24px] items-center justify-center px-1">
                       <span className={`block h-2 rounded-full transition-all ${i === at ? 'w-6 bg-signal-500 dark:bg-band' : 'w-2 bg-slate-300 dark:bg-slate-700'}`} />
                     </button>
                   ))}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import { apiErrorMessage } from '../utils/apiErrors'
-import { prepareImage } from '../utils/imageUpload'
+import { appendImage } from '../utils/imageUpload'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
@@ -212,7 +212,7 @@ export default function InspectionsPanel({ onOpenWorkOrder }) {
     if (!file) return
     act(async () => {
       const fd = new FormData()
-      fd.append('image', await prepareImage(file))
+      await appendImage(fd, file)
       if (photoTarget.current.item) fd.append('item', photoTarget.current.item.id)
       await api.post(`/admin/inspections/${selected.id}/photos/`, fd)
       refresh()

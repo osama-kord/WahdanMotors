@@ -7,7 +7,6 @@ use App\Models\Offer;
 use App\Support\ImageUpload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 /** العروض: العامة بترجع اللي ساري النهارده بس، واللوحة بتشوف الكل بحالته. */
@@ -136,7 +135,7 @@ class OfferController extends Controller
         $offer->is_active = $v['is_active'] ?? true;
         $offer->sort_order = $v['sort_order'] ?? 0;
         if ($request->hasFile('image')) {
-            $offer->image = $request->file('image')->store('offers', 'uploads');
+            $offer->image = ImageUpload::store($request->file('image'), 'offers', $request->file('thumb'));
         }
         $offer->save();
 
@@ -172,10 +171,8 @@ class OfferController extends Controller
         }
 
         if ($request->hasFile('image') || ! empty($v['remove_image'])) {
-            if ($offer->image) {
-                Storage::disk('uploads')->delete($offer->image);
-            }
-            $offer->image = $request->hasFile('image') ? $request->file('image')->store('offers', 'uploads') : null;
+            ImageUpload::delete($offer->image);
+            $offer->image = $request->hasFile('image') ? ImageUpload::store($request->file('image'), 'offers', $request->file('thumb')) : null;
         }
         $offer->save();
 
@@ -184,9 +181,7 @@ class OfferController extends Controller
 
     public function destroy(Offer $offer): JsonResponse
     {
-        if ($offer->image) {
-            Storage::disk('uploads')->delete($offer->image);
-        }
+        ImageUpload::delete($offer->image);
         $offer->delete();
 
         return response()->json(['ok' => true]);

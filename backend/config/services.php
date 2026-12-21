@@ -40,6 +40,11 @@ return [
         'apikey' => env('CALLMEBOT_APIKEY'),
     ],
 
+    // ممكن يتحط من لوحة التحكم بدل .env (بيتخزن في storage/app/private/app-settings.json)
+    'telegram' => [
+        'token' => env('TELEGRAM_BOT_TOKEN'),
+    ],
+
     'whatsapp' => [
         'api_url' => env('WHATSAPP_API_URL'),
         'token' => env('WHATSAPP_TOKEN'),

@@ -10,10 +10,12 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import api from '../api/client'
 import BrandLogo from './BrandLogo'
+import { useBackClose } from '../utils/backStack'
 
 export default function Navbar({ theme, onToggleTheme }) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
+  useBackClose(open, () => setOpen(false))
   const [role, setRole] = useState(null)
   const [scrolled, setScrolled] = useState(false)
 
@@ -127,6 +129,7 @@ export default function Navbar({ theme, onToggleTheme }) {
               to={l.to}
               end={l.to === '/'}
               className={mobileLinkClass}
+              replace
               onClick={() => setOpen(false)}
             >
               {l.label}

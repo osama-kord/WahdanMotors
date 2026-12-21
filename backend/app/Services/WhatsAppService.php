@@ -42,16 +42,31 @@ class WhatsAppService
         }
     }
 
+    /**
+     * إشعار لصاحب الورشة: تيليجرام لو متربط، وواتساب (CallMeBot) لو متظبط في .env.
+     * true لو وصل من أي طريق.
+     */
     public function notifyOwner(string $message): bool
     {
-        $phone = (string) config('services.callmebot.phone', '');
-        if ($phone === '') {
-            Log::warning('CALLMEBOT_PHONE not set');
+        $sent = false;
 
-            return false;
+        $telegram = app(TelegramNotifier::class);
+        if ($telegram->isReady()) {
+            $sent = $telegram->send($message);
         }
 
-        return $this->sendViaCallMeBot($phone, $message);
+        $phone = (string) config('services.callmebot.phone', '');
+        if ($phone !== '' && (string) config('services.callmebot.apikey', '') !== '') {
+            $sent = $this->sendViaCallMeBot($phone, $message) || $sent;
+        }
+
+        return $sent;
+    }
+
+    /** نفس notifyOwner بس بعد ما الرد يوصل للعميل، عشان الحجز ميستناش الإنترنت. */
+    public function notifyOwnerLater(string $message): void
+    {
+        app()->terminating(fn () => $this->notifyOwner($message));
     }
 
     /**

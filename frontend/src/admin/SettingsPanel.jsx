@@ -7,6 +7,7 @@ import { useAddons } from './addons'
 import FormActions from '../components/FormActions'
 import { askConfirm } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
+import { NotifyCard, BackupCard } from './SystemCards'
 
 const inputClass =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
@@ -197,7 +198,9 @@ const T = {
   },
 }
 
-export default function SettingsPanel() {
+// section="hours": مواعيد العمل والحجز (في مجموعة الموقع)
+// section="general": نشر الموقع والإضافات (في الإدارة)
+export default function SettingsPanel({ section = 'hours' }) {
   const { i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const L = T[isAr ? 'ar' : 'en']
@@ -218,8 +221,8 @@ export default function SettingsPanel() {
   }, [])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (section === 'hours') load()
+  }, [load, section])
 
   const setHour = (day, patch) =>
     setForm((f) => ({ ...f, hours: f.hours.map((h) => (h.day === day ? { ...h, ...patch } : h)) }))
@@ -246,6 +249,16 @@ export default function SettingsPanel() {
     }
   }
 
+  if (section === 'general')
+    return (
+      <div className="max-w-3xl lg:max-w-none">
+        <PublishCard />
+        <NotifyCard />
+        <BackupCard />
+        <AddonsCard />
+      </div>
+    )
+
   if (state === 'loading') return <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">...</p>
   if (state === 'error')
     return (
@@ -261,8 +274,6 @@ export default function SettingsPanel() {
 
   return (
     <div className="max-w-3xl lg:max-w-none">
-      <PublishCard />
-      <AddonsCard />
       <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">{L.subtitle}</p>
 
       <form onSubmit={save} className="mt-4 grid gap-5 rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-white dark:bg-slate-900">
