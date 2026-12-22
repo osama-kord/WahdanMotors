@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\SiteContent;
 use App\Support\ImageUpload;
+use App\Support\SiteContentDefaults;
 use App\Support\UiLang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,8 @@ class SiteContentController extends Controller
         'spotlight_title_ar' => 120, 'spotlight_title_en' => 120,
         'spotlight_text_ar' => 300, 'spotlight_text_en' => 300,
         'footer_text_ar' => 300, 'footer_text_en' => 300,
+        'oils_title_ar' => 120, 'oils_title_en' => 120,
+        'oils_text_ar' => 300, 'oils_text_en' => 300,
     ];
 
     public function show(): JsonResponse
@@ -98,8 +101,15 @@ class SiteContentController extends Controller
         }
 
         $content = SiteContent::getSolo();
+        $oldOils = $content->oils ?? [];
         $content->fill($values);
         $content->save();
+        // صور الزيوت المرفوعة اللي اتشالت من القايمة
+        foreach (array_diff(array_column($oldOils, 'image'), array_column($content->oils ?? [], 'image')) as $image) {
+            if (self::isOilUpload($image)) {
+                Storage::disk('uploads')->delete(substr($image, strlen('/uploads/')));
+            }
+        }
 
         return response()->json($content->toApiArray());
     }
@@ -122,6 +132,25 @@ class SiteContentController extends Controller
         $content->save();
 
         return response()->json($content->toApiArray());
+    }
+
+    /** صورة زيت: بترجع اللينك بس، وبتظهر في الموقع لما القايمة تتحفظ */
+    public function uploadOilImage(Request $request): JsonResponse
+    {
+        $en = UiLang::lang($request) === 'en';
+        $v = Validator::make($request->all(), ['image' => ['required', ...ImageUpload::rules()]], [
+            'image.required' => $en ? 'Choose a photo' : 'اختار صورة',
+        ]);
+        if ($v->fails()) {
+            return response()->json($v->errors()->toArray(), 400);
+        }
+
+        return response()->json(['image' => '/uploads/'.$request->file('image')->store('oils', 'uploads')]);
+    }
+
+    private static function isOilUpload(string $image): bool
+    {
+        return (bool) preg_match('#^/uploads/oils/[A-Za-z0-9]+\.(webp|jpe?g|png)$#D', $image);
     }
 
     public function deleteSpotlightImage(): JsonResponse
@@ -165,6 +194,10 @@ class SiteContentController extends Controller
                 if (mb_strlen($row['suffix']) > 4) {
                     return $t('العلامة جنب الرقم 4 حروف بالكتير (زي + أو %)', 'the sign next to the number is 4 characters at most (like + or %)');
                 }
+            }
+            if ($field === 'oils' && ! self::isOilUpload($row['image'])
+                && ! in_array($row['image'], array_column(SiteContentDefaults::OILS, 'image'), true)) {
+                return $t('الصورة مش صحيحة، ارفعها تاني', 'the photo is not valid, upload it again');
             }
             if ($field === 'testimonials') {
                 if ($row['rating'] !== '' && ! in_array($row['rating'], ['1', '2', '3', '4', '5'], true)) {

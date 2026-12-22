@@ -71,9 +71,26 @@ class SiteContentDefaults
         'footer_text_en' => 'Car repair workshop. Book online or give us a call.',
     ];
 
+    public const OILS_TEXT = [
+        'oils_title_ar' => 'الزيوت والسوائل اللي بنستخدمها',
+        'oils_title_en' => 'Oils and fluids we use',
+        'oils_text_ar' => 'كلها موجودة على الرف عندنا في المركز، وبنختار منها اللي يناسب عربيتك.',
+        'oils_text_en' => 'All on the shelf at our center. We pick the one that suits your car.',
+    ];
+
+    /** image: اسم صورة جاهزة في الواجهة (components/oilPhotos.js) أو لينك صورة مرفوعة */
+    public const OILS = [
+        ['image' => 'stark', 'name' => 'Stark / Stark Max', 'specs' => '20W-50', 'type_ar' => 'زيت موتور', 'type_en' => 'Engine oil'],
+        ['image' => 'xteer-atf', 'name' => 'Hyundai XTeer ATF', 'specs' => 'SP4 HP', 'type_ar' => 'زيت فتيس أوتوماتيك', 'type_en' => 'Automatic transmission fluid'],
+        ['image' => 'xteer-g500', 'name' => 'Hyundai XTeer G500', 'specs' => '20W-50', 'type_ar' => 'زيت موتور', 'type_en' => 'Engine oil'],
+        ['image' => 'shell-helix', 'name' => 'Shell Helix', 'specs' => 'HX3 · HX5 · HX5 Plus · Ultra', 'type_ar' => 'زيت موتور', 'type_en' => 'Engine oil'],
+        ['image' => 'mixed-oils-coolant', 'name' => 'Total · Mobil · Nile', 'specs' => 'Quartz 3000 · Super XHP · Mobil 1', 'type_ar' => 'زيوت موتور ومياه تبريد', 'type_en' => 'Engine oils and coolant'],
+    ];
+
     public static function attributes(): array
     {
-        return array_merge(self::HERO, self::SPOTLIGHT, self::FOOTER, [
+        return array_merge(self::HERO, self::SPOTLIGHT, self::FOOTER, self::OILS_TEXT, [
+            'oils' => self::OILS,
             'trust_items' => self::TRUST_ITEMS,
             'strip_items' => self::STRIP_ITEMS,
             'why_cards' => self::WHY_CARDS,

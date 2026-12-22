@@ -387,7 +387,7 @@ export default function Home() {
         </section>
       )}
 
-      <Oils isAr={isAr} />
+      <Oils content={content} isAr={isAr} />
 
       <Testimonials items={content.testimonials} reviewsUrl={content.reviews_url} isAr={isAr} />
 
