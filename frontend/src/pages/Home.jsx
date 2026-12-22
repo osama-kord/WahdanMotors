@@ -32,8 +32,8 @@ import HeroPhotos from '../components/HeroPhotos'
 import Offers from '../components/Offers'
 import Oils from '../components/Oils'
 import Reveal from '../components/Reveal'
+import ScanPhotos from '../components/ScanPhotos'
 import { BrandsMarquee, Faq, StatsBand, StepsTimeline, Testimonials } from '../components/Landing'
-import diagnosticsImg from '../assets/diagnostics.jpg'
 
 // «مفتوح دلوقتي» حسب الساعة في مصر، وبتتحدث لوحدها كل نص دقيقة
 function LiveStatus({ hours, isAr }) {
@@ -311,14 +311,17 @@ export default function Home() {
       {spotlightTitle && (
         <section className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
           <div className="grid items-center gap-10 md:grid-cols-2 md:gap-14">
-            <Reveal className="overflow-hidden rounded-xl">
-              <img
-                src={content.spotlight_image || diagnosticsImg}
-                alt={spotlightTitle}
-                loading="lazy"
-                className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-              />
-            </Reveal>
+            {/* الصورة المرفوعة من لوحة التحكم ليها الأولوية */}
+            {content.spotlight_image ? (
+              <Reveal className="overflow-hidden rounded-xl">
+                <img
+                  src={content.spotlight_image}
+                  alt={spotlightTitle}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                />
+              </Reveal>
+            ) : <ScanPhotos isAr={isAr} />}
             <Reveal delay={120}>
               <h2 className="text-3xl font-extrabold leading-tight text-slate-950 dark:text-white">{spotlightTitle}</h2>
               <p className="mt-4 leading-relaxed text-slate-600 dark:text-slate-300">{pick(content, 'spotlight_text', isAr)}</p>
