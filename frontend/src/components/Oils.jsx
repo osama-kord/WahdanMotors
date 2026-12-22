@@ -10,12 +10,12 @@ import atfSmall from '../assets/oils/xteer-atf-640.webp'
 import mixed from '../assets/oils/mixed-oils-coolant.webp'
 import mixedSmall from '../assets/oils/mixed-oils-coolant-640.webp'
 
-// أسماء المنتجات ودرجات اللزوجة بالإنجليزي زي ما هي مكتوبة على العبوة
+// صور الرف الأول عشان هي الكبيرة. أسماء المنتجات ودرجات اللزوجة بالإنجليزي زي ما هي مكتوبة على العبوة
 const OILS = [
-  { src: xteer, small: xteerSmall, name: 'Hyundai XTeer G500', specs: '20W-50', ar: 'زيت موتور', en: 'Engine oil' },
   { src: stark, small: starkSmall, name: 'Stark / Stark Max', specs: '20W-50', ar: 'زيت موتور', en: 'Engine oil' },
-  { src: shell, small: shellSmall, name: 'Shell Helix', specs: 'HX3 · HX5 · HX5 Plus · Ultra', ar: 'زيت موتور', en: 'Engine oil' },
   { src: atf, small: atfSmall, name: 'Hyundai XTeer ATF', specs: 'SP4 HP', ar: 'زيت فتيس أوتوماتيك', en: 'Automatic transmission fluid' },
+  { src: xteer, small: xteerSmall, name: 'Hyundai XTeer G500', specs: '20W-50', ar: 'زيت موتور', en: 'Engine oil' },
+  { src: shell, small: shellSmall, name: 'Shell Helix', specs: 'HX3 · HX5 · HX5 Plus · Ultra', ar: 'زيت موتور', en: 'Engine oil' },
   { src: mixed, small: mixedSmall, name: 'Total · Mobil · Nile', specs: 'Quartz 3000 · Super XHP · Mobil 1', ar: 'زيوت موتور ومياه تبريد', en: 'Engine oils and coolant' },
 ]
 
@@ -29,8 +29,8 @@ export default function Oils({ isAr }) {
         </h2>
         <p className="mt-4 max-w-xl leading-relaxed text-slate-600 dark:text-slate-300">
           {isAr
-            ? 'ماركات معروفة لزيت الموتور والفتيس ومياه التبريد، وبنختار منها اللي يناسب عربيتك.'
-            : 'Well-known brands of engine oil, transmission fluid and coolant, matched to your car.'}
+            ? 'كلها موجودة على الرف عندنا في المركز، وبنختار منها اللي يناسب عربيتك.'
+            : 'All on the shelf at our center. We pick the one that suits your car.'}
         </p>
       </Reveal>
       <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 md:grid-cols-6 md:gap-x-6 md:gap-y-9">
