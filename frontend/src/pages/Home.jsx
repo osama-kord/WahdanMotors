@@ -28,12 +28,11 @@ import {
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import api from '../api/client'
 import Gallery from '../components/Gallery'
+import HeroPhotos from '../components/HeroPhotos'
 import Offers from '../components/Offers'
 import Oils from '../components/Oils'
 import Reveal from '../components/Reveal'
 import { BrandsMarquee, Faq, StatsBand, StepsTimeline, Testimonials } from '../components/Landing'
-import workshopHero from '../assets/workshop-front.webp'
-import workshopHeroSmall from '../assets/workshop-front-960.webp'
 import diagnosticsImg from '../assets/diagnostics.jpg'
 
 // «مفتوح دلوقتي» حسب الساعة في مصر، وبتتحدث لوحدها كل نص دقيقة
@@ -216,18 +215,7 @@ export default function Home() {
             )}
           </div>
 
-          <figure className="relative">
-            <img
-              src={workshopHero}
-              srcSet={`${workshopHeroSmall} 960w, ${workshopHero} 1600w`}
-              sizes="(min-width: 1024px) 540px, 100vw"
-              width="1600"
-              height="1200"
-              alt={isAr ? 'واجهة مركز وهدان موتورز لخدمة السيارات في طنطا' : 'The Wahdan Motors service center in Tanta'}
-              fetchPriority="high"
-              decoding="async"
-              className="aspect-[4/3.3] w-full rounded-xl object-cover"
-            />
+          <HeroPhotos isAr={isAr}>
             {(hoursLines.length > 0 || phone || mobile) && (
               /* الكارت تحت الصورة ومركب على حرفها التحتاني بس (الأرضية)، عشان ميغطيش جوه المركز */
               <figcaption className="animate-fade-up-delay-3 relative z-10 mx-3 -mt-8 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_16px_40px_-20px_rgba(14,15,18,0.45)] sm:mx-6 sm:grid-cols-2 sm:gap-6 dark:border-slate-800 dark:bg-slate-900">
@@ -252,7 +240,7 @@ export default function Home() {
                 )}
               </figcaption>
             )}
-          </figure>
+          </HeroPhotos>
         </div>
       </section>
 
