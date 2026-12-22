@@ -29,6 +29,7 @@ import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import api from '../api/client'
 import Gallery from '../components/Gallery'
 import Offers from '../components/Offers'
+import Oils from '../components/Oils'
 import Reveal from '../components/Reveal'
 import { BrandsMarquee, Faq, StatsBand, StepsTimeline, Testimonials } from '../components/Landing'
 import workshopHero from '../assets/workshop-front.webp'
@@ -390,6 +391,8 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      <Oils isAr={isAr} />
 
       <Testimonials items={content.testimonials} reviewsUrl={content.reviews_url} isAr={isAr} />
 
