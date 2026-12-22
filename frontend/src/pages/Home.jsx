@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { money } from '../utils/money'
-import { DAY_AR, DAY_EN, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
+import { DAY_AR, DAY_EN, FOUNDED_YEAR, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
 import { formatClock, formatDayMonth } from '../utils/dates'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 import { Bidi, Ltr } from '../utils/bidi'
@@ -151,6 +151,10 @@ export default function Home() {
                   {heroBadge}
                 </p>
               )}
+              <p className="inline-flex min-h-8 items-center gap-2 rounded-full bg-plate-700 px-3 text-sm font-bold text-white dark:bg-plate-800">
+                <FontAwesomeIcon icon={faAward} />
+                {isAr ? `من سنة ${FOUNDED_YEAR}` : `Since ${FOUNDED_YEAR}`}
+              </p>
               <LiveStatus hours={site?.opening_hours} isAr={isAr} />
             </div>
             <h1 className="animate-fade-up-delay-1 text-[2.5rem] font-extrabold leading-[1.18] text-slate-950 sm:text-5xl lg:text-[3.5rem] dark:text-white">

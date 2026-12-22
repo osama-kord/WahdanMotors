@@ -256,13 +256,13 @@ export default function SiteContentPanel() {
 
       <ListEditor
         title={isAr ? 'الأرقام (بتعدّ قدام العميل)' : 'Numbers (count up on screen)'}
-        hint={isAr ? 'زي: 15 + سنة خبرة، 4.8 تقييم جوجل. لحد 4 أرقام.' : 'Like: 15 + years of experience, 4.8 Google rating. Up to 4.'}
+        hint={isAr ? 'سنين الخبرة بتظهر لوحدها محسوبة من سنة 1976، فمتضيفهاش هنا. ضيف أرقام زي عدد العملاء أو تقييم جوجل. لحد 4 أرقام.' : 'Years of experience already show, counted from 1976, so leave them out. Add numbers like customers served or your Google rating. Up to 4.'}
         max={4} addLabel={isAr ? 'إضافة رقم' : 'Add a number'}
         fields={[
-          { key: 'value', label: isAr ? 'الرقم' : 'Number', dir: 'ltr', inputMode: 'decimal', placeholder: '15' },
+          { key: 'value', label: isAr ? 'الرقم' : 'Number', dir: 'ltr', inputMode: 'decimal', placeholder: '4.8' },
           { key: 'suffix', label: isAr ? 'علامة جنب الرقم (اختياري)' : 'Sign next to it (optional)', dir: 'ltr', maxLength: 4, placeholder: '+' },
-          { key: 'label_ar', label: isAr ? 'الوصف (عربي)' : 'Label (Arabic)', placeholder: 'سنة خبرة' },
-          { key: 'label_en', label: isAr ? 'الوصف (English اختياري)' : 'Label (English, optional)', placeholder: 'Years of experience' },
+          { key: 'label_ar', label: isAr ? 'الوصف (عربي)' : 'Label (Arabic)', placeholder: 'تقييم جوجل' },
+          { key: 'label_en', label: isAr ? 'الوصف (English اختياري)' : 'Label (English, optional)', placeholder: 'Google rating' },
         ]}
         items={data.stats || []} onChange={(v) => setData({ ...data, stats: v })} />
 

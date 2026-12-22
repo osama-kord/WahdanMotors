@@ -3,10 +3,12 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faStar, faQuoteRight, faChevronLeft, faChevronRight, faPlus } from '@fortawesome/free-solid-svg-icons'
 import { faGoogle, faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import { useInView } from '../utils/useInView'
+import { FOUNDED_YEAR, cairoNow } from '../utils/siteInfo'
 import Reveal from './Reveal'
 
 // أقسام الرئيسية اللي صاحب المركز بيملاها من لوحة التحكم.
 // كل قسم بيرجع null لو فاضي، فمفيش أرقام أو آراء من عندنا.
+// الاستثناء: سنين الخبرة في «الأرقام»، محسوبة من سنة الافتتاح.
 
 const AR_DIGITS = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])
 const txt = (row, base, isAr) => (isAr ? row[`${base}_ar`] : row[`${base}_en`] || row[`${base}_ar`]) || ''
@@ -79,14 +81,25 @@ function CountUp({ value, run, delay = 0 }) {
   return v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
 }
 
-export function StatsBand({ stats, isAr }) {
+export function StatsBand({ stats: ownerStats, isAr }) {
   // زي «إزاي بنشتغل»: بتتعاد لما القسم يخرج من الشاشة خالص ويرجع
   const [ref, inView, reduce] = useInView({ once: false, enter: 0.4 })
-  if (!stats?.length) return null
-  const cols = { 1: '', 2: 'grid-cols-2', 3: 'sm:grid-cols-3', 4: 'grid-cols-2 lg:grid-cols-4' }[stats.length]
+  const years = Number(cairoNow().date.slice(0, 4)) - FOUNDED_YEAR
+  const stats = [
+    { value: String(years), suffix: '', label_ar: 'سنة خبرة', label_en: 'Years of experience' },
+    ...(ownerStats || []),
+  ]
+  // لحد 5 أرقام: سنين الخبرة + 4 من لوحة التحكم
+  const cols = {
+    1: '', 2: 'grid-cols-2', 3: 'sm:grid-cols-3', 4: 'grid-cols-2 lg:grid-cols-4',
+    5: 'grid-cols-2 lg:grid-cols-5 max-lg:[&>:first-child]:col-span-2',
+  }[stats.length]
   return (
     <section className="bg-slate-950 text-white">
-      <div ref={ref} className={`stats-band mx-auto grid max-w-6xl gap-y-2 px-4 py-10 sm:py-14 ${cols} ${inView ? 'is-playing' : ''}`}>
+      <h2 className="mx-auto max-w-6xl px-4 pt-12 text-center text-2xl font-extrabold leading-snug sm:pt-16 md:text-3xl">
+        {isAr ? `من سنة ${FOUNDED_YEAR} وإحنا في خدمة عربيتك` : `Taking care of your car since ${FOUNDED_YEAR}`}
+      </h2>
+      <div ref={ref} className={`stats-band mx-auto grid max-w-6xl gap-y-2 px-4 pb-10 pt-4 sm:pb-14 sm:pt-6 ${cols} ${inView ? 'is-playing' : ''}`}>
         {stats.map((s, i) => (
           <div key={`${s.value}-${i}`} className="flex flex-col items-center gap-2 px-2 py-5 text-center sm:px-4 sm:py-6">
             <p className="font-display text-4xl font-extrabold tabular sm:text-5xl md:text-6xl" dir="ltr">
