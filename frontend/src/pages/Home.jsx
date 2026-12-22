@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { money } from '../utils/money'
-import { DAY_AR, DAY_EN, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
+import { DAY_AR, DAY_EN, FOUNDED_YEAR, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
 import { formatClock, formatDayMonth } from '../utils/dates'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 import { Bidi, Ltr } from '../utils/bidi'
@@ -28,12 +28,12 @@ import {
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import api from '../api/client'
 import Gallery from '../components/Gallery'
+import HeroPhotos from '../components/HeroPhotos'
 import Offers from '../components/Offers'
+import Oils from '../components/Oils'
 import Reveal from '../components/Reveal'
+import ScanPhotos from '../components/ScanPhotos'
 import { BrandsMarquee, Faq, StatsBand, StepsTimeline, Testimonials } from '../components/Landing'
-import workshopHero from '../assets/workshop-front.webp'
-import workshopHeroSmall from '../assets/workshop-front-960.webp'
-import diagnosticsImg from '../assets/diagnostics.jpg'
 
 // «مفتوح دلوقتي» حسب الساعة في مصر، وبتتحدث لوحدها كل نص دقيقة
 function LiveStatus({ hours, isAr }) {
@@ -150,6 +150,10 @@ export default function Home() {
                   {heroBadge}
                 </p>
               )}
+              <p className="inline-flex min-h-8 items-center gap-2 rounded-full bg-plate-700 px-3 text-sm font-bold text-white dark:bg-plate-800">
+                <FontAwesomeIcon icon={faAward} />
+                {isAr ? `من سنة ${FOUNDED_YEAR}` : `Since ${FOUNDED_YEAR}`}
+              </p>
               <LiveStatus hours={site?.opening_hours} isAr={isAr} />
             </div>
             <h1 className="animate-fade-up-delay-1 text-[2.5rem] font-extrabold leading-[1.18] text-slate-950 sm:text-5xl lg:text-[3.5rem] dark:text-white">
@@ -211,18 +215,7 @@ export default function Home() {
             )}
           </div>
 
-          <figure className="relative">
-            <img
-              src={workshopHero}
-              srcSet={`${workshopHeroSmall} 960w, ${workshopHero} 1600w`}
-              sizes="(min-width: 1024px) 540px, 100vw"
-              width="1600"
-              height="1200"
-              alt={isAr ? 'واجهة مركز وهدان موتورز لخدمة السيارات في طنطا' : 'The Wahdan Motors service center in Tanta'}
-              fetchPriority="high"
-              decoding="async"
-              className="aspect-[4/3.3] w-full rounded-xl object-cover"
-            />
+          <HeroPhotos isAr={isAr}>
             {(hoursLines.length > 0 || phone || mobile) && (
               /* الكارت تحت الصورة ومركب على حرفها التحتاني بس (الأرضية)، عشان ميغطيش جوه المركز */
               <figcaption className="animate-fade-up-delay-3 relative z-10 mx-3 -mt-8 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_16px_40px_-20px_rgba(14,15,18,0.45)] sm:mx-6 sm:grid-cols-2 sm:gap-6 dark:border-slate-800 dark:bg-slate-900">
@@ -247,7 +240,7 @@ export default function Home() {
                 )}
               </figcaption>
             )}
-          </figure>
+          </HeroPhotos>
         </div>
       </section>
 
@@ -318,14 +311,17 @@ export default function Home() {
       {spotlightTitle && (
         <section className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
           <div className="grid items-center gap-10 md:grid-cols-2 md:gap-14">
-            <Reveal className="overflow-hidden rounded-xl">
-              <img
-                src={content.spotlight_image || diagnosticsImg}
-                alt={spotlightTitle}
-                loading="lazy"
-                className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-              />
-            </Reveal>
+            {/* الصورة المرفوعة من لوحة التحكم ليها الأولوية */}
+            {content.spotlight_image ? (
+              <Reveal className="overflow-hidden rounded-xl">
+                <img
+                  src={content.spotlight_image}
+                  alt={spotlightTitle}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                />
+              </Reveal>
+            ) : <ScanPhotos isAr={isAr} />}
             <Reveal delay={120}>
               <h2 className="text-3xl font-extrabold leading-tight text-slate-950 dark:text-white">{spotlightTitle}</h2>
               <p className="mt-4 leading-relaxed text-slate-600 dark:text-slate-300">{pick(content, 'spotlight_text', isAr)}</p>
@@ -390,6 +386,8 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      <Oils content={content} isAr={isAr} />
 
       <Testimonials items={content.testimonials} reviewsUrl={content.reviews_url} isAr={isAr} />
 
