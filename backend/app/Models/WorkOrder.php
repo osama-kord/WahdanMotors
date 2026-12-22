@@ -131,6 +131,11 @@ class WorkOrder extends Model
         return $this->hasMany(PartUsage::class)->orderBy('id');
     }
 
+    public function photos(): HasMany
+    {
+        return $this->hasMany(WorkOrderPhoto::class)->orderBy('id');
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);

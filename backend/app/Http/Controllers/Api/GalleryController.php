@@ -7,7 +7,6 @@ use App\Models\GalleryItem;
 use App\Support\ImageUpload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class GalleryController extends Controller
@@ -19,7 +18,8 @@ class GalleryController extends Controller
             'kind' => $item->kind,
             'title_ar' => $item->title_ar,
             'title_en' => $item->title_en,
-            'image' => $item->image ? '/uploads/'.$item->image : null,
+            'image' => ImageUpload::url($item->image),
+            'thumb_url' => ImageUpload::thumbUrl($item->image),
             'video_url' => $item->video_url,
             'embed_url' => $item->embed_url,
             'is_active' => (bool) $item->is_active,
@@ -85,7 +85,7 @@ class GalleryController extends Controller
 
         $path = null;
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('gallery', 'uploads');
+            $path = ImageUpload::store($request->file('image'), 'gallery', $request->file('thumb'));
         }
 
         $item = GalleryItem::create([
@@ -140,10 +140,8 @@ class GalleryController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            if ($gallery->image) {
-                Storage::disk('uploads')->delete($gallery->image);
-            }
-            $gallery->image = $request->file('image')->store('gallery', 'uploads');
+            ImageUpload::delete($gallery->image);
+            $gallery->image = ImageUpload::store($request->file('image'), 'gallery', $request->file('thumb'));
         }
 
         $gallery->save();
@@ -153,9 +151,7 @@ class GalleryController extends Controller
 
     public function destroy(GalleryItem $gallery): JsonResponse
     {
-        if ($gallery->image) {
-            Storage::disk('uploads')->delete($gallery->image);
-        }
+        ImageUpload::delete($gallery->image);
 
         $gallery->delete();
 

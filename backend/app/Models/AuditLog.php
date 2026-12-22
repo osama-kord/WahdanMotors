@@ -47,8 +47,29 @@ class AuditLog extends Model
         'account_update' => 'تغيير بيانات الدخول',
         'recovery_issue' => 'إصدار كود استعادة',
         'recovery_reset' => 'دخول بكود استعادة',
+        'email_reset' => 'تغيير كلمة المرور بكود الإيميل',
         'recovery_failed' => 'كود استعادة غلط',
         'recovery_lock' => 'قفل مؤقت بعد كود استعادة غلط',
+        // الشغل اليومي
+        'booking_create' => 'حجز جديد',
+        'work_order_create' => 'فتح أمر شغل',
+        'work_order_edit' => 'تعديل أمر شغل',
+        'work_order_item' => 'إضافة بند لأمر شغل',
+        'work_order_photo' => 'صورة أمر شغل',
+        'invoice_create' => 'إنشاء فاتورة',
+        'invoice_status' => 'تغيير حالة فاتورة',
+        'invoice_edit' => 'تعديل فاتورة',
+        // البيانات الأساسية والموقع
+        'customer_save' => 'إضافة أو تعديل عميل',
+        'vehicle_save' => 'إضافة أو تعديل عربية',
+        'part_save' => 'إضافة أو تعديل قطعة غيار',
+        'service_save' => 'إضافة أو تعديل خدمة أو سعر',
+        'site_update' => 'تعديل في الموقع',
+        'settings_update' => 'تعديل الإعدادات',
+        // الدخول والنظام
+        'login' => 'تسجيل دخول',
+        'backup_download' => 'تنزيل نسخة احتياطية',
+        'system_migrate' => 'تحديث قاعدة البيانات',
     ];
 
     protected $fillable = [

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\ImageUpload;
+use App\Models\WorkOrderPhoto;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Part;
@@ -672,6 +674,14 @@ class QuotationController extends Controller
             'labor_total' => $q->labor_total, 'parts_total' => $q->parts_total,
             'total' => $q->total, 'approved_total' => $q->approved_total,
             'can_decide' => $q->status !== 'superseded' && $q->pending_count > 0,
+            // صور المشكلة من أمر الشغل (عند الاستلام وأثناء الشغل) عشان العميل يشوف قبل ما يوافق
+            'photos' => $q->work_order_id
+                ? WorkOrderPhoto::where('work_order_id', $q->work_order_id)->whereIn('stage', ['before', 'during'])
+                    ->orderBy('id')->get()->map(fn ($p) => [
+                        'url' => ImageUpload::url($p->path), 'thumb_url' => ImageUpload::thumbUrl($p->path),
+                        'caption' => $p->caption,
+                    ])->values()
+                : [],
         ];
     }
 

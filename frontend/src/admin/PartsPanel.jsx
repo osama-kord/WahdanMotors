@@ -333,13 +333,13 @@ export default function PartsPanel() {
                       <ul className="mt-1 divide-y divide-signal-100 dark:divide-signal-900">
                         {history.rows.map((m) => (
                           <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-xs">
-                            <span className="whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">{fmtWhen(m.created_at)}</span>
+                            <span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{fmtWhen(m.created_at)}</span>
                             <span className={`rounded-full px-2 py-0.5 font-bold ${m.kind === 'in' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : m.kind === 'out' ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
                               {kindText(m.kind)}
                             </span>
                             <span className="font-extrabold">{m.kind === 'in' ? '+' : m.kind === 'out' ? '−' : '='}{m.quantity}</span>
                             <span className="min-w-0 flex-1 text-slate-600 dark:text-slate-300">{m.reason || '—'}</span>
-                            {m.work_order_number && <span dir="ltr" className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{m.work_order_number}</span>}
+                            {m.work_order_number && <span dir="ltr" className="font-mono text-xs text-slate-500 dark:text-slate-400">{m.work_order_number}</span>}
                           </li>
                         ))}
                       </ul>

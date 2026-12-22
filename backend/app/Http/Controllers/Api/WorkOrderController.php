@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use App\Models\Part;
@@ -14,6 +15,7 @@ use App\Models\WorkOrderItem;
 use App\Models\WorkTask;
 use App\Services\AuditLogger;
 use App\Support\AddonsCatalog;
+use App\Support\ImageUpload;
 use App\Support\Money;
 use App\Support\Serializers;
 use App\Support\UiLang;
@@ -147,6 +149,8 @@ class WorkOrderController extends Controller
                 'الحجز ده مربوط بأمر شغل بالفعل.',
                 'This booking already has a work order.')]], 400);
         }
+        $this->audit->log($request, 'work_order_create', $order, trim($order->number.' · '.($order->customer?->name ?? '')),
+            null, ['complaint' => $order->complaint, 'status' => $order->status]);
 
         return response()->json(Serializers::workOrder($order->load(['customer', 'vehicle'])), 201);
     }
@@ -154,6 +158,73 @@ class WorkOrderController extends Controller
     public function show(WorkOrder $workOrder): JsonResponse
     {
         return response()->json(Serializers::workOrder($workOrder->load(['customer', 'vehicle'])));
+    }
+
+    /** حالات ينفع فيها الحذف: لسه ما اتبدأش فيه شغل، أو اتلغى. */
+    public const DELETABLE_STATUSES = [WorkOrder::STATUS_DRAFT, WorkOrder::STATUS_OPEN, WorkOrder::STATUS_CANCELLED];
+
+    /**
+     * حذف نهائي لأمر شغل اتعمل بالغلط (للأدمن بس). مسموح بس لو فاضي:
+     * مفيهوش بنود ولا قطع ولا حركة مخزن ولا فاتورة ولا أي حاجة مربوطة بيه.
+     * أي حاجة فيها شغل أو فلوس بتفضل بالإلغاء عشان الحسابات والمخزن.
+     */
+    public function destroy(Request $request, WorkOrder $workOrder): JsonResponse
+    {
+        if (! in_array($workOrder->status, self::DELETABLE_STATUSES, true)) {
+            return response()->json(['detail' => $this->tr($request,
+                'أمر الشغل ده اتبدأ فيه الشغل، فمينفعش يتحذف. لو مش هيكمل، غيّر حالته لـ«ملغي».',
+                'Work has started on this order, so it cannot be deleted. Set it to Cancelled instead.')], 400);
+        }
+
+        $blockers = [
+            'items' => ['بنود شغل', 'labour lines'],
+            'partUsages' => ['قطع غيار', 'parts'],
+            'stockMovements' => ['حركة مخزن', 'stock movements'],
+            'invoices' => ['فاتورة', 'an invoice'],
+            'quotations' => ['مقايسة', 'a quotation'],
+            'inspections' => ['فحص', 'an inspection'],
+            'tasks' => ['مهام فنيين', 'technician tasks'],
+            'qualityReviews' => ['مراجعة جودة', 'a quality review'],
+            'expenses' => ['مصروفات', 'expenses'],
+            'warranties' => ['ضمان', 'warranties'],
+            'warrantyClaims' => ['شكوى ضمان', 'warranty claims'],
+            'followups' => ['أوامر شغل تابعة ليه', 'follow-up orders'],
+        ];
+        $found = [];
+        foreach ($blockers as $relation => [$ar, $en]) {
+            if ($workOrder->{$relation}()->exists()) {
+                $found[] = UiLang::lang($request) === 'en' ? $en : $ar;
+            }
+        }
+        if ($found) {
+            return response()->json(['detail' => $this->tr($request,
+                'مينفعش يتحذف لأن عليه: '.implode('، ', $found).'. غيّر حالته لـ«ملغي» بدل الحذف.',
+                'It cannot be deleted because it has: '.implode(', ', $found).'. Set it to Cancelled instead.')], 400);
+        }
+
+        $label = $workOrder->number;
+        $before = [
+            'label' => $label,
+            'customer' => $workOrder->customer?->name,
+            'complaint' => $workOrder->complaint,
+            'status' => $workOrder->status,
+        ];
+        $paths = $workOrder->photos()->pluck('path')->all();
+        DB::transaction(function () use ($workOrder) {
+            // لو جاي من حجز: الحجز يرجع «مؤكد» عشان يقدر يتحوّل تاني لو احتاج
+            if ($workOrder->booking_id) {
+                Booking::whereKey($workOrder->booking_id)
+                    ->where('status', 'converted')->update(['status' => 'confirmed']);
+            }
+            $workOrder->delete(); // صفوف الصور بتتمسح معاه (cascade)
+        });
+        foreach ($paths as $path) {
+            ImageUpload::delete($path);
+        }
+        $this->audit->log($request, 'delete', $workOrder, $label, $before,
+            objectType: 'workorder', objectId: $workOrder->id);
+
+        return response()->json(null, 204);
     }
 
     public function update(Request $request, WorkOrder $workOrder): JsonResponse
@@ -205,9 +276,19 @@ class WorkOrderController extends Controller
                 $v[$num] = 0;
             }
         }
+        // تعديل البيانات (غير الحالة اللي ليها سطر لوحدها): بنسجّل اللي اتغير بس
+        $tracked = array_values(array_intersect(
+            ['complaint', 'diagnosis', 'notes', 'technician', 'mileage_in', 'discount', 'tax_rate', 'customer_id', 'vehicle_id'],
+            array_keys($v)));
+        $old = $workOrder->only($tracked);
         $workOrder->fill($v);
         $workOrder->save();
 
+        $changed = array_keys(array_intersect_key($workOrder->getChanges(), array_flip($tracked)));
+        if ($changed) {
+            $this->audit->log($request, 'work_order_edit', $workOrder, $workOrder->number,
+                array_intersect_key($old, array_flip($changed)), $workOrder->only($changed));
+        }
         if ($workOrder->status !== $before) {
             $this->audit->log($request, 'work_order_status', $workOrder, $workOrder->number,
                 ['status' => $before], ['status' => $workOrder->status]);
@@ -309,6 +390,8 @@ class WorkOrderController extends Controller
             'unit_price' => $v['unit_price'] ?? 0,
             'warranty_days' => $v['warranty_days'] ?? 0,
         ]);
+        $this->audit->log($request, 'work_order_item', $workOrder, "{$workOrder->number}: {$item->description}",
+            null, ['quantity' => Money::fmt($item->quantity), 'unit_price' => Money::fmt($item->unit_price)]);
 
         return response()->json(Serializers::workOrderItem($item), 201);
     }
@@ -475,6 +558,8 @@ class WorkOrderController extends Controller
 
             return $invoice;
         });
+        $this->audit->log($request, 'invoice_create', $invoice, "{$invoice->number} · {$workOrder->number}",
+            null, ['total' => Money::fmt($invoice->fresh()->total)]);
 
         return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])), 201);
     }

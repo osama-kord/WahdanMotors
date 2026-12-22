@@ -48,6 +48,7 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        $this->audit->log($request, 'login', $user, $user->username);
 
         return response()->json([
             'username' => $user->username,
@@ -90,20 +91,87 @@ class AuthController extends Controller
         ], 403);
     }
 
-    public function forgotPassword(Request $request): JsonResponse
+    /**
+     * الحساب اللي هيترجع: بالإيميل أو باسم المستخدم (عشان اللي ناسي الإيميل كمان).
+     * بيرجّع الإيميل المسجّل للحساب، أو null لو مفيش حساب إداري بإيميل.
+     */
+    private function resetEmailFor(Request $request): ?string
     {
-        $validator = Validator::make($request->all(), [
-            'email' => ['required', 'email', 'max:255'],
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors()->toArray(), 400);
+        $login = trim((string) ($request->input('login') ?? $request->input('email') ?? ''));
+        if ($login === '') {
+            return null;
         }
 
-        $email = strtolower(trim((string) $request->input('email')));
-        $user = User::where('email', $email)->first();
+        $lower = mb_strtolower($login);
+        $user = User::whereRaw('LOWER(email) = ?', [$lower])->first()
+            ?? User::whereRaw('LOWER(username) = ?', [$lower])->first();
 
-        if ($user && in_array($user->role, ['admin', 'staff'], true)) {
+        if (! $user || ! in_array($user->role, ['admin', 'staff'], true) || ! $user->email) {
+            return null;
+        }
+
+        return strtolower(trim((string) $user->email));
+    }
+
+    private function loginMissing(Request $request): ?JsonResponse
+    {
+        $login = trim((string) ($request->input('login') ?? $request->input('email') ?? ''));
+        if ($login === '' || mb_strlen($login) > 255) {
+            return response()->json(['errors' => [
+                'login' => [PasswordRules::err('login_required', UiLang::tr($request, 'اكتب الإيميل أو اسم المستخدم', 'Enter your email or username'))],
+            ]], 400);
+        }
+
+        return null;
+    }
+
+    /** o*****d@gmail.com — يبان كفاية إنه إيميلك، من غير ما يتكشف كله */
+    private function maskEmail(string $email): string
+    {
+        [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');
+        $len = mb_strlen($name);
+        $masked = $len <= 2
+            ? mb_substr($name, 0, 1).'*'
+            : mb_substr($name, 0, 1).str_repeat('*', min(6, $len - 2)).mb_substr($name, -1);
+
+        return $masked.'@'.$domain;
+    }
+
+    /** الخطوة الأولى: تلاقي حسابك (زي فيسبوك) وتعرف الكود هيروح على أنهي إيميل */
+    public function findAccount(Request $request): JsonResponse
+    {
+        if ($missing = $this->loginMissing($request)) {
+            return $missing;
+        }
+
+        $email = $this->resetEmailFor($request);
+        if ($email === null) {
+            return response()->json(['errors' => [
+                'login' => [PasswordRules::err('account_not_found', UiLang::tr(
+                    $request,
+                    'مش لاقيين حساب بالبيانات دي',
+                    'No account matches that'
+                ))],
+            ]], 404);
+        }
+
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        return response()->json([
+            'username' => $user->username,
+            'masked_email' => $this->maskEmail($email),
+        ]);
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        if ($missing = $this->loginMissing($request)) {
+            return $missing;
+        }
+
+        $email = $this->resetEmailFor($request);
+
+        if ($email !== null) {
             $recentCount = PasswordResetCode::where('email', $email)
                 ->where('created_at', '>=', now()->subHour())
                 ->count();
@@ -123,8 +191,9 @@ class AuthController extends Controller
                 try {
                     Mail::raw(
                         "كود استرجاع كلمة المرور الخاص بك في وهدان موتورز هو: {$code}\n\n"
-                        ."الكود صالح لمدة 10 دقائق فقط. إذا لم تطلب استرجاع كلمة المرور، تجاهل هذا الإيميل.",
-                        function ($message) use ($email, $code) {
+                        ."الكود صالح لمدة 10 دقائق فقط. إذا لم تطلب استرجاع كلمة المرور، تجاهل هذا الإيميل.\n\n"
+                        ."Your Wahdan Motors password reset code is: {$code} (valid for 10 minutes).",
+                        function ($message) use ($email) {
                             $message->to($email)
                                 ->subject('كود استرجاع كلمة المرور — وهدان موتورز');
                         }
@@ -135,28 +204,30 @@ class AuthController extends Controller
             }
         }
 
+        // نفس الرد دايمًا، عشان محدش يعرف مين مسجّل ومين لأ
         return response()->json([
-            'detail' => 'إذا كان الإيميل مسجلًا، فسنرسل لك كود الاسترجاع خلال دقائق.',
+            'detail' => UiLang::tr(
+                $request,
+                'لو الحساب موجود وعليه إيميل، الكود هيوصل خلال دقايق.',
+                'If the account exists and has an email, the code arrives within minutes.'
+            ),
         ]);
     }
 
     public function verifyResetCode(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'email' => ['required', 'email', 'max:255'],
-            'code' => ['required', 'string'],
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors()->toArray(), 400);
+        if ($missing = $this->loginMissing($request)) {
+            return $missing;
         }
 
-        $invalid = fn () => response()->json(['detail' => 'الكود غير صحيح أو منتهٍ'], 400);
+        $invalid = fn () => response()->json(['errors' => [
+            'code' => [PasswordRules::err('invalid_email_code', UiLang::tr($request, 'الكود غلط أو انتهى', 'The code is wrong or expired'))],
+        ]], 400);
 
-        $email = strtolower(trim((string) $request->input('email')));
-        $code = trim((string) $request->input('code'));
+        $email = $this->resetEmailFor($request);
+        $code = preg_replace('/\s+/', '', (string) $request->input('code', ''));
 
-        if (! preg_match('/^\d{6}$/', $code)) {
+        if ($email === null || ! preg_match('/^\d{6}$/', $code)) {
             return $invalid();
         }
 
@@ -197,41 +268,44 @@ class AuthController extends Controller
 
     public function resetPassword(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'email' => ['required', 'email', 'max:255'],
-            'reset_token' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ], [
-            'password.min' => 'كلمة المرور 8 أحرف على الأقل',
-            'password.confirmed' => 'تأكيد كلمة المرور غير مطابق',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json($validator->errors()->toArray(), 400);
+        if ($missing = $this->loginMissing($request)) {
+            return $missing;
         }
 
-        $invalid = fn () => response()->json([
-            'detail' => 'انتهت جلسة الاسترجاع أو ليست صالحة. اطلب كودًا جديدًا من البداية.',
-        ], 400);
+        $lang = UiLang::fromData($request, $request->all());
+        $invalid = fn () => response()->json(['errors' => [
+            'detail' => [PasswordRules::err('reset_session_expired', UiLang::tr(
+                $request,
+                'انتهت جلسة الاسترجاع. اطلب كود جديد من الأول.',
+                'The reset session expired. Request a new code from the start.'
+            ))],
+        ]], 400);
 
-        $email = strtolower(trim((string) $request->input('email')));
-        $token = (string) $request->input('reset_token');
+        $email = $this->resetEmailFor($request);
+        $token = (string) $request->input('reset_token', '');
 
-        $row = PasswordResetCode::where('email', $email)
+        $row = $email === null ? null : PasswordResetCode::where('email', $email)
             ->whereNotNull('reset_token_hash')
             ->orderByDesc('id')
             ->first();
 
-        if (! $row || $row->isExpired() || ! Hash::check($token, $row->reset_token_hash)) {
+        if (! $row || $token === '' || $row->isExpired() || ! Hash::check($token, $row->reset_token_hash)) {
             return $invalid();
         }
 
-        $user = User::where('email', $email)->first();
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
         if (! $user) {
             return $invalid();
         }
 
-        $user->password = (string) $request->input('password');
+        $password = (string) $request->input('password', '');
+        $confirm = (string) ($request->input('confirm_password') ?? $request->input('password_confirmation') ?? '');
+        $found = PasswordRules::errorsFor($user, $password, $confirm === '' ? "\0" : $confirm, $lang);
+        if ($found) {
+            return response()->json(['errors' => ['password' => $found]], 400);
+        }
+
+        $user->password = $password;
         $user->remember_token = Str::random(60);
         $user->save();
 
@@ -243,7 +317,13 @@ class AuthController extends Controller
                 ->delete();
         }
 
-        return response()->json(['ok' => true]);
+        $this->audit->log($request, 'email_reset', $user, $user->username, objectType: 'user', objectId: $user->id);
+
+        // زي فيسبوك: بعد تغيير الباسورد بتدخل على طول، من غير ما تكتبه تاني
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return response()->json(['ok' => true, 'username' => $user->username, 'role' => $user->role, 'logged_in' => true]);
     }
 
     // ===== حساب المستخدم وكود الاستعادة (نفس نسخة GitHub) =====
@@ -255,6 +335,7 @@ class AuthController extends Controller
         if ($request->isMethod('GET')) {
             return response()->json([
                 'username' => $user->username,
+                'email' => $user->email,
                 'role' => $user->role,
                 'password_min_length' => PasswordRules::MIN_LENGTH,
             ]);
@@ -267,7 +348,10 @@ class AuthController extends Controller
         $newPassword = (string) ($data['password'] ?? '');
         $confirmPassword = (string) ($data['confirm_password'] ?? '');
 
+        $newEmail = strtolower(trim((string) ($data['email'] ?? '')));
+
         $usernameChanged = array_key_exists('username', $data) && $newUsername !== $user->username;
+        $emailChanged = array_key_exists('email', $data) && $newEmail !== strtolower((string) $user->email);
         $passwordChanged = $newPassword !== '';
 
         $errors = [];
@@ -278,7 +362,7 @@ class AuthController extends Controller
             $errors['current_password'] = [PasswordRules::err('wrong_current_password')];
         }
 
-        if (! $usernameChanged && ! $passwordChanged && ! $errors) {
+        if (! $usernameChanged && ! $emailChanged && ! $passwordChanged && ! $errors) {
             $errors['detail'] = [PasswordRules::err('nothing_to_change')];
         }
 
@@ -286,6 +370,13 @@ class AuthController extends Controller
             $found = $this->usernameErrors($user, $newUsername);
             if ($found) {
                 $errors['username'] = $found;
+            }
+        }
+
+        if ($emailChanged) {
+            $found = $this->emailErrors($user, $newEmail);
+            if ($found) {
+                $errors['email'] = $found;
             }
         }
 
@@ -300,11 +391,15 @@ class AuthController extends Controller
             return response()->json(['errors' => $errors], 400);
         }
 
-        $before = ['username' => $user->username];
+        $before = ['username' => $user->username, 'email' => $user->email];
         $changed = [];
         if ($usernameChanged) {
             $user->username = $newUsername;
             $changed[] = 'username';
+        }
+        if ($emailChanged) {
+            $user->email = $newEmail;
+            $changed[] = 'email';
         }
         if ($passwordChanged) {
             $user->password = $newPassword;
@@ -323,14 +418,35 @@ class AuthController extends Controller
 
         $this->audit->log($request, 'account_update', $user, $user->username, $before, [
             'username' => $user->username,
+            'email' => $user->email,
             'password_changed' => $passwordChanged,
         ]);
 
         return response()->json([
             'username' => $user->username,
+            'email' => $user->email,
             'changed' => $changed,
             'recovery_code' => $newCode,
         ]);
+    }
+
+    /** @return array<int, array{code: string, message: string}> */
+    private function emailErrors(User $user, string $email): array
+    {
+        if ($email === '') {
+            return [PasswordRules::err('email_required')];
+        }
+        if (mb_strlen($email) > 255 || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return [PasswordRules::err('email_invalid')];
+        }
+        $taken = User::whereRaw('LOWER(email) = ?', [$email])
+            ->where('id', '!=', $user->id)
+            ->exists();
+        if ($taken) {
+            return [PasswordRules::err('email_taken')];
+        }
+
+        return [];
     }
 
     /** @return array<int, array{code: string, message: string}> */

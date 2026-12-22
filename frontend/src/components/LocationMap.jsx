@@ -65,7 +65,7 @@ export default function LocationMap() {
             <div className="font-semibold">{name}</div>
             <div className="text-slate-600 dark:text-slate-300 text-sm">{address}</div>
             {[phone, mobile].filter(Boolean).map((n) => (
-              <a key={n} href={`tel:${n}`} className="mt-1 block text-slate-600 hover:text-plate-700 dark:text-slate-300 text-sm">
+              <a key={n} href={`tel:${n}`} className="block w-fit py-1.5 text-slate-600 hover:text-plate-700 dark:text-slate-300 text-sm">
                 <Ltr>{n}</Ltr>
               </a>
             ))}

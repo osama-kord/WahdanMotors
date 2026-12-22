@@ -400,6 +400,83 @@ class ApiContractTest extends TestCase
         $this->assertDatabaseMissing('password_reset_codes', ['email' => 'nobody@test.com']);
     }
 
+    public function test_reset_by_email_code_using_username(): void
+    {
+        $this->makeUser('admin', 'boss');
+        $email = 'boss@test.com';
+
+        // Requesting by username stores the code under the account email
+        $this->postJson('/api/auth/forgot-password/', ['login' => 'BOSS'])->assertOk();
+        $this->assertDatabaseHas('password_reset_codes', ['email' => $email]);
+
+        PasswordResetCode::where('email', $email)->update(['code_hash' => Hash::make('123456')]);
+
+        $token = $this->postJson('/api/auth/verify-reset-code/', ['login' => 'boss', 'code' => '123456'])
+            ->assertOk()
+            ->json('reset_token');
+
+        // Weak password is rejected with the shared rules
+        $this->postJson('/api/auth/reset-password/', [
+            'login' => 'boss', 'reset_token' => $token,
+            'password' => '12345678', 'confirm_password' => '12345678',
+        ])->assertStatus(400)->assertJsonStructure(['errors' => ['password']]);
+
+        $this->postJson('/api/auth/reset-password/', [
+            'login' => 'boss', 'reset_token' => $token,
+            'password' => 'Wahdan.Test@2027', 'confirm_password' => 'Wahdan.Test@2027',
+        ])->assertOk()->assertJsonPath('username', 'boss');
+
+        $this->postJson('/api/auth/login/', ['username' => 'boss', 'password' => 'Wahdan.Test@2027'])
+            ->assertOk();
+    }
+
+    public function test_find_account_masks_email_and_reset_signs_in(): void
+    {
+        $this->makeUser('admin', 'chief');
+
+        $this->postJson('/api/auth/find-account/', ['login' => 'nobody@test.com'])
+            ->assertStatus(404)->assertJsonPath('errors.login.0.code', 'account_not_found');
+
+        $this->postJson('/api/auth/find-account/', ['login' => 'CHIEF@test.com'])
+            ->assertOk()
+            ->assertJsonPath('username', 'chief')
+            ->assertJsonPath('masked_email', 'c***f@test.com');
+
+        $this->postJson('/api/auth/forgot-password/', ['login' => 'chief'])->assertOk();
+        PasswordResetCode::where('email', 'chief@test.com')->update(['code_hash' => Hash::make('654321')]);
+        $token = $this->postJson('/api/auth/verify-reset-code/', ['login' => 'chief', 'code' => '654321'])->json('reset_token');
+
+        $this->postJson('/api/auth/reset-password/', [
+            'login' => 'chief', 'reset_token' => $token,
+            'password' => 'Wahdan.Chief@2027', 'confirm_password' => 'Wahdan.Chief@2027',
+        ])->assertOk()->assertJsonPath('logged_in', true);
+
+        $this->getJson('/api/auth/me/')->assertOk()->assertJsonPath('username', 'chief');
+    }
+
+    public function test_account_email_can_be_changed(): void
+    {
+        $admin = $this->makeUser('admin', 'owner');
+        $this->makeUser('staff', 'other');
+
+        $this->actingAs($admin)->getJson('/api/auth/account/')
+            ->assertOk()->assertJsonPath('email', 'owner@test.com');
+
+        $this->actingAs($admin)->postJson('/api/auth/account/', [
+            'current_password' => 'password123', 'username' => 'owner', 'email' => 'other@test.com',
+        ])->assertStatus(400)->assertJsonPath('errors.email.0.code', 'email_taken');
+
+        $this->actingAs($admin)->postJson('/api/auth/account/', [
+            'current_password' => 'password123', 'username' => 'owner', 'email' => 'not-an-email',
+        ])->assertStatus(400)->assertJsonPath('errors.email.0.code', 'email_invalid');
+
+        $this->actingAs($admin)->postJson('/api/auth/account/', [
+            'current_password' => 'password123', 'username' => 'owner', 'email' => 'New.Owner@Gmail.com',
+        ])->assertOk()->assertJsonPath('email', 'new.owner@gmail.com');
+
+        $this->assertSame('new.owner@gmail.com', $admin->fresh()->email);
+    }
+
     public function test_reset_password_full_code_flow(): void
     {
         $admin = $this->makeUser('admin', 'admin9');

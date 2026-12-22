@@ -13,10 +13,9 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Redirect Trailing Slashes If Not A Folder...
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
+    # No trailing-slash redirect: the API uses DRF-style URLs ending in "/",
+    # and a 301 would turn POST/PATCH/DELETE into GET. Laravel's router
+    # already matches routes with or without the trailing slash.
 
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d

@@ -9,6 +9,9 @@ import { Bidi, Ltr } from '../utils/bidi'
 import { formatDate, formatClock } from '../utils/dates'
 import DateSelect from '../components/DateSelect'
 import Plate from '../components/Plate'
+import { prepareImageWithThumb } from '../utils/imageUpload'
+
+const MAX_PHOTOS = 3
 
 const inputClass =
   'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-plate-900'
@@ -48,6 +51,34 @@ export default function Booking() {
   const [bookingId, setBookingId] = useState(null)
   const [confirmed, setConfirmed] = useState(null)
   const [waNumber, setWaNumber] = useState('')
+  // صور المشكلة (اختياري): بتتضغط لـ WebP في الموبايل لحظة الاختيار، فالإرسال بيبقى سريع
+  const [photos, setPhotos] = useState([])
+  const [photosBusy, setPhotosBusy] = useState(false)
+  const photosRef = useRef(photos)
+  useEffect(() => { photosRef.current = photos }, [photos])
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), [])
+
+  const addPhotos = async (e) => {
+    const files = Array.from(e.target.files || []).slice(0, MAX_PHOTOS - photos.length)
+    e.target.value = ''
+    if (!files.length) return
+    setPhotosBusy(true)
+    setErrors((er) => ({ ...er, photos: undefined }))
+    const ready = []
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue
+      const { image, thumb } = await prepareImageWithThumb(f)
+      ready.push({ id: `${Date.now()}-${Math.random()}`, image, thumb, preview: URL.createObjectURL(thumb || image) })
+    }
+    setPhotos((cur) => [...cur, ...ready].slice(0, MAX_PHOTOS))
+    setPhotosBusy(false)
+  }
+  const removePhoto = (id) =>
+    setPhotos((cur) => {
+      const gone = cur.find((p) => p.id === id)
+      if (gone) URL.revokeObjectURL(gone.preview)
+      return cur.filter((p) => p.id !== id)
+    })
 
   useEffect(() => {
     loadSiteInfo('ar').then((d) => setWaNumber(d?.whatsapp || ''))
@@ -58,6 +89,19 @@ export default function Booking() {
   useEffect(() => {
     api.get('/services/').then((res) => setServices(res.data)).catch(() => {})
   }, [])
+
+  // جاي من «احجز العرض»: بنجيب العرض عشان العميل يشوف هو حاجز على إيه، ورقمه بيتبعت مع الحجز
+  const offerParam = /^\d+$/.test(params.get('offer') || '') ? params.get('offer') : ''
+  const [offer, setOffer] = useState(null)
+  useEffect(() => {
+    if (!offerParam) return
+    api.get('/offers/')
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : res.data?.results || []
+        setOffer(list.find((o) => String(o.id) === offerParam) || null)
+      })
+      .catch(() => {})
+  }, [offerParam])
 
   // المواعيد المتاحة: بنسأل الورشة عن سعة اليوم المختار
   useEffect(() => {
@@ -122,7 +166,18 @@ export default function Booking() {
     setState('submitting')
     setSubmitError('')
     try {
-      const res = await api.post('/bookings/', { ...form, ...getAttribution(window.location.search) })
+      const payload = { ...form, ...getAttribution(window.location.search), ...(offer ? { offer: offer.id } : {}) }
+      let body = payload
+      if (photos.length) {
+        // فيه صور: multipart، والمصغّرة بنفس رقم الصورة عشان السيرفر يربطهم صح
+        body = new FormData()
+        Object.entries(payload).forEach(([k, v]) => v != null && body.append(k, v))
+        photos.forEach((p, i) => {
+          body.append(`photos[${i}]`, p.image)
+          if (p.thumb) body.append(`photos_thumb[${i}]`, p.thumb)
+        })
+      }
+      const res = await api.post('/bookings/', body, photos.length ? { timeout: 120000 } : undefined)
       setBookingId(res.data.id)
       const svc = services.find((x) => String(x.id) === String(form.service))
       setConfirmed({
@@ -140,7 +195,9 @@ export default function Booking() {
           const fieldErrors = {}
           Object.keys(data).forEach((key) => {
             const v = data[key]
-            fieldErrors[key] = Array.isArray(v) ? v[0] : String(v)
+            // photos.0 / photos_thumb.1 ... كلهم بيظهروا تحت خانة الصور
+            const k = key.startsWith('photos') ? 'photos' : key
+            fieldErrors[k] = fieldErrors[k] || (Array.isArray(v) ? v[0] : String(v))
           })
           setErrors(fieldErrors)
           setSubmitError(
@@ -204,6 +261,8 @@ export default function Booking() {
             onClick={() => {
               setState('idle')
               setForm({ ...form, preferred_date: '', preferred_time: '', notes: '' })
+              photos.forEach((p) => URL.revokeObjectURL(p.preview))
+              setPhotos([])
               setDateKey((k) => k + 1)
             }}
             className="mt-6 rounded-lg bg-signal-500 px-6 py-2.5 font-bold text-white hover:bg-signal-600"
@@ -236,6 +295,17 @@ export default function Booking() {
       <h1 className="text-3xl font-extrabold text-slate-950 sm:text-4xl dark:text-white">{t('booking.title')}</h1>
       <p className="mt-2 max-w-xl text-slate-600 dark:text-slate-300">{t('booking.subtitle')}</p>
 
+      {offer && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-signal-500/40 bg-signal-500/10 px-4 py-3 text-sm">
+          <p className="font-bold text-slate-900 dark:text-white">
+            🏷️ {isAr ? 'بتحجز على عرض:' : 'Booking the offer:'} <Bidi text={isAr ? offer.title_ar : offer.title_en || offer.title_ar} />
+            {offer.price != null && <span className="ms-2 text-signal-600 dark:text-signal-400"><Ltr>{Number(offer.price).toLocaleString('en-US')}</Ltr> {isAr ? 'جنيه' : 'EGP'}</span>}
+          </p>
+          <button type="button" onClick={() => setOffer(null)} className="text-xs font-bold text-slate-600 underline dark:text-slate-300">
+            {isAr ? 'احجز من غير العرض' : 'Book without the offer'}
+          </button>
+        </div>
+      )}
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
       <form onSubmit={submit} className="grid gap-6" noValidate>
         <fieldset className={`${box} grid gap-5 sm:grid-cols-2`}>
@@ -347,6 +417,47 @@ export default function Booking() {
           />
         </div>
 
+        <div className="sm:col-span-2">
+          <p className="mb-1 block text-sm font-semibold">
+            {isAr ? 'صور المشكلة' : 'Photos of the problem'}{' '}
+            <span className="font-normal text-slate-500 dark:text-slate-400">{isAr ? '(اختياري)' : '(optional)'}</span>
+          </p>
+          <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+            {isAr ? `لو فيه صوت أو لمبة منورة أو تسريب، صوّره وابعته (لحد ${MAX_PHOTOS} صور).` : `A warning light, a leak, a dent: snap it (up to ${MAX_PHOTOS}).`}
+          </p>
+          {photos.length > 0 && (
+            <ul className="mb-3 flex flex-wrap gap-3">
+              {photos.map((p, i) => (
+                <li key={p.id} className="relative">
+                  <img src={p.preview} alt={isAr ? `صورة ${i + 1}` : `Photo ${i + 1}`} className="h-24 w-24 rounded-lg border border-slate-200 object-cover dark:border-slate-700" />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(p.id)}
+                    aria-label={isAr ? `شيل صورة ${i + 1}` : `Remove photo ${i + 1}`}
+                    className="absolute -top-2 -end-2 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-lg font-bold leading-none text-white shadow ring-2 ring-white dark:ring-slate-900"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {photosBusy && <p className="mb-2 text-sm text-slate-600 dark:text-slate-300" role="status">{isAr ? 'بنجهّز الصور...' : 'Preparing photos...'}</p>}
+          {photos.length < MAX_PHOTOS && (
+            <div className="flex flex-wrap gap-2">
+              <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:border-plate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${photosBusy ? 'pointer-events-none opacity-60' : ''}`}>
+                {isAr ? '📷 صوّر' : '📷 Take photo'}
+                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={addPhotos} disabled={photosBusy} />
+              </label>
+              <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:border-plate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${photosBusy ? 'pointer-events-none opacity-60' : ''}`}>
+                {isAr ? '🖼️ من الصور' : '🖼️ From gallery'}
+                <input type="file" accept="image/*" multiple className="sr-only" onChange={addPhotos} disabled={photosBusy} />
+              </label>
+            </div>
+          )}
+          {errors.photos && <p className="mt-1 text-sm text-red-700 dark:text-red-400"><Bidi text={errors.photos} /></p>}
+        </div>
+
         </fieldset>
 
         {submitError && (
@@ -357,7 +468,7 @@ export default function Booking() {
 
         <button
           type="submit"
-          disabled={state === 'submitting'}
+          disabled={state === 'submitting' || photosBusy}
           className="min-h-13 rounded-lg bg-signal-500 px-6 text-lg font-bold text-white transition-colors hover:bg-signal-600 disabled:opacity-60"
         >
           {state === 'submitting' ? t('booking.submitting') : t('booking.submit')}

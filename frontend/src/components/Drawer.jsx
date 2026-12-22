@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { askConfirm } from './ActionSheet'
+import { useBackClose } from '../utils/backStack'
 
 // One way to add or edit a record anywhere in the admin: a panel that slides in from the
 // side on desktop and takes the whole screen on mobile. The list behind it stays put.
@@ -23,8 +24,9 @@ export default function Drawer({ open, onClose, title, description, onSubmit, fo
   const titleId = useId()
 
   // Keep the latest close handler without re-running the open effect on every render.
+  // بيرجّع true لو اتقفل، false لو المستخدم اختار يكمّل الكتابة
   const requestClose = async () => {
-    if (asking.current) return
+    if (asking.current) return false
     if (dirty.current) {
       asking.current = true
       const ok = await askConfirm(isAr() ? 'فيه بيانات اتكتبت ومتحفظتش. تقفل من غير حفظ؟' : 'You have unsaved changes. Close without saving?', {
@@ -34,13 +36,16 @@ export default function Drawer({ open, onClose, title, description, onSubmit, fo
         tone: 'danger',
       })
       asking.current = false
-      if (!ok) return
+      if (!ok) return false
     }
     onClose()
+    return true
   }
   useLayoutEffect(() => {
     closeRef.current = requestClose
   })
+  // زرار الرجوع بيقفل الفورم (وبيسأل الأول لو فيه كتابة متحفظتش)
+  useBackClose(open, () => closeRef.current?.().then((closed) => (closed ? undefined : false)))
 
   useEffect(() => {
     if (!open) return undefined

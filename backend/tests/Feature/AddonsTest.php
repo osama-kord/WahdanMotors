@@ -108,6 +108,14 @@ class AddonsTest extends TestCase
         $this->actingAs($this->staff)->postJson("/api/admin/quotations/{$q['id']}/lines/",
             ['description' => 'y'])->assertStatus(400);
 
+        // صور المشكلة بتظهر للعميل في اللينك، وصور «بعد التصليح» لأ
+        \App\Models\WorkOrderPhoto::create(['work_order_id' => $wo->id, 'stage' => 'before', 'path' => 'work-orders/leak.webp', 'caption' => 'تسريب']);
+        \App\Models\WorkOrderPhoto::create(['work_order_id' => $wo->id, 'stage' => 'after', 'path' => 'work-orders/done.webp']);
+        $this->getJson("/api/quotations/{$q['public_token']}/")->assertOk()
+            ->assertJsonCount(1, 'photos')
+            ->assertJsonPath('photos.0.url', '/uploads/work-orders/leak.webp')
+            ->assertJsonPath('photos.0.caption', 'تسريب');
+
         // العميل بيوافق من اللينك على الأجرة
         $this->getJson("/api/quotations/{$q['public_token']}/")->assertOk()->assertJsonPath('can_decide', true);
         $this->postJson("/api/quotations/{$q['public_token']}/decide/",

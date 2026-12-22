@@ -108,8 +108,8 @@ export default function PublicInvoice() {
               <tr className="border-b border-slate-200 text-xs text-slate-500 dark:text-slate-400 dark:border-slate-800">
                 <th className="py-2 text-start font-bold">الوصف</th>
                 <th className="py-2 text-center font-bold">الكمية</th>
-                <th className="py-2 text-end font-bold">سعر الوحدة</th>
-                <th className="py-2 text-end font-bold">الإجمالي</th>
+                <th className="py-2 ps-3 text-end font-bold">سعر الوحدة</th>
+                <th className="py-2 ps-3 text-end font-bold">الإجمالي</th>
               </tr>
             </thead>
             <tbody>
@@ -117,8 +117,8 @@ export default function PublicInvoice() {
                 <tr key={idx} className="border-b border-slate-100 dark:border-slate-800">
                   <td className="py-2 text-start text-slate-800 dark:text-slate-200">{line.description}</td>
                   <td className="py-2 text-center text-slate-600 dark:text-slate-300">{Number(line.quantity)}</td>
-                  <td className="py-2 text-end text-slate-600 dark:text-slate-300">{money(line.unit_price)}</td>
-                  <td className="py-2 text-end font-bold text-slate-900 dark:text-white">{money(line.total)}</td>
+                  <td className="whitespace-nowrap py-2 ps-3 text-end tabular-nums text-slate-600 dark:text-slate-300">{money(line.unit_price)}</td>
+                  <td className="whitespace-nowrap py-2 ps-3 text-end font-bold tabular-nums text-slate-900 dark:text-white">{money(line.total)}</td>
                 </tr>
               ))}
               {inv.lines.length === 0 && (
