@@ -147,7 +147,7 @@ function ReviewCard({ r, isAr }) {
         <Stars rating={r.rating} />
         <FontAwesomeIcon icon={faQuoteRight} className="text-2xl text-signal-500/25 dark:text-band/30" />
       </div>
-      <blockquote className="mt-4 flex-1 leading-relaxed text-slate-700 dark:text-slate-200">{txt(r, 'text', isAr)}</blockquote>
+      <blockquote className="mt-4 flex-1 whitespace-pre-line leading-relaxed text-slate-700 dark:text-slate-200">{txt(r, 'text', isAr)}</blockquote>
       <figcaption className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-plate-700 font-bold text-white dark:bg-band dark:text-slate-950" aria-hidden="true">
           {name.trim().charAt(0)}

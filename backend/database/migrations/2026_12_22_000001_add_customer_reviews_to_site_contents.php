@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * آراء حقيقية من تقييمات جوجل وتعليق على فيسبوك، ولينك تقييمات المركز.
  * بتتحط بس لو الخانة فاضية، وبعدها صاحب المركز يعدّلها من لوحة التحكم.
- * اللي معاه «منقول بالمعنى» أصله عربي ووصلنا بترجمة جوجل الإنجليزي.
+ * العربي هو كلام العملاء بالحرف زي ما كتبوه، فمبيتصححش.
  */
 return new class extends Migration
 {
@@ -35,26 +35,25 @@ return new class extends Migration
 
     private function reviews(): array
     {
-        $ar = ' (منقول بالمعنى)';
         $en = ' (Translated by Google)';
         $rows = [
             ['mostafa shehata', '5',
-                'ألف شكر لوهدان موتورز. فحص محترف من الألف للياء. لو عايز تشتري عربية مستعملة، افحصها عندهم وانت مطمن.'.$ar,
+                "الف شكر وهدان موتورز\nفحص محترف من الالف للياء اذا عايز تشتري مستعمل أفحص عندهم وأطمئن",
                 'A thousand thanks to Wahdan Motors. Professional inspection from A to Z. If you want to buy a used car, have it inspected by them and rest assured.'.$en],
             ['Dina M Elsokary', '',
                 'عن تجربه بيعمل فحص كامل وناس محترمه جدا وبيقولك كل حاجه في العربيه',
                 'From experience, they do a full inspection, they are very respectful people, and they tell you everything about the car. (Translated)'],
             ['Mustafa Nassar', '5',
-                'مكان محترم ومهندس محترم بيتعامل بما يرضي الله، ومبيفوتش أي حاجة في العربية خالص.'.$ar,
+                'مكان محترم ومهندس محترم بيتعامل بما يرضي الله ومبيعديش اي حاجه ف العربيه نهائى',
                 "A respectable place and a respectable engineer who deals with things in a way that pleases God and doesn't overlook anything in the car at all.".$en],
             ['Mootaz Nader', '5',
-                'بصراحة ممتاز. عنده ضمير ودقيق في الفحص، وخدمته محترمة جدًا وكويسة. شكرًا وهدان موتورز.'.$ar,
+                'ممتاز جدا بصراحه وعنده ضمير واتقان في الفحص ومعامله محترمه و كويسه جدا بجد شكرا وهدان موتورز',
                 "Honestly, it's excellent. He's conscientious, thorough in his inspections, and his service is very respectful and good. Thank you, Wahdan Motors.".$en],
             ['Ahmed Nology', '5',
-                'ممتاز ومحترف جدًا في الفحص والصيانة.'.$ar,
+                'ممتاز جدا واحترافيه فالفحص والصيانه',
                 'Excellent and highly professional in inspection and maintenance.'.$en],
             ['Ahmed Khliefa', '5',
-                'ثقة واحترافية، ربنا يبارك لهم.'.$ar,
+                'ثقة و احتراف مشاء الله',
                 'Confidence and professionalism, God bless them'.$en],
             ['Mohamed Samy', '5', 'Original spare parts', 'Original spare parts'],
         ];
