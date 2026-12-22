@@ -12,6 +12,7 @@ class SiteContent extends Model
         'hero_highlight_ar', 'hero_highlight_en', 'hero_subtitle_ar', 'hero_subtitle_en',
         'spotlight_title_ar', 'spotlight_title_en', 'spotlight_text_ar', 'spotlight_text_en',
         'footer_text_ar', 'footer_text_en',
+        'oils_title_ar', 'oils_title_en', 'oils_text_ar', 'oils_text_en',
     ];
 
     public const LIST_FIELDS = [
@@ -29,10 +30,12 @@ class SiteContent extends Model
             'label_ar' => 'الماركات', 'label_en' => 'brands'],
         'faqs' => ['keys' => ['q_ar', 'q_en', 'a_ar', 'a_en'], 'required' => 'q_ar', 'also' => ['a_ar'], 'max' => 10, 'len' => 800,
             'label_ar' => 'الأسئلة الشائعة', 'label_en' => 'FAQ'],
+        'oils' => ['keys' => ['image', 'name', 'specs', 'type_ar', 'type_en'], 'required' => 'name', 'also' => ['image', 'type_ar'], 'max' => 12, 'len' => 120,
+            'label_ar' => 'الزيوت', 'label_en' => 'oils'],
     ];
 
     /** قوايم كل عنصر فيها بيتحفظ كـ JSON */
-    public const JSON_LISTS = ['trust_items', 'strip_items', 'why_cards', 'steps', 'spotlight_bullets', 'stats', 'testimonials', 'brands', 'faqs'];
+    public const JSON_LISTS = ['trust_items', 'strip_items', 'why_cards', 'steps', 'spotlight_bullets', 'stats', 'testimonials', 'brands', 'faqs', 'oils'];
 
     protected $fillable = [
         'phone', 'whatsapp',
@@ -52,6 +55,7 @@ class SiteContent extends Model
         'testimonials' => 'array',
         'brands' => 'array',
         'faqs' => 'array',
+        'oils' => 'array',
         'hours' => 'array',
         'is_published' => 'boolean',
     ];

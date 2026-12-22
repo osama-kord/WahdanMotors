@@ -258,6 +258,7 @@ Route::prefix('api')->group(function () {
         Route::get('admin/site-content/', [SiteContentController::class, 'show']);
         Route::patch('admin/site-content/', [SiteContentController::class, 'update']);
         Route::post('admin/site-content/spotlight-image/', [SiteContentController::class, 'uploadSpotlightImage']);
+        Route::post('admin/site-content/oil-image/', [SiteContentController::class, 'uploadOilImage']);
         Route::delete('admin/site-content/spotlight-image/', [SiteContentController::class, 'deleteSpotlightImage']);
         Route::get('admin/audit-log/', [AuditLogController::class, 'index']);
         Route::get('admin/workshop/settings/', [WorkshopSettingsController::class, 'show']);
