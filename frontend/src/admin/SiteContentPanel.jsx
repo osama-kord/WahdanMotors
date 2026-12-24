@@ -5,7 +5,7 @@ import { showToast } from '../components/Toast'
 import { clearSiteInfo } from '../utils/siteInfo'
 import FormActions from '../components/FormActions'
 import { prepareImage } from '../utils/imageUpload'
-import scanImg from '../assets/center/scan-640.webp'
+import scanImg from '../assets/center/scan-side-640.webp'
 import { OIL_PHOTOS } from '../components/oilPhotos'
 
 const inputClass =
@@ -125,7 +125,7 @@ function SpotlightImage({ value, onSaved, isAr }) {
         <p className="text-slate-600 dark:text-slate-300">
           {value
             ? (isAr ? 'دي صورة من المركز ظاهرة جنب قسم الفحص.' : 'This photo from the center shows next to the inspection section.')
-            : (isAr ? 'دلوقتي ظاهرة صور الفني بجهاز كشف الأعطال. لو رفعت صورة هنا هتظهر مكانهم.' : 'The photos of the technician with the scanner are showing now. A photo you upload here replaces them.')}
+            : (isAr ? 'دلوقتي ظاهرة صورة وهدان بجهاز كشف الأعطال. لو رفعت صورة هنا هتظهر مكانها.' : 'The photo of Wahdan with the scanner is showing now. A photo you upload here replaces it.')}
         </p>
         <div className="flex flex-wrap gap-2">
           <label className={`inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-signal-400 px-3 font-bold text-signal-700 hover:bg-signal-50 dark:text-signal-300 dark:hover:bg-slate-800 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
@@ -134,7 +134,7 @@ function SpotlightImage({ value, onSaved, isAr }) {
           </label>
           {value && (
             <button type="button" onClick={remove} disabled={busy} className="min-h-10 px-2 font-bold text-red-600 hover:underline disabled:opacity-60">
-              {isAr ? 'رجّع صور الفني' : 'Back to the technician photos'}
+              {isAr ? 'رجّع صورة وهدان' : 'Back to the photo of Wahdan'}
             </button>
           )}
         </div>

@@ -219,7 +219,7 @@ function PhotoSlider({ photos, isAr, onOpen, hold }) {
       aria-label={isAr ? 'صور من المركز' : 'Photos from the center'}
     >
       <div
-        className="relative aspect-[4/3] touch-pan-y overflow-hidden rounded-2xl bg-slate-900 shadow-2xl shadow-black/40 sm:aspect-[16/9] lg:aspect-[21/9]"
+        className="relative aspect-[4/3] touch-pan-y overflow-hidden rounded-2xl bg-slate-900 shadow-2xl shadow-black/40 sm:aspect-[16/9]"
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX }}
         onTouchEnd={(e) => {
           const dx = e.changedTouches[0].clientX - (touchX.current ?? e.changedTouches[0].clientX)

@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bidi, Ltr } from '../utils/bidi'
 import BrandLogo from './BrandLogo'
-import { loadSiteInfo, openingHoursLines, pick } from '../utils/siteInfo'
+import { loadSiteInfo, openingHoursLines, pick, SLOGAN } from '../utils/siteInfo'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 
 export default function Footer() {
@@ -64,6 +64,7 @@ export default function Footer() {
               <BrandLogo size="lg" onDark />
             </div>
             <p className="mb-5 max-w-xs text-sm leading-relaxed text-slate-400">
+              <p className="mb-3 text-lg font-extrabold text-white">{isAr ? SLOGAN.ar : SLOGAN.en}</p>
               {footerText}
             </p>
             {socials.length > 0 && <div className="flex gap-2">

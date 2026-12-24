@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { money } from '../utils/money'
-import { DAY_AR, DAY_EN, FOUNDED_YEAR, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
+import { DAY_AR, DAY_EN, FOUNDED_YEAR, SLOGAN, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
 import { formatClock, formatDayMonth } from '../utils/dates'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 import { Bidi, Ltr } from '../utils/bidi'
@@ -28,11 +28,11 @@ import {
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import api from '../api/client'
 import Gallery from '../components/Gallery'
-import HeroPhotos from '../components/HeroPhotos'
+import HeroPhoto from '../components/HeroPhoto'
 import Offers from '../components/Offers'
 import Oils from '../components/Oils'
 import Reveal from '../components/Reveal'
-import ScanPhotos from '../components/ScanPhotos'
+import ScanPhoto from '../components/ScanPhoto'
 import { BrandsMarquee, Faq, StatsBand, StepsTimeline, Testimonials } from '../components/Landing'
 
 // «مفتوح دلوقتي» حسب الساعة في مصر، وبتتحدث لوحدها كل نص دقيقة
@@ -160,7 +160,10 @@ export default function Home() {
               {heroTitle}
               {heroHighlight && (<><br />{heroHighlight}</>)}
             </h1>
-            <p className="animate-fade-up-delay-2 mt-5 max-w-[46ch] text-lg leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="animate-fade-up-delay-1 mt-4 font-display text-2xl font-extrabold leading-snug text-signal-600 sm:text-3xl dark:text-band">
+              {isAr ? SLOGAN.ar : SLOGAN.en}
+            </p>
+            <p className="animate-fade-up-delay-2 mt-4 max-w-[46ch] text-lg leading-relaxed text-slate-600 dark:text-slate-300">
               {pick(content, 'hero_subtitle', isAr)}
             </p>
             {services.length > 0 && (
@@ -215,10 +218,10 @@ export default function Home() {
             )}
           </div>
 
-          <HeroPhotos isAr={isAr}>
+          <HeroPhoto isAr={isAr}>
             {(hoursLines.length > 0 || phone || mobile) && (
-              /* الكارت تحت الصورة ومركب على حرفها التحتاني بس (الأرضية)، عشان ميغطيش جوه المركز */
-              <figcaption className="animate-fade-up-delay-3 relative z-10 mx-3 -mt-8 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_16px_40px_-20px_rgba(14,15,18,0.45)] sm:mx-6 sm:grid-cols-2 sm:gap-6 dark:border-slate-800 dark:bg-slate-900">
+              /* الكارت تحت الصورة من غير ما يغطي منها حاجة، عشان واجهة المركز تبان كاملة */
+              <figcaption className="animate-fade-up-delay-3 mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_16px_40px_-20px_rgba(14,15,18,0.45)] sm:grid-cols-2 sm:gap-6 dark:border-slate-800 dark:bg-slate-900">
                 {hoursLines.length > 0 && (
                   <div className="flex items-start gap-3 text-sm">
                     <FontAwesomeIcon icon={faClock} className="mt-1 text-plate-600 dark:text-band" />
@@ -240,7 +243,7 @@ export default function Home() {
                 )}
               </figcaption>
             )}
-          </HeroPhotos>
+          </HeroPhoto>
         </div>
       </section>
 
@@ -321,7 +324,7 @@ export default function Home() {
                   className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
                 />
               </Reveal>
-            ) : <ScanPhotos isAr={isAr} />}
+            ) : <ScanPhoto isAr={isAr} />}
             <Reveal delay={120}>
               <h2 className="text-3xl font-extrabold leading-tight text-slate-950 dark:text-white">{spotlightTitle}</h2>
               <p className="mt-4 leading-relaxed text-slate-600 dark:text-slate-300">{pick(content, 'spotlight_text', isAr)}</p>
