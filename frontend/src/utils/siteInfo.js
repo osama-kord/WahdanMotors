@@ -7,6 +7,9 @@ import { normalizePhone } from './whatsapp'
 // سنة افتتاح المركز. سنين الخبرة في الرئيسية بتتحسب منها، فبتزيد لوحدها كل سنة.
 export const FOUNDED_YEAR = 1976
 
+// شعار المركز، بالنص اللي صاحبه عاوزه
+export const SLOGAN = { ar: 'مع وهدان انت في أمان', en: 'With Wahdan, you are in safe hands' }
+
 let cache = null
 let pending = null
 
