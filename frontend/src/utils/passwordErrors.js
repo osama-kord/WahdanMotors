@@ -22,8 +22,8 @@ export const ERROR_TEXT = {
     email_invalid: 'الإيميل ده مش مكتوب صح',
     email_taken: 'الإيميل ده مستخدم في حساب تاني',
     login_required: 'اكتب الإيميل أو اسم المستخدم',
-    account_not_found: 'مش لاقيين حساب بالبيانات دي. راجع الإيميل أو اسم المستخدم',
-    invalid_email_code: 'الكود غلط أو انتهى. اطلب كود جديد لو عدّت 10 دقايق',
+    invalid_email_code: 'الكود غلط أو انتهى. راجعه، أو اطلب كود جديد',
+    too_many_codes: 'طلبت أكواد كتير. جرّب تاني بعد ساعة.',
     reset_session_expired: 'انتهت المهلة. اطلب كود جديد من الأول',
   },
   en: {
@@ -47,8 +47,8 @@ export const ERROR_TEXT = {
     email_invalid: 'That email is not valid',
     email_taken: 'That email is used by another account',
     login_required: 'Enter your email or username',
-    account_not_found: 'No account matches that. Check the email or username',
-    invalid_email_code: 'The code is wrong or expired. Request a new one after 10 minutes',
+    invalid_email_code: 'The code is wrong or expired. Check it, or request a new one',
+    too_many_codes: 'Too many codes requested. Try again in an hour.',
     reset_session_expired: 'The time ran out. Request a new code from the start',
   },
 }

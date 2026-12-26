@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faBars, faEye, faEyeSlash, faMoon, faSun, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faBars, faMoon, faSun, faXmark } from '@fortawesome/free-solid-svg-icons'
 import BrandLogo from '../components/BrandLogo'
 import api from '../api/client'
 import BookingsPanel from './BookingsPanel'
@@ -29,101 +29,9 @@ import SiteContentPanel from './SiteContentPanel'
 import PhotosPanel from './PhotosPanel'
 import UsersPanel from './UsersPanel'
 import AccountPanel from './AccountPanel'
+import LoginForm from './LoginForm'
 import { AddonsContext, OFF } from './addons'
 import { useBackClose } from '../utils/backStack'
-
-const inputClass =
-  'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 outline-none focus:border-plate-500 focus:ring-2 focus:ring-plate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
-
-function LoginForm({ onLogin }) {
-  const { t } = useTranslation()
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [state, setState] = useState('idle')
-  const [errorText, setErrorText] = useState('')
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (!username.trim() || !password) {
-      setErrorText(t('admin.loginError'))
-      setState('error')
-      return
-    }
-    setState('loading')
-    try {
-      await api.post('/auth/login/', { username: username.trim(), password })
-      window.dispatchEvent(new Event('auth-change'))
-      onLogin()
-    } catch (err) {
-      // 429 = محاولات كتير: السيرفر بيقول يستنى قد إيه، فنعرض رسالته بدل "بيانات غلط"
-      const detail = err?.response?.data?.detail
-      setErrorText(err?.response?.status === 429 && detail ? detail : t('admin.loginError'))
-      setState('error')
-    }
-  }
-
-  return (
-    <section className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-slate-50 px-4 py-12 lg:min-h-screen dark:bg-slate-950">
-      <div className="w-full max-w-sm">
-      <div className="mb-8 flex justify-center"><BrandLogo size="lg" /></div>
-      <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
-      <h1 className="text-2xl font-extrabold text-slate-950 dark:text-white">{t('admin.loginTitle')}</h1>
-      <form onSubmit={submit} className="mt-6 grid gap-4" noValidate>
-        <div>
-          <label htmlFor="login-username" className="mb-1 block text-sm font-semibold">{t('admin.username')}</label>
-          <input
-            id="login-username"
-            className={inputClass}
-            dir="ltr"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            autoFocus
-          />
-        </div>
-        <div>
-          <label htmlFor="login-password" className="mb-1 block text-sm font-semibold">{t('admin.password')}</label>
-          <div className="relative">
-            <input
-              id="login-password"
-              className={`${inputClass} pr-12`}
-              dir="ltr"
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? t('admin.hidePassword') : t('admin.showPassword')}
-              aria-pressed={showPassword}
-              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-            >
-              <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} />
-            </button>
-          </div>
-        </div>
-        {state === 'error' && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{errorText}</p>}
-        <Link to="/forgot" className="w-fit py-2 text-sm font-semibold text-plate-700 hover:underline dark:text-band">
-          {t('admin.forgotPassword')}
-        </Link>
-        <button
-          type="submit"
-          disabled={state === 'loading'}
-          className="min-h-12 rounded-lg bg-signal-500 px-6 font-bold text-white hover:bg-signal-600 disabled:opacity-60"
-        >
-          {state === 'loading' ? t('admin.loggingIn') : t('admin.login')}
-        </button>
-      </form>
-      </div>
-      </div>
-    </section>
-  )
-}
 
 // كل دقيقة بنسأل السيرفر عن ملخص النهارده، عشان رقم الحجوزات الجديدة يبان من غير ريلود
 const OVERVIEW_POLL_MS = 60_000

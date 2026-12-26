@@ -145,4 +145,54 @@ class UsersAndSessionsTest extends TestCase
         $migration->up();
         $this->assertSame([$first->id], User::where('is_owner', true)->pluck('id')->all());
     }
+
+    public function test_login_by_email_and_keep_me_signed_in(): void
+    {
+        $user = $this->user('wahdan');
+        $cookie = fn ($res) => $res->getCookie(config('session.cookie'), false);
+        $login = fn (array $d) => $this->postJson('/api/auth/login/', $d + ['password' => self::PASS]);
+
+        $this->assertNotSame(0, $cookie($login(['username' => ' WAHDAN@example.com '])->assertOk())->getExpiresTime());
+        config(['session.expire_on_close' => false]);
+        $this->assertSame(0, $cookie($login(['username' => 'Wahdan', 'remember' => false])->assertOk())->getExpiresTime());
+
+        // من غير «خليني مسجّل دخول»: 12 ساعة من غير استخدام = خروج
+        $this->getJson('/api/auth/me/')->assertOk();
+        $this->travel(13)->hours();
+        $this->withSession(['last_seen' => time() - 13 * 3600])->getJson('/api/auth/me/')->assertStatus(401);
+
+        $login(['username' => 'nobody'])->assertStatus(400)->assertJsonPath('code', 'bad_credentials');
+        $user->forceFill(['is_active' => false])->save();
+        $login(['username' => 'wahdan'])->assertStatus(400)->assertJsonPath('code', 'disabled');
+    }
+
+    public function test_code_requests_are_limited_and_never_reveal_accounts(): void
+    {
+        $this->user('wahdan');
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $ask = fn (string $login) => $this->postJson('/api/auth/forgot-password/', ['login' => $login]);
+
+        $this->assertSame($ask('wahdan')->assertOk()->json(), $ask('nobody')->assertOk()->json());
+        for ($i = 0; $i < 4; $i++) {
+            $ask('wahdan')->assertOk();
+            $ask('nobody')->assertOk();
+        }
+        $this->assertSame($ask('wahdan@example.com')->assertStatus(429)->json(), $ask('nobody')->assertStatus(429)->json());
+    }
+
+    public function test_account_changes_send_security_emails(): void
+    {
+        $user = $this->user('wahdan');
+        config(['mail.default' => 'array']);
+        $sent = fn () => app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()
+            ->map(fn ($m) => $m->getEnvelope()->getRecipients()[0]->getAddress())
+            ->unique()->values()->all(); // الاختبار بيشغّل terminate كذا مرة في نفس التطبيق
+
+        $this->actingAs($user)->postJson('/api/auth/account/', ['current_password' => self::PASS, 'email' => 'new@example.com'])->assertOk();
+        $this->assertSame(['wahdan@example.com'], $sent());
+
+        $this->actingAs($user)->postJson('/api/auth/account/', ['current_password' => self::PASS,
+            'password' => 'Zq9#murkelB', 'confirm_password' => 'Zq9#murkelB'])->assertOk()->assertJsonPath('recovery_code', null);
+        $this->assertSame(['wahdan@example.com', 'new@example.com'], $sent());
+    }
 }
