@@ -370,7 +370,8 @@ class WorkshopFoundationTest extends TestCase
             ])->assertStatus(400)
             ->assertJsonPath('errors.username.0.code', 'username_taken');
 
-        // تغيير الاسم والباسورد
+        // تغيير الاسم والباسورد. اللي عنده كود استعادة بياخد واحد جديد بدله
+        \App\Support\RecoveryCodes::issue($user);
         $account = $this->actingAs($user)
             ->postJson('/api/auth/account/', [
                 'current_password' => 'Str0ng!Initial9',

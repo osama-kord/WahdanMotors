@@ -7,6 +7,7 @@ use App\Models\PasswordResetCode;
 use App\Models\RecoveryCode;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\AccountMail;
 use App\Support\AccountRules;
 use App\Support\PasswordRules;
 use App\Support\Permissions;
@@ -17,12 +18,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    private const DUMMY_HASH = '$2y$12$yzUFJ/ZX98utgxXvV.5vvO3pUVM5tNaQ69gP4S/SUpjSLusOrnO1O';
+
+    /** أكتر عدد أكواد لنفس الحساب في الساعة */
+    private const CODES_PER_HOUR = 5;
+
     public function __construct(private AuditLogger $audit)
     {
     }
@@ -34,24 +39,27 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse
     {
-        $username = (string) $request->input('username', '');
+        $login = mb_strtolower(trim((string) $request->input('username', '')));
         $password = (string) $request->input('password', '');
 
-        $user = User::where('username', $username)->first()
-            ?? User::where('email', $username)->first();
+        $user = User::whereRaw('LOWER(username) = ?', [$login])->first()
+            ?? User::whereRaw('LOWER(email) = ?', [$login])->first();
 
-        if (! $user
-            || ! Hash::check($password, $user->password)
-            || ! in_array($user->role, ['admin', 'staff'], true)) {
-            return response()->json(['detail' => 'بيانات الدخول غير صحيحة'], 400);
+        // بنقارن حتى لو الحساب مش موجود، عشان سرعة الرد متكشفش مين مسجّل
+        $passwordOk = Hash::check($password, $user?->password ?? self::DUMMY_HASH);
+
+        if (! $user || ! $passwordOk || ! in_array($user->role, ['admin', 'staff'], true)) {
+            return response()->json(['code' => 'bad_credentials', 'detail' => 'بيانات الدخول غير صحيحة'], 400);
         }
         if ($user->isDisabled()) {
-            return response()->json(['detail' => UiLang::tr($request,
+            return response()->json(['code' => 'disabled', 'detail' => UiLang::tr($request,
                 'الحساب ده موقوف. كلّم مدير الموقع.', 'This account is disabled. Contact the site admin.')], 400);
         }
 
         Auth::login($user);
         $request->session()->regenerate();
+        // من غير «خليني مسجّل دخول»: الجلسة بتخلص مع قفل المتصفح (KeepSessionValid)
+        $request->session()->put('browser_only', ! $request->boolean('remember', true));
         $this->audit->log($request, 'login', $user, $user->username);
 
         return response()->json([
@@ -130,44 +138,6 @@ class AuthController extends Controller
         return null;
     }
 
-    /** o*****d@gmail.com — يبان كفاية إنه إيميلك، من غير ما يتكشف كله */
-    private function maskEmail(string $email): string
-    {
-        [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');
-        $len = mb_strlen($name);
-        $masked = $len <= 2
-            ? mb_substr($name, 0, 1).'*'
-            : mb_substr($name, 0, 1).str_repeat('*', min(6, $len - 2)).mb_substr($name, -1);
-
-        return $masked.'@'.$domain;
-    }
-
-    /** الخطوة الأولى: تلاقي حسابك (زي فيسبوك) وتعرف الكود هيروح على أنهي إيميل */
-    public function findAccount(Request $request): JsonResponse
-    {
-        if ($missing = $this->loginMissing($request)) {
-            return $missing;
-        }
-
-        $email = $this->resetEmailFor($request);
-        if ($email === null) {
-            return response()->json(['errors' => [
-                'login' => [PasswordRules::err('account_not_found', UiLang::tr(
-                    $request,
-                    'مش لاقيين حساب بالبيانات دي',
-                    'No account matches that'
-                ))],
-            ]], 404);
-        }
-
-        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
-
-        return response()->json([
-            'username' => $user->username,
-            'masked_email' => $this->maskEmail($email),
-        ]);
-    }
-
     public function forgotPassword(Request $request): JsonResponse
     {
         if ($missing = $this->loginMissing($request)) {
@@ -176,37 +146,28 @@ class AuthController extends Controller
 
         $email = $this->resetEmailFor($request);
 
+        // الحد بيتحسب حتى لو الحساب مش موجود، عشان الرد يفضل واحد
+        $login = mb_strtolower(trim((string) ($request->input('login') ?? $request->input('email') ?? '')));
+        $limitKey = 'reset-code|'.sha1($email ?? $login);
+        if (RateLimiter::tooManyAttempts($limitKey, self::CODES_PER_HOUR)) {
+            return response()->json(['errors' => ['detail' => [PasswordRules::err('too_many_codes', UiLang::tr($request,
+                'طلبت أكواد كتير. جرّب تاني بعد ساعة.', 'Too many codes requested. Try again in an hour.'))]]], 429);
+        }
+        RateLimiter::hit($limitKey, 3600);
+
         if ($email !== null) {
-            $recentCount = PasswordResetCode::where('email', $email)
-                ->where('created_at', '>=', now()->subHour())
-                ->count();
+            PasswordResetCode::where('email', $email)->delete();
 
-            if ($recentCount < 5) {
-                PasswordResetCode::where('email', $email)->delete();
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-                $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            PasswordResetCode::create([
+                'email' => $email,
+                'code_hash' => Hash::make($code),
+                'expires_at' => now()->addMinutes(10),
+                'attempts' => 0,
+            ]);
 
-                PasswordResetCode::create([
-                    'email' => $email,
-                    'code_hash' => Hash::make($code),
-                    'expires_at' => now()->addMinutes(10),
-                    'attempts' => 0,
-                ]);
-
-                try {
-                    Mail::raw(
-                        "كود استرجاع كلمة المرور الخاص بك في وهدان موتورز هو: {$code}\n\n"
-                        ."الكود صالح لمدة 10 دقائق فقط. إذا لم تطلب استرجاع كلمة المرور، تجاهل هذا الإيميل.\n\n"
-                        ."Your Wahdan Motors password reset code is: {$code} (valid for 10 minutes).",
-                        function ($message) use ($email) {
-                            $message->to($email)
-                                ->subject('كود استرجاع كلمة المرور — وهدان موتورز');
-                        }
-                    );
-                } catch (\Throwable $e) {
-                    Log::error('Password reset mail failed: '.$e->getMessage());
-                }
-            }
+            AccountMail::resetCode($email, $code);
         }
 
         // نفس الرد دايمًا، عشان محدش يعرف مين مسجّل ومين لأ
@@ -316,6 +277,8 @@ class AuthController extends Controller
 
         PasswordResetCode::where('email', $email)->delete();
 
+        AccountMail::passwordChanged($user->email, $user->username);
+
         $this->audit->log($request, 'email_reset', $user, $user->username, objectType: 'user', objectId: $user->id);
 
         // زي فيسبوك: بعد تغيير الباسورد بتدخل على طول، من غير ما تكتبه تاني
@@ -410,9 +373,15 @@ class AuthController extends Controller
 
         $newCode = null;
         if ($passwordChanged) {
-            // مع كل تغيير باسورد بنطلع كود استعادة جديد، بيظهر للمستخدم مرة واحدة
-            [, $rawCode] = RecoveryCodes::issue($user);
-            $newCode = RecoveryCodes::formatCode($rawCode);
+            // اللي عنده كود استعادة بس: القديم بيقف، والجديد بيظهر مرة واحدة
+            if (RecoveryCode::where('user_id', $user->id)->exists()) {
+                [, $rawCode] = RecoveryCodes::issue($user);
+                $newCode = RecoveryCodes::formatCode($rawCode);
+            }
+            AccountMail::passwordChanged($user->email, $user->username);
+        }
+        if ($emailChanged) {
+            AccountMail::emailChanged($before['email'], $user->username);
         }
 
         $this->audit->log($request, 'account_update', $user, $user->username, $before, [
@@ -546,7 +515,9 @@ class AuthController extends Controller
         }
 
         $user->password = $password;
+        $user->remember_token = Str::random(60);
         $user->save();
+        AccountMail::passwordChanged($user->email, $user->username);
         [$newRow, $rawNew] = RecoveryCodes::issue($user);
         $newRow->used_at = now();
         $newRow->save();

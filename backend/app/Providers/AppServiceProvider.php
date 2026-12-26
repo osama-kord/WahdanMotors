@@ -30,12 +30,6 @@ class AppServiceProvider extends ServiceProvider
 
         $byEmailAndIp = fn (Request $request) => strtolower(trim((string) ($request->input('login') ?? $request->input('email', '')))).'|'.$request->ip();
 
-        // البحث عن الحساب في «نسيت كلمة المرور»: يمنع تجربة إيميلات كتير ورا بعض
-        RateLimiter::for('find-account', fn (Request $request) => [
-            Limit::perMinute(10)->by('find-account|'.$request->ip()),
-            Limit::perHour(40)->by('find-account-hour|'.$request->ip()),
-        ]);
-
         RateLimiter::for('forgot-password', fn (Request $request) => Limit::perMinute(5)->by($byEmailAndIp($request)));
         RateLimiter::for('verify-reset-code', fn (Request $request) => Limit::perMinute(10)->by($byEmailAndIp($request)));
         RateLimiter::for('reset-password', fn (Request $request) => Limit::perMinute(5)->by($byEmailAndIp($request)));
