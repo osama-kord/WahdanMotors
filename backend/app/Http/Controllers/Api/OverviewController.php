@@ -10,6 +10,7 @@ use App\Models\RecoveryCode;
 use App\Models\Service;
 use App\Models\SiteContent;
 use App\Models\WorkOrder;
+use App\Support\Permissions;
 use Carbon\Carbon;
 use App\Services\TelegramNotifier;
 use Illuminate\Http\JsonResponse;
@@ -43,13 +44,15 @@ class OverviewController extends Controller
                 'status' => $b->status,
             ])->values();
 
+        // الموظف اللي مالوش الحجوزات ميشوفش أسماء العملاء وتليفوناتهم
+        $bookings = Permissions::has($request->user(), 'bookings');
         $isAdmin = $request->user()->role === 'admin';
 
         return response()->json([
             'today' => $today->toDateString(),
-            'pending_bookings' => Booking::where('status', 'pending')->count(),
-            'today_bookings' => $todayBookings,
-            'tomorrow_bookings' => Booking::whereDate('preferred_date', $today->copy()->addDay())
+            'pending_bookings' => ! $bookings ? 0 : Booking::where('status', 'pending')->count(),
+            'today_bookings' => $bookings ? $todayBookings : [],
+            'tomorrow_bookings' => ! $bookings ? 0 : Booking::whereDate('preferred_date', $today->copy()->addDay())
                 ->where('status', '!=', 'cancelled')->count(),
             // نفس تعريف صفحة الإحصائيات: أي أمر لسه ماتسلّمش ومش ملغي
             'open_work_orders' => WorkOrder::whereNotIn('status', [WorkOrder::STATUS_DELIVERED, WorkOrder::STATUS_CANCELLED])->count(),
@@ -74,7 +77,7 @@ class OverviewController extends Controller
             ['key' => 'whatsapp', 'done' => (bool) $hasWhatsapp],
             ['key' => 'prices', 'done' => $this->pricesReviewed()],
             ['key' => 'gallery', 'done' => $photos >= self::GALLERY_TARGET, 'count' => $photos, 'target' => self::GALLERY_TARGET],
-            ['key' => 'spotlight', 'done' => (bool) SiteContent::getSolo()->spotlight_image],
+            ['key' => 'spotlight', 'done' => ! empty(SiteContent::getSolo()->images['spotlight'])],
         ];
     }
 

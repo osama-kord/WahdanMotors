@@ -449,7 +449,7 @@ class WorkshopFoundationTest extends TestCase
             ->assertJsonPath('content.brands', [])
             ->assertJsonPath('content.faqs', [])
             ->assertJsonPath('content.reviews_url', '')
-            ->assertJsonPath('content.spotlight_image', null);
+            ->assertJsonPath('content.images.spotlight', null);
 
         $patch = fn (array $body) => $this->actingAs($admin)->patchJson('/api/admin/site-content/', $body);
 
@@ -485,18 +485,18 @@ class WorkshopFoundationTest extends TestCase
             ->assertJsonPath('content.reviews_url', 'https://www.google.com.eg/maps/place/x');
 
         // صورة قسم الفحص: المدير بس، وبتترفع وتتمسح
-        $this->actingAs($staff)->post('/api/admin/site-content/spotlight-image/',
+        $this->actingAs($staff)->post('/api/admin/site-images/spotlight/',
             ['image' => UploadedFile::fake()->image('x.jpg')], ['Accept' => 'application/json'])->assertStatus(403);
-        $this->actingAs($admin)->post('/api/admin/site-content/spotlight-image/',
+        $this->actingAs($admin)->post('/api/admin/site-images/spotlight/',
             ['image' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertStatus(400);
-        $res = $this->actingAs($admin)->post('/api/admin/site-content/spotlight-image/',
+        $res = $this->actingAs($admin)->post('/api/admin/site-images/spotlight/',
             ['image' => UploadedFile::fake()->image('inside.jpg', 800, 600)], ['Accept' => 'application/json'])->assertOk();
-        $path = substr($res->json('spotlight_image'), strlen('/uploads/'));
+        $path = substr($res->json('images.spotlight'), strlen('/uploads/'));
         Storage::disk('uploads')->assertExists($path);
-        $this->getJson('/api/site-info/')->assertJsonPath('content.spotlight_image', '/uploads/'.$path);
+        $this->getJson('/api/site-info/')->assertJsonPath('content.images.spotlight', '/uploads/'.$path);
 
-        $this->actingAs($admin)->deleteJson('/api/admin/site-content/spotlight-image/')
-            ->assertOk()->assertJsonPath('spotlight_image', null);
+        $this->actingAs($admin)->deleteJson('/api/admin/site-images/spotlight/')
+            ->assertOk()->assertJsonPath('images.spotlight', null);
         Storage::disk('uploads')->assertMissing($path);
     }
 

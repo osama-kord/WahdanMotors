@@ -25,8 +25,13 @@ Open http://127.0.0.1:5173 — Vite proxies `/api` and `/uploads` to Laravel.
 Admin login (seeded): username `admin`, role `admin`. The first `db:seed` takes the
 password from `ADMIN_INITIAL_PASSWORD` in `.env`; if that is empty it generates a random
 one and prints it once in the terminal — save it, then change it from the account page.
-Self-registered users get role `staff` (bookings/customers/reminders/favorites only;
-services/gallery/locations are admin-only). Re-seeding never resets the admin password.
+Re-seeding never resets the admin password.
+
+More users are added from the dashboard → المستخدمين. An `admin` can do everything; a
+`staff` user only opens the sections picked for them. `app/Support/Permissions.php` maps every
+`/api/admin/` path to a section, and a path missing from it is admin-only. The first admin is
+the site owner (`users.is_owner`): nobody else can edit, disable or delete that account.
+Changing a password signs that user out on every other device (`KeepSessionValid`).
 
 Forgot password (`/forgot-password`): enter the account email → receive a 6-digit
 code by email (valid 10 minutes, hashed at rest, limited attempts) → verify →

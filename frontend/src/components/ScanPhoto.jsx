@@ -2,13 +2,13 @@ import Reveal from './Reveal'
 import scan from '../assets/center/scan-side-960.webp'
 import scanSmall from '../assets/center/scan-side-640.webp'
 
-// وهدان بجهاز كشف الأعطال. الصورة أبيض وأسود والجهاز بس هو اللي ملوّن.
-export default function ScanPhoto({ isAr }) {
+// src: الصورة المرفوعة من «صور الموقع». من غيرها: وهدان بجهاز كشف الأعطال، أبيض وأسود والجهاز بس ملوّن.
+export default function ScanPhoto({ src, isAr }) {
   return (
     <Reveal>
-      <img src={scan} srcSet={`${scanSmall} 640w, ${scan} 960w`} sizes="(min-width: 1152px) 532px, (min-width: 768px) 50vw, 100vw"
+      <img src={src || scan} srcSet={src ? undefined : `${scanSmall} 640w, ${scan} 960w`} sizes="(min-width: 1152px) 532px, (min-width: 768px) 50vw, 100vw"
         width="960" height="720" loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-xl object-cover"
-        alt={isAr ? 'وهدان بيفحص عربية بجهاز كشف الأعطال' : 'Wahdan checking a car with a diagnostic scanner'} />
+        alt={isAr ? 'فحص عربية بجهاز كشف الأعطال في وهدان موتورز' : 'Checking a car with a diagnostic scanner at Wahdan Motors'} />
     </Reveal>
   )
 }

@@ -17,6 +17,7 @@ use App\Models\SupplierReturn;
 use App\Models\WorkOrder;
 use App\Services\AuditLogger;
 use App\Support\Money;
+use App\Support\Permissions;
 use App\Support\UiLang;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -44,9 +45,9 @@ class AccountingController extends Controller
         return response()->json(['detail' => UiLang::tr($request, $ar, $en)], $status);
     }
 
-    private function isAdmin(Request $request): bool
+    private function canSeeMoney(Request $request): bool
     {
-        return $request->user()?->role === 'admin';
+        return Permissions::has($request->user(), 'accounting');
     }
 
     private function adminOnly(): JsonResponse
@@ -113,7 +114,7 @@ class AccountingController extends Controller
 
     public function categoriesStore(Request $request): JsonResponse
     {
-        if (! $this->isAdmin($request)) {
+        if (! $this->canSeeMoney($request)) {
             return $this->adminOnly();
         }
         if ($errors = $this->categoryErrors($request, null)) {
@@ -248,7 +249,7 @@ class AccountingController extends Controller
 
     public function expensesIndex(Request $request): JsonResponse
     {
-        if (! $this->isAdmin($request)) {
+        if (! $this->canSeeMoney($request)) {
             return $this->adminOnly();
         }
         $qs = Expense::with(['category', 'workOrder'])->orderByDesc('date')->orderByDesc('id');
@@ -956,7 +957,7 @@ class AccountingController extends Controller
 
     public function workOrderProfit(Request $request, int $workOrder): JsonResponse
     {
-        if (! $this->isAdmin($request)) {
+        if (! $this->canSeeMoney($request)) {
             return $this->adminOnly();
         }
         $wo = self::woQuery()->findOrFail($workOrder);

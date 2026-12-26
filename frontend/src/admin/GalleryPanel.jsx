@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorMessage } from '../utils/apiErrors'
 import api from '../api/client'
 import { appendImage } from '../utils/imageUpload'
+import { DEFAULT_TITLE, uploadGalleryPhotos } from '../utils/galleryUpload'
 import { showToast } from '../components/Toast'
 import { askConfirm } from '../components/ActionSheet'
 import Drawer, { Field } from '../components/Drawer'
@@ -27,6 +28,8 @@ export default function GalleryPanel() {
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [imagePreview, setImagePreview] = useState(null)
+  const [photos, setPhotos] = useState([]) // في الإضافة: كذا صورة مرة واحدة [{file, url}]
+  const [progress, setProgress] = useState('')
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -56,6 +59,45 @@ export default function GalleryPanel() {
     reader.readAsDataURL(file)
   }
 
+  // الإضافة: كل اختيار بيزوّد على اللي قبله
+  const addPhotos = (e) => {
+    const files = [...(e.target.files || [])]
+    e.target.value = ''
+    setPhotos((list) => [...list, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))])
+    setFormError('')
+  }
+  const dropPhotos = (gone) => {
+    gone.forEach((p) => URL.revokeObjectURL(p.url))
+    setPhotos((list) => list.filter((p) => !gone.includes(p)))
+  }
+  const closeForm = () => {
+    dropPhotos(photos)
+    setShowForm(false)
+  }
+
+  const submitPhotos = async () => {
+    if (!photos.length) {
+      setFormError(t('gallery.imageRequired'))
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    const { added, failed, error } = await uploadGalleryPhotos(photos.map((p) => p.file), {
+      titleAr: form.title_ar, titleEn: form.title_en, isActive: form.is_active,
+      onProgress: (n, all) => setProgress(`${n} / ${all}`),
+    })
+    setSaving(false)
+    setProgress('')
+    if (added.length) {
+      showToast(isAr ? `اتضاف للمعرض: ${added.length}` : `Added to the gallery: ${added.length}`)
+      load()
+    }
+    // اللي فشل بس بيفضل في الفورم عشان يتجرّب تاني من غير ما الباقي يتكرر
+    dropPhotos(photos.filter((p) => !failed.includes(p.file)))
+    if (failed.length) setFormError(`${isAr ? `صور متضافتش: ${failed.length}` : `Not added: ${failed.length}`}. ${apiErrorMessage(error, t('gallery.saveError'))}`)
+    else setShowForm(false)
+  }
+
   const openAdd = () => {
     setForm(emptyForm)
     setEditingId(null)
@@ -82,6 +124,10 @@ export default function GalleryPanel() {
 
   const submit = async (e) => {
     e.preventDefault()
+    if (!editingId && form.kind === 'photo') {
+      submitPhotos()
+      return
+    }
     if (!form.title_ar.trim()) {
       setFormError(t('gallery.required'))
       return
@@ -161,15 +207,15 @@ export default function GalleryPanel() {
 
       <Drawer
         open={showForm}
-        onClose={() => setShowForm(false)}
+        onClose={closeForm}
         title={editingId ? t('gallery.editTitle') : t('gallery.addTitle')}
         onSubmit={submit}
         footer={
           <>
             <button type="submit" disabled={saving} className={drawerBtn.primary}>
-              {saving ? t('gallery.saving') : t('gallery.save')}
+              {saving ? <>{t('gallery.saving')} <bdi dir="ltr">{progress}</bdi></> : t('gallery.save')}
             </button>
-            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>
+            <button type="button" onClick={closeForm} className={drawerBtn.secondary}>
               {t('gallery.cancel')}
             </button>
           </>
@@ -189,13 +235,44 @@ export default function GalleryPanel() {
               <option value="video">{t('gallery.video')}</option>
             </select>
           </Field>
-          <Field label={t('gallery.titleAr')}>
+          <Field label={t('gallery.titleAr')} hint={!editingId && form.kind === 'photo' ? (isAr ? `بيتكتب على كل الصور. لو سيبته فاضي: «${DEFAULT_TITLE.ar}»` : `Used for every photo. If empty: “${DEFAULT_TITLE.ar}”`) : undefined}>
             <input className={fieldClass} value={form.title_ar} onChange={set('title_ar')} />
           </Field>
           <Field label={t('gallery.titleEn')}>
             <input className={fieldClass} dir="ltr" value={form.title_en} onChange={set('title_en')} />
           </Field>
-          {form.kind === 'photo' ? (
+          {form.kind === 'photo' && !editingId ? (
+            <div className="sm:col-span-2">
+              <Field label={isAr ? 'الصور' : 'Photos'} hint={isAr ? 'تقدر تختار أكتر من صورة مرة واحدة' : 'You can pick several photos at once'}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={saving}
+                  onChange={addPhotos}
+                  className="block w-full rounded-lg border border-dashed border-slate-300 p-3 text-sm text-slate-600 file:me-3 file:rounded-md file:border-0 file:bg-plate-700 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white dark:border-slate-700 dark:text-slate-300"
+                />
+              </Field>
+              {photos.length > 0 && (
+                <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {photos.map((p, i) => (
+                    <li key={p.url} className="relative">
+                      <img src={p.url} alt={isAr ? `صورة ${i + 1}` : `Photo ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" />
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => dropPhotos([p])}
+                        aria-label={isAr ? `شيل صورة ${i + 1}` : `Remove photo ${i + 1}`}
+                        className="absolute end-1 top-1 grid h-9 w-9 place-items-center rounded-full bg-slate-950/75 text-lg leading-none text-white hover:bg-slate-950"
+                      >
+                        <span aria-hidden="true">×</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : form.kind === 'photo' ? (
             <Field label={t('gallery.uploadImage')} hint={isAr ? 'أي صورة: هتتحول WebP وتتصغر تلقائيًا قبل الرفع' : 'Any photo: converted to WebP and resized before upload'} className="sm:col-span-2">
               <input
                 type="file"

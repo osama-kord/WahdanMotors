@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { money } from '../utils/money'
 import { DAY_AR, DAY_EN, FOUNDED_YEAR, SLOGAN, cairoNow, daysBetween, loadSiteInfo, openStatus, openingHoursLines, pick, pickItem } from '../utils/siteInfo'
 import { formatClock, formatDayMonth } from '../utils/dates'
+import { HIDDEN, useSiteImages } from '../utils/siteImages'
 import { DEFAULT_WA_MESSAGE, waLink } from '../utils/whatsapp'
 import { Bidi, Ltr } from '../utils/bidi'
 import { Link } from 'react-router-dom'
@@ -113,6 +114,7 @@ export default function Home() {
     api.get('/services/').then((res) => setServices(res.data)).catch(() => {})
   }, [])
 
+  const images = useSiteImages()
   const content = site?.content || {}
   const waHref = waLink(site?.whatsapp, DEFAULT_WA_MESSAGE)
   const phone = site?.phone || ''
@@ -313,18 +315,8 @@ export default function Home() {
       {/* ── Diagnostics spotlight ── */}
       {spotlightTitle && (
         <section className="mx-auto max-w-6xl px-4 py-20 lg:py-24">
-          <div className="grid items-center gap-10 md:grid-cols-2 md:gap-14">
-            {/* الصورة المرفوعة من لوحة التحكم ليها الأولوية */}
-            {content.spotlight_image ? (
-              <Reveal className="overflow-hidden rounded-xl">
-                <img
-                  src={content.spotlight_image}
-                  alt={spotlightTitle}
-                  loading="lazy"
-                  className="aspect-[4/3] w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-                />
-              </Reveal>
-            ) : <ScanPhoto isAr={isAr} />}
+          <div className={`grid items-center gap-10 md:gap-14 ${images.spotlight === HIDDEN ? '' : 'md:grid-cols-2'}`}>
+            {images.spotlight !== HIDDEN && <ScanPhoto src={images.spotlight} isAr={isAr} />}
             <Reveal delay={120}>
               <h2 className="text-3xl font-extrabold leading-tight text-slate-950 dark:text-white">{spotlightTitle}</h2>
               <p className="mt-4 leading-relaxed text-slate-600 dark:text-slate-300">{pick(content, 'spotlight_text', isAr)}</p>

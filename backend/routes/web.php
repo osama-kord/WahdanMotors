@@ -24,9 +24,11 @@ use App\Http\Controllers\Api\PartController;
 use App\Http\Controllers\Api\QuotationController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\SiteContentController;
+use App\Http\Controllers\Api\SiteImageController;
 use App\Http\Controllers\Api\SiteInfoController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\TechnicianController;
+use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VehicleController;
 use App\Http\Controllers\Api\WarrantyController;
 use App\Http\Controllers\Api\WhatsAppController;
@@ -79,6 +81,10 @@ Route::prefix('api')->group(function () {
         Route::patch('favorites/{favorite}/', [FavoriteController::class, 'update']);
         Route::delete('favorites/{favorite}/', [FavoriteController::class, 'destroy']);
 
+    });
+
+    // ── لوحة التحكم: مين يوصل لإيه متحدد في App\Support\Permissions (واللي مش مذكور هناك للمدير بس) ──
+    Route::middleware('permission')->group(function () {
         Route::get('admin/bookings/', [BookingController::class, 'adminIndex']);
         Route::get('admin/bookings/sources/', [BookingController::class, 'sources']);
         Route::get('admin/bookings/{booking}/', [BookingController::class, 'show']);
@@ -209,10 +215,12 @@ Route::prefix('api')->group(function () {
         Route::get('admin/work-orders/{workOrder}/warranty/', [WarrantyController::class, 'workOrderWarranty']);
         Route::post('admin/work-orders/{workOrder}/link-origin/', [WarrantyController::class, 'linkOrigin']);
         Route::post('admin/work-orders/{workOrder}/warranty-claims/', [WarrantyController::class, 'claimStore']);
-    });
 
-    // ── Admin only (superuser equivalent) ───────────────────
-    Route::middleware('admin')->group(function () {
+        Route::get('admin/users/', [UserController::class, 'index']);
+        Route::post('admin/users/', [UserController::class, 'store']);
+        Route::patch('admin/users/{user}/', [UserController::class, 'update']);
+        Route::delete('admin/users/{user}/', [UserController::class, 'destroy']);
+
         // الحذف النهائي للأدمن بس: الحجوزات الوهمية وأوامر الشغل الفاضية اللي اتعملت بالغلط
         Route::delete('admin/bookings/{booking}/', [BookingController::class, 'destroy']);
         Route::delete('admin/work-orders/{workOrder}/', [WorkOrderController::class, 'destroy']);
@@ -257,9 +265,10 @@ Route::prefix('api')->group(function () {
 
         Route::get('admin/site-content/', [SiteContentController::class, 'show']);
         Route::patch('admin/site-content/', [SiteContentController::class, 'update']);
-        Route::post('admin/site-content/spotlight-image/', [SiteContentController::class, 'uploadSpotlightImage']);
         Route::post('admin/site-content/oil-image/', [SiteContentController::class, 'uploadOilImage']);
-        Route::delete('admin/site-content/spotlight-image/', [SiteContentController::class, 'deleteSpotlightImage']);
+        Route::post('admin/site-images/{slot}/', [SiteImageController::class, 'store']);
+        Route::delete('admin/site-images/{slot}/', [SiteImageController::class, 'reset']);
+        Route::post('admin/site-images/{slot}/hide/', [SiteImageController::class, 'hide']);
         Route::get('admin/audit-log/', [AuditLogController::class, 'index']);
         Route::get('admin/workshop/settings/', [WorkshopSettingsController::class, 'show']);
         Route::patch('admin/workshop/settings/', [WorkshopSettingsController::class, 'update']);

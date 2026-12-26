@@ -299,11 +299,11 @@ class AddonsTest extends TestCase
         $this->assertSame(18, $part->fresh()->stock_qty);
         $this->actingAs($this->admin)->getJson("/api/admin/suppliers/{$sup['id']}/")->assertJsonPath('balance', '360.00');
 
-        // مصروفات: الموظف يسجل، والمدير يقرا
+        // مصروفات: الموظف اللي مالوش صلاحية الحسابات ميقراش
         $cat = $this->actingAs($this->admin)->postJson('/api/admin/expense-categories/', ['name' => 'كهرباء'])->assertCreated()->json();
         $this->actingAs($this->admin)->postJson('/api/admin/expense-categories/', ['name' => 'كهرباء'])->assertStatus(400);
-        $this->actingAs($this->staff)->postJson('/api/admin/expenses/', ['category' => $cat['id'], 'amount' => 0])->assertStatus(400);
-        $this->actingAs($this->staff)->postJson('/api/admin/expenses/', ['category' => $cat['id'], 'amount' => 120])->assertCreated();
+        $this->actingAs($this->admin)->postJson('/api/admin/expenses/', ['category' => $cat['id'], 'amount' => 0])->assertStatus(400);
+        $this->actingAs($this->admin)->postJson('/api/admin/expenses/', ['category' => $cat['id'], 'amount' => 120])->assertCreated();
         $this->actingAs($this->staff)->getJson('/api/admin/expenses/')->assertStatus(403);
         $this->actingAs($this->admin)->deleteJson("/api/admin/expense-categories/{$cat['id']}/")->assertStatus(400);
 
@@ -325,7 +325,7 @@ class AddonsTest extends TestCase
         $this->actingAs($this->staff)->postJson("/api/admin/work-orders/{$wo->id}/items/", ['description' => 'أجرة', 'unit_price' => 200])->assertCreated();
         $this->actingAs($this->staff)->postJson("/api/admin/work-orders/{$wo->id}/parts/", ['part' => $part->id, 'quantity' => 2])->assertCreated();
         $cat = $this->actingAs($this->admin)->postJson('/api/admin/expense-categories/', ['name' => 'نقل'])->json();
-        $this->actingAs($this->staff)->postJson('/api/admin/expenses/', ['category' => $cat['id'], 'amount' => 30, 'work_order' => $wo->id])->assertCreated();
+        $this->actingAs($this->admin)->postJson('/api/admin/expenses/', ['category' => $cat['id'], 'amount' => 30, 'work_order' => $wo->id])->assertCreated();
         $this->actingAs($this->admin)->getJson("/api/admin/work-orders/{$wo->id}/profit/")
             ->assertOk()->assertJsonPath('revenue', '360.00')->assertJsonPath('parts_cost', '100.00')
             ->assertJsonPath('linked_expenses', '30.00')->assertJsonPath('net_profit', '230.00');

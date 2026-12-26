@@ -27,6 +27,15 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'permissions' => 'array',
+            'is_active' => 'boolean',
+            'is_owner' => 'boolean',
         ];
+    }
+
+    /** الحساب موقوف؟ (قبل تشغيل الـ migration العمود مش موجود، فالحساب شغال) */
+    public function isDisabled(): bool
+    {
+        return $this->is_active === false;
     }
 }

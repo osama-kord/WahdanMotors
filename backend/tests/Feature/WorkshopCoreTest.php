@@ -505,9 +505,10 @@ class WorkshopCoreTest extends TestCase
             'unit_price' => '700.00',
         ]);
 
+        $this->actingAs($staff)->getJson('/api/admin/workshop/stats/?days=30')->assertStatus(403);
+        $staff->forceFill(['permissions' => ['reports']])->save();
         $this->actingAs($staff)->getJson('/api/admin/workshop/stats/?days=30')
             ->assertOk()
-            ->assertJsonMissingPath('revenue')
             // «مفتوح» في الأصل = كل حاجة عدا المسلّم والملغي، فـ done لسه مفتوح
             ->assertJsonPath('open_work_orders', 1);
 

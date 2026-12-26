@@ -1,8 +1,9 @@
 <?php
 
 use App\Http\Middleware\AddonGate;
-use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureStaff;
+use App\Http\Middleware\KeepSessionValid;
 use App\Http\Middleware\ParseMultipartPatch;
 use App\Http\Middleware\SyncCsrfTokenHeader;
 use Illuminate\Foundation\Application;
@@ -22,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'admin' => EnsureAdmin::class,
+            'permission' => EnsurePermission::class,
             'staff' => EnsureStaff::class,
         ]);
 
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ParseMultipartPatch::class,
         ]);
         $middleware->web(append: [
+            KeepSessionValid::class,
             AddonGate::class,
         ]);
     })

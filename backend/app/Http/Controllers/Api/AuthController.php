@@ -7,7 +7,9 @@ use App\Models\PasswordResetCode;
 use App\Models\RecoveryCode;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\AccountRules;
 use App\Support\PasswordRules;
+use App\Support\Permissions;
 use App\Support\RecoveryCodes;
 use App\Support\UiLang;
 use Illuminate\Http\JsonResponse;
@@ -17,8 +19,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -44,6 +44,10 @@ class AuthController extends Controller
             || ! Hash::check($password, $user->password)
             || ! in_array($user->role, ['admin', 'staff'], true)) {
             return response()->json(['detail' => 'بيانات الدخول غير صحيحة'], 400);
+        }
+        if ($user->isDisabled()) {
+            return response()->json(['detail' => UiLang::tr($request,
+                'الحساب ده موقوف. كلّم مدير الموقع.', 'This account is disabled. Contact the site admin.')], 400);
         }
 
         Auth::login($user);
@@ -76,6 +80,7 @@ class AuthController extends Controller
         return response()->json([
             'username' => $user->username,
             'role' => $user->role,
+            'permissions' => Permissions::of($user),
         ]);
     }
 
@@ -106,7 +111,7 @@ class AuthController extends Controller
         $user = User::whereRaw('LOWER(email) = ?', [$lower])->first()
             ?? User::whereRaw('LOWER(username) = ?', [$lower])->first();
 
-        if (! $user || ! in_array($user->role, ['admin', 'staff'], true) || ! $user->email) {
+        if (! $user || ! in_array($user->role, ['admin', 'staff'], true) || $user->isDisabled() || ! $user->email) {
             return null;
         }
 
@@ -311,12 +316,6 @@ class AuthController extends Controller
 
         PasswordResetCode::where('email', $email)->delete();
 
-        if (config('session.driver') === 'database' && Schema::hasTable('sessions')) {
-            \Illuminate\Support\Facades\DB::table('sessions')
-                ->where('user_id', $user->id)
-                ->delete();
-        }
-
         $this->audit->log($request, 'email_reset', $user, $user->username, objectType: 'user', objectId: $user->id);
 
         // زي فيسبوك: بعد تغيير الباسورد بتدخل على طول، من غير ما تكتبه تاني
@@ -367,14 +366,14 @@ class AuthController extends Controller
         }
 
         if ($usernameChanged) {
-            $found = $this->usernameErrors($user, $newUsername);
+            $found = AccountRules::usernameErrors($newUsername, $user->id);
             if ($found) {
                 $errors['username'] = $found;
             }
         }
 
         if ($emailChanged) {
-            $found = $this->emailErrors($user, $newEmail);
+            $found = AccountRules::emailErrors($newEmail, $user->id);
             if ($found) {
                 $errors['email'] = $found;
             }
@@ -402,15 +401,15 @@ class AuthController extends Controller
             $changed[] = 'email';
         }
         if ($passwordChanged) {
+            // الأجهزة التانية بتخرج مع أول طلب، والجهاز ده بيفضل داخل (KeepSessionValid)
             $user->password = $newPassword;
+            $user->remember_token = Str::random(60);
             $changed[] = 'password';
         }
         $user->save();
 
         $newCode = null;
         if ($passwordChanged) {
-            // من غير السطر ده الجلسة الحالية هتتقفل بعد تغيير الباسورد
-            $request->session()->put('password_hash_web', $user->password);
             // مع كل تغيير باسورد بنطلع كود استعادة جديد، بيظهر للمستخدم مرة واحدة
             [, $rawCode] = RecoveryCodes::issue($user);
             $newCode = RecoveryCodes::formatCode($rawCode);
@@ -428,47 +427,6 @@ class AuthController extends Controller
             'changed' => $changed,
             'recovery_code' => $newCode,
         ]);
-    }
-
-    /** @return array<int, array{code: string, message: string}> */
-    private function emailErrors(User $user, string $email): array
-    {
-        if ($email === '') {
-            return [PasswordRules::err('email_required')];
-        }
-        if (mb_strlen($email) > 255 || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return [PasswordRules::err('email_invalid')];
-        }
-        $taken = User::whereRaw('LOWER(email) = ?', [$email])
-            ->where('id', '!=', $user->id)
-            ->exists();
-        if ($taken) {
-            return [PasswordRules::err('email_taken')];
-        }
-
-        return [];
-    }
-
-    /** @return array<int, array{code: string, message: string}> */
-    private function usernameErrors(User $user, string $username): array
-    {
-        if ($username === '') {
-            return [PasswordRules::err('username_required')];
-        }
-        if (mb_strlen($username) > 150) {
-            return [PasswordRules::err('username_too_long')];
-        }
-        if (! preg_match('/^[\w.@+-]+$/u', $username)) {
-            return [PasswordRules::err('username_invalid')];
-        }
-        $taken = User::whereRaw('LOWER(username) = ?', [mb_strtolower($username)])
-            ->where('id', '!=', $user->id)
-            ->exists();
-        if ($taken) {
-            return [PasswordRules::err('username_taken')];
-        }
-
-        return [];
     }
 
     public function recoveryStatus(Request $request): JsonResponse
@@ -535,6 +493,9 @@ class AuthController extends Controller
             ? User::whereRaw('LOWER(username) = ?', [mb_strtolower($username)])
                 ->whereIn('role', ['admin', 'staff'])->first()
             : null;
+        if ($user?->isDisabled()) {
+            $user = null;
+        }
         $row = $user ? RecoveryCode::where('user_id', $user->id)->first() : null;
 
         if ($row === null) {
