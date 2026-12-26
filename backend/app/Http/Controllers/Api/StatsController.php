@@ -47,11 +47,7 @@ class StatsController extends Controller
             ])->values(),
         ];
 
-        if ($request->user()?->role === 'admin' || $request->user()?->is_admin) {
-            $data = array_merge($data, $this->analytics($request));
-        }
-
-        return response()->json($data);
+        return response()->json(array_merge($data, $this->analytics($request)));
     }
 
     private function analytics(Request $request): array

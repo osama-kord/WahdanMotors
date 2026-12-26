@@ -26,6 +26,8 @@ import AccountingPanel from './AccountingPanel'
 import WarrantyPanel from './WarrantyPanel'
 import SettingsPanel from './SettingsPanel'
 import SiteContentPanel from './SiteContentPanel'
+import PhotosPanel from './PhotosPanel'
+import UsersPanel from './UsersPanel'
 import AccountPanel from './AccountPanel'
 import { AddonsContext, OFF } from './addons'
 import { useBackClose } from '../utils/backStack'
@@ -143,7 +145,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
   const isAr = i18n.language === 'ar'
   const [auth, setAuth] = useState('checking')
   const [openOrderId, setOpenOrderId] = useState(null)
-  const [role, setRole] = useState('staff')
+  const [me, setMe] = useState({ role: 'staff', permissions: [] })
   const [addons, setAddons] = useState(OFF)
   const [catalog, setCatalog] = useState([])
   const [overview, setOverview] = useState(null)
@@ -199,12 +201,26 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
     api
       .get('/auth/me/')
       .then((res) => {
-        setRole(res.data.role || 'staff')
+        setMe(res.data)
         setAuth('in')
         reloadAddons()
       })
       .catch(() => setAuth('out'))
   }, [])
+
+  // السيرفر رفض طلب: لو الجلسة خلصت نرجع لشاشة الدخول، ولو الصلاحيات اتغيرت القايمة تتحدّث
+  useEffect(() => {
+    if (auth !== 'in') return undefined
+    const check = () =>
+      api.get('/auth/me/').then((res) => setMe(res.data)).catch((err) => {
+        if (err?.response?.status !== 401) return
+        setMenuOpen(false)
+        setAuth('out')
+        window.dispatchEvent(new Event('auth-change'))
+      })
+    window.addEventListener('admin-forbidden', check)
+    return () => window.removeEventListener('admin-forbidden', check)
+  }, [auth])
 
   const loadOverview = useCallback(() => {
     api
@@ -260,58 +276,46 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         onLogin={() => {
           api
             .get('/auth/me/')
-            .then((res) => setRole(res.data.role || 'staff'))
+            .then((res) => {
+              setMe(res.data)
+              reloadAddons()
+              setAuth('in')
+            })
             .catch(() => {})
-          reloadAddons()
-          setAuth('in')
         }}
       />
     )
 
-  const isAdmin = role === 'admin'
+  const isAdmin = me.role === 'admin'
+  const can = (key) => isAdmin || me.permissions?.includes(key)
+  // [التاب، الصلاحية اللي بتفتحه]. null = لأي حد، 'admin' = للمدير بس. السيرفر بيطبّق نفس الكلام (Permissions.php)
   const allTabs = [
-    ...(isAdmin ? [{ key: 'summary', label: t('admin.tabSummary') }, { key: 'campaigns', label: t('admin.tabCampaigns') }, { key: 'stats', label: t('admin.tabStats') }] : []),
-    { key: 'workOrders', label: t('admin.tabWorkOrders') },
-    { key: 'inspections', label: t('admin.tabInspections') },
-    { key: 'technicians', label: t('admin.tabTechnicians') },
-    { key: 'quotations', label: t('admin.tabQuotations') },
-    { key: 'warranty', label: t('admin.tabWarranty') },
-    { key: 'bookings', label: t('admin.tabBookings') },
-    { key: 'customers', label: t('admin.tabCustomers') },
-    { key: 'parts', label: t('admin.tabParts') },
-    { key: 'invoices', label: t('admin.tabInvoices') },
-    { key: 'reminders', label: t('admin.tabReminders') },
-    { key: 'account', label: t('admin.tabAccount') },
-    ...(isAdmin
-      ? [
-          { key: 'accounting', label: t('admin.tabAccounting') },
-          { key: 'location', label: t('admin.tabLocation') },
-          { key: 'hours', label: t('admin.tabHours') },
-          { key: 'services', label: t('admin.tabServices') },
-          { key: 'offers', label: t('admin.tabOffers') },
-          { key: 'gallery', label: t('admin.tabGallery') },
-          { key: 'content', label: t('admin.tabContent') },
-          { key: 'settings', label: t('admin.tabSettings') },
-          { key: 'audit', label: t('admin.tabAudit') },
-        ]
-      : []),
+    ['summary', 'reports'], ['campaigns', 'reports'], ['stats', 'reports'], ['audit', 'audit'],
+    ['workOrders', 'workOrders'], ['inspections', 'inspections'], ['technicians', 'technicians'],
+    ['quotations', 'quotations'], ['warranty', 'warranty'], ['bookings', 'bookings'], ['customers', 'customers'],
+    ['parts', 'parts'], ['invoices', 'invoices'], ['reminders', 'reminders'], ['accounting', 'accounting'],
+    ['photos', 'website'], ['location', 'website'], ['hours', 'website'], ['services', 'website'],
+    ['offers', 'website'], ['gallery', 'website'], ['content', 'website'],
+    ['account', null], ['users', 'admin'], ['settings', 'admin'],
   ]
+    .filter(([, need]) => need === null || (need === 'admin' ? isAdmin : can(need)))
+    .map(([key]) => ({ key, label: t(`admin.tab${key[0].toUpperCase()}${key.slice(1)}`) }))
 
   const addonTab = { campaigns: 'campaigns', inspections: 'inspections', technicians: 'technicians', quotations: 'quotations', warranty: 'warranty', accounting: 'accounting', stats: 'stats', audit: 'audit' }
   const tabs = allTabs.filter((tb) => !addonTab[tb.key] || addons[addonTab[tb.key]])
   const byKey = Object.fromEntries(tabs.map((tb) => [tb.key, tb]))
-  // ?tab=home القديم (أو أي تاب مقفول) بيفتح الحجوزات
-  const tab = byKey[tabRaw] ? tabRaw : 'bookings'
   const groups = [
     { label: isAr ? 'التشغيل' : 'Operations', keys: ['bookings', 'workOrders', 'inspections', 'technicians', 'quotations', 'warranty', 'reminders'] },
     { label: isAr ? 'العملاء والعربيات' : 'Customers & cars', keys: ['customers'] },
     { label: isAr ? 'التقارير' : 'Reports', keys: ['summary', 'stats', 'audit'] },
     { label: isAr ? 'المخزون والفلوس' : 'Stock & money', keys: ['campaigns', 'parts', 'invoices', 'accounting'] },
-    { label: isAr ? 'الموقع' : 'Website', keys: ['location', 'hours', 'services', 'offers', 'gallery', 'content'] },
-    { label: isAr ? 'الإدارة' : 'Admin', keys: ['account', 'settings'] },
+    { label: isAr ? 'الموقع' : 'Website', keys: ['photos', 'location', 'hours', 'services', 'offers', 'gallery', 'content'] },
+    { label: isAr ? 'الإدارة' : 'Admin', keys: ['account', 'users', 'settings'] },
   ]
     .map((g) => ({ ...g, items: g.keys.map((k) => byKey[k]).filter(Boolean) }))
     .filter((g) => g.items.length > 0)
+  // ?tab=home القديم (أو أي تاب مقفول) بيفتح أول قسم مسموح: الحجوزات لو موجودة
+  const tab = byKey[tabRaw] ? tabRaw : groups[0].items[0].key
   const toggleLang = () => {
     const next = isAr ? 'en' : 'ar'
     i18n.changeLanguage(next)
@@ -461,19 +465,19 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
         <h1 className="min-w-0 text-2xl font-extrabold text-slate-950 sm:text-3xl dark:text-white">{t(`admin.title_${tab}`)}</h1>
       )}
 
-      {tab === 'campaigns' && isAdmin && <CampaignsPanel />}
+      {tab === 'campaigns' && <CampaignsPanel />}
       {tab === 'stats' && <StatsPanel />}
-      {tab === 'summary' && isAdmin && (
+      {tab === 'summary' && (
         <SummaryPanel
           onNavigate={navigate}
-          onOpenAudit={addons.audit ? (range) => { setAuditRange(range); setTab('audit') } : null}
+          onOpenAudit={byKey.audit ? (range) => { setAuditRange(range); setTab('audit') } : null}
         />
       )}
       {tab === 'audit' && <AuditPanel key={`${auditRange.from}-${auditRange.to}`} initialFrom={auditRange.from} initialTo={auditRange.to} />}
       {tab === 'workOrders' && <WorkOrdersPanel openId={openOrderId} isAdmin={isAdmin} />}
       {tab === 'technicians' && addons.technicians && <TechniciansPanel isAdmin={isAdmin} />}
       {tab === 'warranty' && addons.warranty && <WarrantyPanel isAdmin={isAdmin} />}
-      {tab === 'accounting' && addons.accounting && isAdmin && <AccountingPanel />}
+      {tab === 'accounting' && addons.accounting && <AccountingPanel />}
       {tab === 'parts' && <PartsPanel />}
       {tab === 'invoices' && <InvoicesPanel />}
       {tab === 'inspections' && addons.inspections && (
@@ -510,7 +514,9 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       {tab === 'services' && <ServicesPanel />}
       {tab === 'offers' && <OffersPanel />}
       {tab === 'gallery' && <GalleryPanel />}
-      {tab === 'content' && <SiteContentPanel />}
+      {tab === 'photos' && <PhotosPanel onNavigate={navigate} />}
+      {tab === 'users' && <UsersPanel onNavigate={navigate} />}
+      {tab === 'content' && <SiteContentPanel onNavigate={navigate} />}
       {tab === 'settings' && <SettingsPanel section="general" />}
       {tab === 'account' && <AccountPanel />}
       </div>

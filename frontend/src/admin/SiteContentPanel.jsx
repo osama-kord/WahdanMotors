@@ -5,7 +5,6 @@ import { showToast } from '../components/Toast'
 import { clearSiteInfo } from '../utils/siteInfo'
 import FormActions from '../components/FormActions'
 import { prepareImage } from '../utils/imageUpload'
-import scanImg from '../assets/center/scan-side-640.webp'
 import { OIL_PHOTOS } from '../components/oilPhotos'
 
 const inputClass =
@@ -84,65 +83,6 @@ function ListEditor({ title, hint, items, onChange, fields, max, addLabel }) {
   )
 }
 
-// صورة قسم الفحص: بترتفع لوحدها أول ما تختارها (مش مع زرار الحفظ)
-function SpotlightImage({ value, onSaved, isAr }) {
-  const [busy, setBusy] = useState(false)
-  const pickFile = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    setBusy(true)
-    try {
-      const fd = new FormData()
-      fd.append('image', await prepareImage(file))
-      const res = await api.post('/admin/site-content/spotlight-image/', fd)
-      onSaved(res.data.spotlight_image)
-      clearSiteInfo()
-      showToast(isAr ? 'اتغيرت صورة قسم الفحص' : 'Inspection photo updated')
-    } catch (err) {
-      const first = Object.values(err?.response?.data || {}).flat()[0]
-      showToast(typeof first === 'string' ? first : (isAr ? 'مش قادرين نرفع الصورة' : 'Could not upload the photo'), 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
-  const remove = async () => {
-    setBusy(true)
-    try {
-      await api.delete('/admin/site-content/spotlight-image/')
-      onSaved(null)
-      clearSiteInfo()
-    } catch {
-      showToast(isAr ? 'مش قادرين نشيل الصورة' : 'Could not remove the photo', 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="mt-4 flex flex-wrap items-center gap-4">
-      <img src={value || scanImg} alt="" className="aspect-[4/3] w-40 rounded-lg object-cover" />
-      <div className="grid gap-2 text-sm">
-        <p className="text-slate-600 dark:text-slate-300">
-          {value
-            ? (isAr ? 'دي صورة من المركز ظاهرة جنب قسم الفحص.' : 'This photo from the center shows next to the inspection section.')
-            : (isAr ? 'دلوقتي ظاهرة صورة وهدان بجهاز كشف الأعطال. لو رفعت صورة هنا هتظهر مكانها.' : 'The photo of Wahdan with the scanner is showing now. A photo you upload here replaces it.')}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <label className={`inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-signal-400 px-3 font-bold text-signal-700 hover:bg-signal-50 dark:text-signal-300 dark:hover:bg-slate-800 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
-            {busy ? (isAr ? 'جاري الرفع...' : 'Uploading...') : value ? (isAr ? 'تغيير الصورة' : 'Change photo') : (isAr ? 'رفع صورة' : 'Upload photo')}
-            <input type="file" accept="image/*" className="sr-only" onChange={pickFile} disabled={busy} />
-          </label>
-          {value && (
-            <button type="button" onClick={remove} disabled={busy} className="min-h-10 px-2 font-bold text-red-600 hover:underline disabled:opacity-60">
-              {isAr ? 'رجّع صورة وهدان' : 'Back to the photo of Wahdan'}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // صورة زيت: بترتفع أول ما تختارها، وبتظهر في الموقع بعد الحفظ
 function OilImage({ value, onChange }) {
   const { i18n } = useTranslation()
@@ -176,7 +116,7 @@ function OilImage({ value, onChange }) {
   )
 }
 
-export default function SiteContentPanel() {
+export default function SiteContentPanel({ onNavigate }) {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   const [data, setData] = useState(null)
@@ -224,7 +164,7 @@ export default function SiteContentPanel() {
     setSaving(true)
     try {
       // eslint-disable-next-line no-unused-vars
-      const { updated_at, spotlight_image, ...payload } = data
+      const { updated_at, images, ...payload } = data
       const res = await api.patch('/admin/site-content/', payload)
       setData(res.data)
       clearSiteInfo()
@@ -278,7 +218,9 @@ export default function SiteContentPanel() {
           {text('spotlight_text_ar', label('desc', 'ar'))}
           {text('spotlight_text_en', label('desc', 'en'))}
         </div>
-        <SpotlightImage isAr={isAr} value={data.spotlight_image} onSaved={(v) => setData((d) => ({ ...d, spotlight_image: v }))} />
+        <button type="button" onClick={() => onNavigate('photos')} className="mt-4 min-h-10 text-sm font-bold text-plate-700 hover:underline dark:text-band">
+          {isAr ? 'غيّر صورة القسم من «صور الموقع»' : 'Change this section’s photo in “Site photos”'}
+        </button>
       </div>
       <ListEditor title={t('siteContent.section.bullets')} max={6} addLabel={t('siteContent.add.point')}
         fields={PAIR} items={data.spotlight_bullets} onChange={setList('spotlight_bullets')} />

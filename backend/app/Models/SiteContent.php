@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ImageUpload;
 use App\Support\SiteContentDefaults;
 use Illuminate\Database\Eloquent\Model;
 
@@ -34,6 +35,14 @@ class SiteContent extends Model
             'label_ar' => 'الزيوت', 'label_en' => 'oils'],
     ];
 
+    /** الصور الثابتة اللي بتتغير من «صور الموقع». المفتاح هو نفسه في الواجهة (utils/siteImages.js). */
+    public const IMAGE_SLOTS = ['logo', 'logo_dark', 'hero', 'spotlight', 'share', 'icon'];
+
+    /** اللي ينفع تتشال من الموقع خالص، من غير صورة مكانها */
+    public const HIDEABLE_IMAGES = ['hero', 'spotlight'];
+
+    public const IMAGE_HIDDEN = 'hidden';
+
     /** قوايم كل عنصر فيها بيتحفظ كـ JSON */
     public const JSON_LISTS = ['trust_items', 'strip_items', 'why_cards', 'steps', 'spotlight_bullets', 'stats', 'testimonials', 'brands', 'faqs', 'oils'];
 
@@ -41,7 +50,7 @@ class SiteContent extends Model
         'phone', 'whatsapp',
         ...self::TEXT_FIELDS,
         ...self::JSON_LISTS,
-        'reviews_url', 'spotlight_image',
+        'reviews_url', 'images',
         'hours', 'is_published',
     ];
 
@@ -56,6 +65,7 @@ class SiteContent extends Model
         'brands' => 'array',
         'faqs' => 'array',
         'oils' => 'array',
+        'images' => 'array',
         'hours' => 'array',
         'is_published' => 'boolean',
     ];
@@ -83,6 +93,18 @@ class SiteContent extends Model
         return static::create(array_merge(SiteContentDefaults::attributes(), ['hours' => $hours]));
     }
 
+    /** لكل صورة: لينك الصورة المرفوعة، أو 'hidden'، أو null (الصورة الأصلية). */
+    public function imageUrls(): array
+    {
+        $out = [];
+        foreach (self::IMAGE_SLOTS as $slot) {
+            $value = $this->images[$slot] ?? null;
+            $out[$slot] = $value === self::IMAGE_HIDDEN ? $value : ImageUpload::url($value);
+        }
+
+        return $out;
+    }
+
     /** شكل الـ API: نفس حقول السيريالايزر في نسخة Django. */
     public function toApiArray(bool $includeMeta = true): array
     {
@@ -94,7 +116,7 @@ class SiteContent extends Model
             $data[$field] = $this->{$field} ?? [];
         }
         $data['reviews_url'] = $this->reviews_url ?: '';
-        $data['spotlight_image'] = $this->spotlight_image ? '/uploads/'.$this->spotlight_image : null;
+        $data['images'] = $this->imageUrls();
         if ($includeMeta) {
             $data['is_published'] = (bool) $this->is_published;
             $data['updated_at'] = $this->updated_at?->toIso8601String();

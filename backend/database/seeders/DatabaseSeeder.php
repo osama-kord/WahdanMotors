@@ -65,6 +65,10 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        if ($admin->wasRecentlyCreated && ! User::where('is_owner', true)->exists()) {
+            $admin->forceFill(['is_owner' => true])->save();
+        }
+
         if ($admin->wasRecentlyCreated && $generated && $this->command) {
             $this->command->warn("Admin account created: username=admin password={$password}");
             $this->command->warn('Save this password now and change it after the first login.');

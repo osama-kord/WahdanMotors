@@ -32,7 +32,24 @@ async function decode(file) {
   }
 }
 
-async function encode(decoded, maxSide, quality) {
+// crop: [عرض، طول] بيقص من النص على المقاس بالظبط. type: نوع ثابت بدل WebP.
+// keepAlpha: الشفافية تفضل (اللوجو) حتى في المتصفحات اللي مبتعملش WebP.
+async function encode(decoded, maxSide, quality, { crop, type, keepAlpha } = {}) {
+  if (crop) {
+    const [w, h] = crop
+    const k = Math.max(w / decoded.width, h / decoded.height)
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (type === 'image/jpeg') {
+      ctx.fillStyle = '#fff' // JPEG مفيهوش شفافية، ومن غير ده الخلفية بتبقى سودا
+      ctx.fillRect(0, 0, w, h)
+    }
+    ctx.drawImage(decoded.src, (w - decoded.width * k) / 2, (h - decoded.height * k) / 2, decoded.width * k, decoded.height * k)
+    const blob = await canvasToBlob(canvas, type, quality)
+    return blob ? { blob, scaled: true } : null
+  }
   const scale = Math.min(1, maxSide / Math.max(decoded.width, decoded.height))
   const width = Math.max(1, Math.round(decoded.width * scale))
   const height = Math.max(1, Math.round(decoded.height * scale))
@@ -42,14 +59,14 @@ async function encode(decoded, maxSide, quality) {
   canvas.getContext('2d').drawImage(decoded.src, 0, 0, width, height)
   let blob = await canvasToBlob(canvas, 'image/webp', quality)
   // متصفحات قديمة (Safari قبل 17) بترجع PNG بدل WebP: JPEG أصغر بكتير للصور
-  if (!blob || blob.type !== 'image/webp') blob = await canvasToBlob(canvas, 'image/jpeg', Math.min(0.85, quality + 0.02))
+  if (!blob || (blob.type !== 'image/webp' && !keepAlpha)) blob = await canvasToBlob(canvas, 'image/jpeg', Math.min(0.85, quality + 0.02))
   canvas.width = 0 // نفضّي ذاكرة الـ canvas بدري على الموبايلات الضعيفة
   return blob ? { blob, scaled: scale < 1 } : null
 }
 
 const baseName = (file) => (file.name || 'image').replace(/\.[^.]+$/, '') || 'image'
 const toFile = (blob, name) =>
-  new File([blob], `${name}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type, lastModified: Date.now() })
+  new File([blob], `${name}.${{ 'image/webp': 'webp', 'image/png': 'png' }[blob.type] || 'jpg'}`, { type: blob.type, lastModified: Date.now() })
 
 function skip(file) {
   if (!(file instanceof Blob) || !file.type.startsWith('image/')) return true
@@ -58,12 +75,12 @@ function skip(file) {
 }
 
 /** الصورة الكبيرة بس (للصور اللي بتتعرض لوحدها، زي صورة قسم الفحص أو العرض). */
-export async function prepareImage(file, { maxSide = MAX_SIDE, quality = QUALITY } = {}) {
+export async function prepareImage(file, { maxSide = MAX_SIDE, quality = QUALITY, ...opts } = {}) {
   if (skip(file)) return file
   const decoded = await decode(file)
   if (!decoded) return file // المتصفح مش عارف يقراها: نرفعها زي ما هي والسيرفر يقرر
   try {
-    const out = await encode(decoded, maxSide, quality)
+    const out = await encode(decoded, maxSide, quality, opts)
     if (!out) return file
     // WebP أصلًا صغير ومن غير تصغير: نسيبه (WebP مفيهوش GPS من الكاميرا)
     if (!out.scaled && file.type === 'image/webp' && out.blob.size >= file.size) return file

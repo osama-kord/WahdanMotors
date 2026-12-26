@@ -161,11 +161,16 @@ class SpaController extends Controller
         };
     }
 
-    private function jsonLd(Request $request, ?Location $location): string
+    private function shareImage(Request $request, SiteContent $content): string
+    {
+        return $this->baseUrl($request).($content->imageUrls()['share'] ?? '/og-image.jpg');
+    }
+
+    private function jsonLd(Request $request, ?Location $location, SiteContent $content): string
     {
         $data = ['@context' => 'https://schema.org', '@type' => 'AutoRepair', 'name' => self::SITE_NAME,
             'url' => $this->baseUrl($request).'/'];
-        $data['image'] = $this->baseUrl($request).'/og-image.jpg';
+        $data['image'] = $this->shareImage($request, $content);
         if ($location?->phone) {
             $data['telephone'] = $location->phone;
         }
@@ -215,8 +220,8 @@ class SpaController extends Controller
         $tags[] = '<meta property="og:type" content="website" />';
         $tags[] = '<meta property="og:locale" content="ar_EG" />';
         $tags[] = '<meta property="og:site_name" content="'.self::SITE_NAME.'" />';
-        // صورة المعاينة لما اللينك يتبعت على واتساب أو فيسبوك (public/og-image.jpg في الواجهة)
-        $image = $this->baseUrl($request).'/og-image.jpg';
+        // صورة المعاينة لما اللينك يتبعت على واتساب أو فيسبوك (1200×630 دايمًا، واللوحة بتقصّها كده)
+        $image = $this->shareImage($request, $content);
         $tags[] = '<meta property="og:image" content="'.$e($image).'" />';
         $tags[] = '<meta property="og:image:width" content="1200" />';
         $tags[] = '<meta property="og:image:height" content="630" />';
@@ -227,10 +232,19 @@ class SpaController extends Controller
             $canonical = $this->baseUrl($request).($norm === '/' ? '/' : $norm);
             $tags[] = '<link rel="canonical" href="'.$e($canonical).'" />';
             $tags[] = '<meta property="og:url" content="'.$e($canonical).'" />';
-            $tags[] = '<script type="application/ld+json">'.$this->jsonLd($request, $location).'</script>';
+            $tags[] = '<script type="application/ld+json">'.$this->jsonLd($request, $location, $content).'</script>';
         } else {
             $tags[] = '<meta name="robots" content="noindex, nofollow" />';
         }
+        $images = $content->imageUrls();
+        if ($images['icon']) {
+            $html = preg_replace('#[ \t]*<link rel="(icon|apple-touch-icon)"[^>]*>\s*#', '', $html);
+            $tags[] = '<link rel="icon" href="'.$e($images['icon']).'" />';
+            $tags[] = '<link rel="apple-touch-icon" href="'.$e($images['icon']).'" />';
+        }
+        // الواجهة بتقراها أول ما تفتح، عشان الصورة الأصلية متظهرش لحظة قبل اللي اتغيرت
+        $tags[] = '<script type="application/json" id="site-images">'
+            .str_replace('<', '\\u003c', json_encode($images, JSON_UNESCAPED_SLASHES)).'</script>';
         $html = preg_replace('#<title>.*?</title>#s', '<title>'.$e($title).'</title>', $html, 1);
         $pos = strpos($html, '</head>');
 

@@ -67,6 +67,9 @@ class AuditLog extends Model
         'site_update' => 'تعديل في الموقع',
         'settings_update' => 'تعديل الإعدادات',
         // الدخول والنظام
+        'user_create' => 'إضافة مستخدم',
+        'user_update' => 'تعديل مستخدم أو صلاحياته',
+        'user_delete' => 'حذف مستخدم',
         'login' => 'تسجيل دخول',
         'backup_download' => 'تنزيل نسخة احتياطية',
         'system_migrate' => 'تحديث قاعدة البيانات',

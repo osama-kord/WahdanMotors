@@ -140,13 +140,14 @@ class ApiContractTest extends TestCase
         $this->getJson('/api/auth/me/')
             ->assertOk()
             ->assertJsonPath('username', 'staff1')
-            ->assertJsonPath('role', 'staff');
+            ->assertJsonPath('role', 'staff')
+            ->assertJsonPath('permissions', \App\Support\Permissions::STAFF_DEFAULT);
 
         // Staff can list customers but cannot manage services (admin only)
         $this->getJson('/api/admin/customers/')->assertOk()->assertJson([]);
         $this->postJson('/api/admin/services/', ['name_ar' => 'ممنوعة'])
             ->assertStatus(403)
-            ->assertJsonPath('detail', 'هذه العملية متاحة للمدير فقط');
+            ->assertJsonPath('detail', 'حسابك مالوش صلاحية على القسم ده. اطلبها من مدير الموقع.');
 
         $this->postJson('/api/auth/logout/')->assertOk();
         $this->getJson('/api/auth/me/')->assertStatus(401);

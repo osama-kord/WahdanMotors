@@ -41,6 +41,8 @@ api.interceptors.response.use(undefined, async (error) => {
     config.headers['X-CSRFToken'] = await fetchCsrfToken()
     return api.request(config)
   }
+  // 403 بعد إعادة المحاولة في اللوحة: يا إما مفيش صلاحية، يا إما الجلسة خلصت (كلمة المرور اتغيرت من جهاز تاني)
+  if (response?.status === 403 && config?.url?.startsWith('/admin/')) window.dispatchEvent(new Event('admin-forbidden'))
   return Promise.reject(error)
 })
 

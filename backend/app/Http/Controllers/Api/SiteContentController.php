@@ -114,24 +114,6 @@ class SiteContentController extends Controller
         return response()->json($content->toApiArray());
     }
 
-    /** صورة قسم «الفحص» في الرئيسية: صورة حقيقية من جوه المركز بدل الصورة الافتراضية */
-    public function uploadSpotlightImage(Request $request): JsonResponse
-    {
-        $en = UiLang::lang($request) === 'en';
-        $v = Validator::make($request->all(), ['image' => ['required', ...ImageUpload::rules()]], [
-            'image.required' => $en ? 'Choose a photo' : 'اختار صورة',
-        ]);
-        if ($v->fails()) {
-            return response()->json($v->errors()->toArray(), 400);
-        }
-        $content = SiteContent::getSolo();
-        ImageUpload::delete($content->spotlight_image);
-        $content->spotlight_image = ImageUpload::store($request->file('image'), 'site', $request->file('thumb'));
-        $content->save();
-
-        return response()->json($content->toApiArray());
-    }
-
     /** صورة زيت: بترجع اللينك بس، وبتظهر في الموقع لما القايمة تتحفظ */
     public function uploadOilImage(Request $request): JsonResponse
     {
@@ -149,18 +131,6 @@ class SiteContentController extends Controller
     private static function isOilUpload(string $image): bool
     {
         return (bool) preg_match('#^/uploads/oils/[A-Za-z0-9]+\.(webp|jpe?g|png)$#D', $image);
-    }
-
-    public function deleteSpotlightImage(): JsonResponse
-    {
-        $content = SiteContent::getSolo();
-        if ($content->spotlight_image) {
-            ImageUpload::delete($content->spotlight_image);
-            $content->spotlight_image = null;
-            $content->save();
-        }
-
-        return response()->json($content->toApiArray());
     }
 
     /** لينك تقييمات جوجل بس: خرائط جوجل أو g.page أو اختصاراتهم */
