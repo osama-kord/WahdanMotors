@@ -184,7 +184,12 @@ export default function AccountPanel() {
       <Section
         title={tr('كلمة المرور', 'Password')}
         lead={tr('بعد التغيير هتفضل داخل من الجهاز ده، وأي جهاز تاني داخل بحسابك هيخرج.', 'After a change you stay signed in here, and any other device using your account is signed out.')}
-        action={open !== 'password' && <button type="button" onClick={() => openForm('password')} className={secondaryClass}>{tr('تغيير كلمة المرور', 'Change password')}</button>}
+        action={open !== 'password' && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => openForm('password')} className={secondaryClass}>{tr('تغيير كلمة المرور', 'Change password')}</button>
+            <Link to="/forgot" state={{ login: account.email || account.username }} className={`${secondaryClass} inline-flex items-center`}>{tr('نسيت كلمة المرور؟', 'Forgot password?')}</Link>
+          </div>
+        )}
       >
         {open === 'password' && (
           <form onSubmit={savePassword} className="mt-5 max-w-md space-y-4" noValidate>
