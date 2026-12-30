@@ -119,8 +119,14 @@ export default function AccountPanel() {
 
   const errs = (form, key) => (errors.form === form ? errors[key] || [] : []).map((item) => errorText(item, lang, account?.password_min_length))
   const general = (form) => errs(form, 'detail').map((text) => <div key={text} role="alert" className={authErrorBoxClass}>{text}</div>)
+  // مع كل خانة «الحالية» لينك للي ناسيها، بيبعتله كود على الإيميل
   const currentField = (form, autoFocus) => (
-    <PasswordField id={`${form}-current`} label={tr('كلمة المرور الحالية', 'Current password')} value={current} onChange={setCurrent} autoFocus={autoFocus} errors={errs(form, 'current_password')} />
+    <div>
+      <PasswordField id={`${form}-current`} label={tr('كلمة المرور الحالية', 'Current password')} value={current} onChange={setCurrent} autoFocus={autoFocus} errors={errs(form, 'current_password')} />
+      <Link to="/forgot" state={{ login: account.email || account.username }} className="inline-flex min-h-11 items-center text-sm font-semibold text-plate-700 hover:underline dark:text-band">
+        {tr('نسيتها؟ هنبعتلك كود على الإيميل', 'Forgot it? Get a code by email')}
+      </Link>
+    </div>
   )
   const buttons = (form, label, busyLabel, disabled, onCancel) => (
     <div className="flex flex-wrap gap-2 pt-1">
@@ -183,12 +189,7 @@ export default function AccountPanel() {
         {open === 'password' && (
           <form onSubmit={savePassword} className="mt-5 max-w-md space-y-4" noValidate>
             <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden />
-            <div>
-              {currentField('password', true)}
-              <Link to="/forgot" state={{ login: account.email || account.username }} className="inline-flex min-h-11 items-center text-sm font-semibold text-plate-700 hover:underline dark:text-band">
-                {tr('نسيت كلمة المرور الحالية؟', 'Forgot your current password?')}
-              </Link>
-            </div>
+            {currentField('password', true)}
             <NewPasswordFields idPrefix="account" value={pw} onChange={setPw} errors={errs('password', 'password')} minLength={account.password_min_length} />
             {general('password')}
             {buttons('password', tr('تغيير كلمة المرور', 'Change password'), saving, !current || !passwordRules(pw, account.password_min_length).ok, () => resetForms())}

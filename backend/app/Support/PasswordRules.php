@@ -24,7 +24,7 @@ class PasswordRules
     /**
      * @return array<int, array{code: string, message: string}>
      */
-    public static function errorsFor(?User $user, string $password, string $confirm = '', string $lang = 'ar'): array
+    public static function errorsFor(?User $user, string $password, string $confirm = '', string $lang = 'ar', bool $allowCurrent = false): array
     {
         $en = $lang === 'en';
         $found = [];
@@ -68,7 +68,7 @@ class PasswordRules
             );
         }
 
-        if (! $found && $user !== null && Hash::check($password, $user->password)) {
+        if (! $allowCurrent && ! $found && $user !== null && Hash::check($password, $user->password)) {
             $found[] = self::err(
                 'password_unchanged',
                 $en ? 'The new password must be different from the current one.' : 'كلمة المرور الجديدة لازم تكون مختلفة عن الحالية.'

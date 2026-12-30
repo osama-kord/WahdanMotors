@@ -447,6 +447,31 @@ class ApiContractTest extends TestCase
         $this->getJson('/api/auth/me/')->assertOk()->assertJsonPath('username', 'chief');
     }
 
+    public function test_reset_accepts_the_current_password(): void
+    {
+        $same = 'Kj7!vextorQ';
+        $user = User::create(['name' => 'Owner', 'username' => 'lead', 'email' => 'owner4@test.com', 'role' => 'admin', 'password' => $same]);
+
+        // بكود الإيميل: كتب نفس كلمة المرور من غير ما يعرف، فبيدخل عادي
+        PasswordResetCode::create(['email' => 'owner4@test.com', 'code_hash' => Hash::make('654321'), 'expires_at' => now()->addMinutes(10), 'attempts' => 0]);
+        $token = $this->postJson('/api/auth/verify-reset-code/', ['login' => 'lead', 'code' => '654321'])->json('reset_token');
+        $this->postJson('/api/auth/reset-password/', [
+            'login' => 'lead', 'reset_token' => $token, 'password' => $same, 'confirm_password' => $same,
+        ])->assertOk()->assertJsonPath('logged_in', true);
+
+        // بكود الاستعادة
+        [, $code] = \App\Support\RecoveryCodes::issue($user->fresh());
+        $this->postJson('/api/auth/recovery/reset/', [
+            'username' => 'lead', 'code' => $code, 'password' => $same, 'confirm_password' => $same,
+        ])->assertOk();
+
+        // من «حسابي» لسه لازم تكون مختلفة
+        $this->postJson('/api/auth/login/', ['username' => 'lead', 'password' => $same])->assertOk();
+        $this->postJson('/api/auth/account/', [
+            'current_password' => $same, 'password' => $same, 'confirm_password' => $same,
+        ])->assertStatus(400)->assertJsonPath('errors.password.0.code', 'password_unchanged');
+    }
+
     public function test_account_email_can_be_changed(): void
     {
         $admin = $this->makeUser('admin', 'owner');
