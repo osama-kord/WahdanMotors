@@ -4,6 +4,7 @@ use App\Http\Middleware\AddonGate;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\KeepSessionValid;
+use App\Http\Middleware\OneWriteAtATime;
 use App\Http\Middleware\ParseMultipartPatch;
 use App\Http\Middleware\SyncCsrfTokenHeader;
 use Illuminate\Foundation\Application;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(prepend: [
+            OneWriteAtATime::class,
             SyncCsrfTokenHeader::class,
             ParseMultipartPatch::class,
         ]);

@@ -240,9 +240,9 @@ export default function OffersPanel() {
     const snapshot = items
     setItems((list) => list.filter((row) => row.id !== o.id))
     setShowForm(false)
-    showToast(L.deleted)
     try {
       await api.delete(`/admin/offers/${o.id}/`)
+      showToast(L.deleted)
     } catch {
       setItems(snapshot)
       showToast(L.deleteError, 'error')

@@ -445,7 +445,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               <input autoFocus className={inputClass} value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
             </label>
             <label className={fieldLabel}>{isArQ ? 'الكمية' : 'Quantity'}
-              <input className={inputClass} type="number" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
+              <input className={inputClass} type="number" min="0.5" step="0.5" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
             </label>
             <label className={fieldLabel}>{L.price}
               <input className={inputClass} type="number" min="0" value={itemForm.unit_price} onChange={(e) => setItemForm({ ...itemForm, unit_price: e.target.value })} />
@@ -552,6 +552,13 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
           {isAdmin && addons.accounting && <WorkOrderProfit order={selected} />}
           {addons.warranty && <WorkOrderWarranty order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />}
           {addons.technicians && <WorkOrderTasks order={selected} isAdmin={isAdmin} onChanged={() => refreshSelected(selected.id)} />}
+          {selected.invoice && Number(selected.total) - Number(selected.invoice.total) > 0.009 && (
+            <p role="alert" className="mt-5 rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              {isArQ
+                ? <>الشغل زاد بعد الفاتورة: <Num>{selected.invoice.number}</Num> بـ <Num>{fmtMoney(selected.invoice.total)}</Num> وأمر الشغل بقى <Num>{fmtMoney(selected.total)}</Num>. {selected.invoice.status === 'draft' ? 'ضيف الفرق عليها من صفحة الفواتير.' : 'رجّعها مسودة من صفحة الفواتير وضيف الفرق عليها.'}</>
+                : <>Work was added after invoicing: {selected.invoice.number} is {fmtMoney(selected.invoice.total)} but the order is now {fmtMoney(selected.total)}. {selected.invoice.status === 'draft' ? 'Add the difference to it from Invoices.' : 'Set it back to draft from Invoices and add the difference.'}</>}
+            </p>
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
             <div className="flex flex-wrap gap-4">
               <span>{L.labor}: <b><Num>{fmtMoney(selected.labor_total)}</Num></b></span>
@@ -560,7 +567,7 @@ export default function WorkOrdersPanel({ openId = null, isAdmin = false }) {
               <span className="text-base">{L.grand}: <b><Num>{fmtMoney(selected.total)} EGP</Num></b></span>
             </div>
             <button onClick={makeInvoice} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
-              {selected.invoice_count > 0 ? `${L.invoiced} ✓` : L.makeInvoice}
+              {selected.invoice ? `${L.invoiced} ✓` : L.makeInvoice}
             </button>
           </div>
           {canDelete(selected) && (

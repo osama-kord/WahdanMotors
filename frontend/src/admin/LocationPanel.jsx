@@ -111,9 +111,9 @@ export default function LocationPanel() {
     if (!await askConfirm(t('location.confirmDelete', { name: l.name_ar }))) return
     const snapshot = locations
     setLocations((list) => list.filter((row) => row.id !== l.id))
-    showToast(isAr ? 'تم حذف الموقع' : 'Location deleted')
     try {
       await api.delete(`/admin/locations/${l.id}/`)
+      showToast(isAr ? 'تم حذف الموقع' : 'Location deleted')
     } catch {
       setLocations(snapshot)
       showToast(isAr ? 'مش قادرين نحذف الموقع' : 'Could not delete the location', 'error')

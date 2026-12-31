@@ -73,7 +73,13 @@ class VehicleController extends Controller
     public function destroy(Request $request, Vehicle $vehicle): JsonResponse
     {
         $label = $vehicle->label ?: 'عربية من غير بيانات';
-        $vehicle->delete();
+        try {
+            $vehicle->delete();
+        } catch (QueryException) {
+            return response()->json(['detail' => UiLang::tr($request,
+                'مش ممكن نحذف العربية دي لأن عليها فحوصات مسجلة.',
+                'This car has inspections on record, so it cannot be deleted.')], 400);
+        }
         $this->audit->log($request, 'delete', $vehicle, $label, ['label' => $label],
             objectType: 'vehicle', objectId: $vehicle->id);
 

@@ -148,6 +148,9 @@ class Serializers
             'tax_amount' => $wo->tax_amount,
             'total' => $wo->total,
             'invoice_count' => $wo->invoices_count ?? $wo->invoices()->count(),
+            // الفاتورة السارية (الملغية مش محسوبة)، عشان الشاشة تنبّه لو الشغل زاد عنها
+            'invoice' => ($invoice = $wo->rowsOf('invoices')->firstWhere('status', '!=', Invoice::STATUS_VOID))
+                ? ['id' => $invoice->id, 'number' => $invoice->number, 'status' => $invoice->status, 'total' => $invoice->total] : null,
             'allowed_next' => $wo->allowed_next,
             'quotation' => self::workOrderQuotation($wo),
             'inspections' => ($wo->relationLoaded('inspections') ? $wo->inspections : $wo->inspections()->with('items')->get())->map(fn ($i) => [

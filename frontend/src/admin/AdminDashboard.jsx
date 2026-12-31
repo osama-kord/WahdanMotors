@@ -367,7 +367,7 @@ export default function AdminDashboard({ theme, onToggleTheme }) {
       )}
 
       <div className="mx-auto min-w-0 max-w-[76rem] flex-1 px-4 py-6 sm:py-8 lg:px-10 lg:py-10">
-      {['workOrders', 'quotations', 'parts', 'invoices'].includes(tab) ? (
+      {['workOrders', 'parts', 'invoices'].includes(tab) ? (
         <span className="sr-only">{t('admin.title_' + tab)}</span>
       ) : (
         <h1 className="min-w-0 text-2xl font-extrabold text-slate-950 sm:text-3xl dark:text-white">{t(`admin.title_${tab}`)}</h1>

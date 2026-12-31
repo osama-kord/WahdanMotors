@@ -84,7 +84,7 @@ class InvoiceController extends Controller
             'issued_at' => ['nullable', 'date'],
             'due_at' => ['nullable', 'date'],
             'status' => ['nullable', 'string', 'in:'.implode(',', Invoice::STATUSES)],
-            'tax_rate' => ['nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string'],
         ]);
@@ -298,7 +298,7 @@ class InvoiceController extends Controller
             'issued_at' => ['sometimes', 'nullable', 'date'],
             'due_at' => ['sometimes', 'nullable', 'date'],
             'status' => ['sometimes', 'string', 'in:'.implode(',', Invoice::STATUSES)],
-            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'discount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string'],
         ]);
@@ -313,6 +313,11 @@ class InvoiceController extends Controller
         $old = $invoice->only($tracked);
         $defaults = ['notes' => '', 'tax_rate' => 0, 'discount' => 0];
         $invoice->fill(collect($validator->validated())->map(fn ($v, $k) => $v ?? $defaults[$k] ?? null)->all());
+        // إجمالي بالسالب بيبوّظ المديونيات والتقارير
+        if (($invoice->isDirty('discount') || $newStatus === Invoice::STATUS_SENT) && (float) $invoice->total < 0) {
+            return response()->json(['discount' => [$this->tr($request,
+                'الخصم أكبر من إجمالي الفاتورة', 'The discount is larger than the invoice total')]], 400);
+        }
         $voided = $invoice->direct_sale && $invoice->isDirty('status') && $invoice->status === Invoice::STATUS_VOID;
         DB::transaction(function () use ($request, $invoice, $voided) {
             $invoice->save();
@@ -363,7 +368,7 @@ class InvoiceController extends Controller
 
         $validator = Validator::make($request->all(), [
             'description' => ['required', 'string', 'max:200'],
-            'quantity' => ['nullable', 'numeric'],
+            'quantity' => ['nullable', 'numeric', 'gt:0'],
             'unit_price' => ['nullable', 'numeric', 'min:0'],
         ]);
         if ($validator->fails()) {

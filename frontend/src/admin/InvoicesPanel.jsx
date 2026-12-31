@@ -269,7 +269,7 @@ export default function InvoicesPanel() {
 
   const removeLine = async (id) => {
     if (!await askConfirm(selected.direct_sale ? L.lineSaleConfirm : L.lineConfirm)) return
-    await api.delete(`/admin/invoices/${selected.id}/lines/${id}/`).catch(() => {})
+    await api.delete(`/admin/invoices/${selected.id}/lines/${id}/`).catch((err) => showToast(apiErrorMessage(err, L.error), 'error'))
     refresh()
   }
 
@@ -408,7 +408,7 @@ export default function InvoicesPanel() {
               </select>
             )}
             <input className={`${inputClass} sm:w-64 ${lineForm.part ? 'hidden' : ''}`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
-            <input className={`${inputClass} w-24`} type="number" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
+            <input className={`${inputClass} w-24`} type="number" min="0.5" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
             <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={lineForm.unit_price} onChange={(e) => setLineForm({ ...lineForm, unit_price: e.target.value })} />
             <button onClick={addLine} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addLine}</button>
           </div>

@@ -137,7 +137,7 @@ class SummaryController extends Controller
             'bookings_cancelled' => (clone $bookings)->where('status', 'cancelled')->count(),
             'cars_in' => WorkOrder::whereBetween('opened_at', [$start, $end])->count(),
             'cars_done' => $closed->count(),
-            'new_customers' => Customer::whereBetween('created_at', [$start, $end])->count(),
+            'new_customers' => Customer::whereBetween('created_at', [$start, $end])->where('phone', '!=', '')->count(),
             // قيمة الشغل اللي خلص في الفترة (قبل الضريبة)، والفلوس اللي دخلت فعلًا
             'work_value' => Money::fmt($workValue),
             'direct_sales' => Money::fmt($sales),

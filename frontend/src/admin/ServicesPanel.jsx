@@ -103,9 +103,9 @@ export default function ServicesPanel() {
     if (!await askConfirm(t('service.confirmDelete', { name: s.name_ar }))) return
     const snapshot = services
     setServices((list) => list.filter((row) => row.id !== s.id))
-    showToast(isAr ? 'تم حذف الخدمة' : 'Service deleted')
     try {
       await api.delete(`/admin/services/${s.id}/`)
+      showToast(isAr ? 'تم حذف الخدمة' : 'Service deleted')
     } catch (err) {
       setServices(snapshot)
       showToast(err?.response?.data?.detail || (isAr ? 'مش قادرين نحذف الخدمة' : 'Could not delete the service'), 'error')

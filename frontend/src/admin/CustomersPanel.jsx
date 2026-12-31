@@ -285,9 +285,9 @@ export default function CustomersPanel() {
       setDetail(null)
       setDetailFor(null)
     }
-    showToast(isAr ? 'تم حذف العميل' : 'Customer deleted')
     try {
       await api.delete(`/admin/customers/${c.id}/`)
+      showToast(isAr ? 'تم حذف العميل' : 'Customer deleted')
     } catch (err) {
       setCustomers(snapshot)
       const detail = err?.response?.data?.detail
@@ -756,7 +756,7 @@ export default function CustomersPanel() {
                             </a>
                           ) : (
                             <span className="whitespace-nowrap rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                              {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
+                              {!c.phone ? (isAr ? 'من غير رقم' : 'No phone number') : c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
                             </span>
                           )}
                           <button onClick={() => openEdit(c)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{t('customers.edit')}</button>
@@ -850,7 +850,7 @@ export default function CustomersPanel() {
                     </a>
                   ) : (
                     <span className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                      {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
+                      {!c.phone ? (isAr ? 'من غير رقم' : 'No phone number') : c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
                     </span>
                   )}
                   <button

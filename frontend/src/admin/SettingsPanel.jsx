@@ -61,6 +61,7 @@ function PublishCard() {
           type="button"
           role="switch"
           aria-checked={on}
+          aria-label={ar ? 'الموقع جاهز للنشر' : 'Site ready to publish'}
           disabled={busy}
           onClick={flip}
           dir="ltr"
@@ -332,6 +333,7 @@ export default function SettingsPanel({ section = 'hours' }) {
           <div>
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.perSlot}</label>
             <input
+              aria-label={L.perSlot}
               type="number"
               min="1"
               max="20"
@@ -344,6 +346,7 @@ export default function SettingsPanel({ section = 'hours' }) {
           <div>
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400">{L.perDay}</label>
             <input
+              aria-label={L.perDay}
               type="number"
               min="1"
               max="60"
