@@ -803,6 +803,12 @@ class AccountingController extends Controller
             $add($k, 'parts_cost', $f['parts_cost']);
         }
 
+        // البيع المباشر (من غير أمر شغل): إيراد وتكلفة قطع بتاريخ الفاتورة
+        foreach (Invoice::salesBetween($from->toDateString(), $to->toDateString()) as $sale) {
+            $add($key($sale->issued_at), 'revenue', (float) $sale->net_sale);
+            $add($key($sale->issued_at), 'parts_cost', $sale->lines->sum(fn ($l) => (float) $l->cost_total));
+        }
+
         $issued = Invoice::with('lines')->whereBetween('issued_at', [$from->toDateString(), $to->toDateString()])
             ->whereNotIn('status', ['draft', 'void'])->get();
         foreach ($issued as $inv) {
@@ -909,7 +915,7 @@ class AccountingController extends Controller
         ];
     }
 
-    /** تقرير مالي يومي أو شهري. الإيراد = أوامر شغل مقفولة، والمحصّل = الدفعات الفعلية. */
+    /** تقرير مالي يومي أو شهري. الإيراد = أوامر شغل مقفولة + بيع مباشر، والمحصّل = الدفعات الفعلية. */
     public function report(Request $request): JsonResponse
     {
         $granularity = (string) $request->query('granularity', 'day');

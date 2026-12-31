@@ -83,7 +83,7 @@ class BookingController extends Controller
 
         $customer = $booking->customer_id
             ? Customer::find($booking->customer_id)
-            : Customer::where('phone', $booking->phone)->first();
+            : Customer::whereIn('phone', PhoneNumber::variants($booking->phone))->first();
         $customer ??= Customer::create([
             'name' => $booking->customer_name,
             'phone' => $booking->phone,
@@ -123,7 +123,7 @@ class BookingController extends Controller
     {
         // ضغطتين ورا بعض على «تأكيد» ماينفعش يعملوا حجزين
         try {
-            $dup = Booking::where('phone', PhoneNumber::clean((string) $request->input('phone', '')))
+            $dup = Booking::whereIn('phone', PhoneNumber::variants((string) $request->input('phone', '')))
                 ->where('service_id', $request->input('service'))
                 ->whereDate('preferred_date', (string) $request->input('preferred_date', ''))
                 ->where('preferred_time', substr((string) $request->input('preferred_time', ''), 0, 5))

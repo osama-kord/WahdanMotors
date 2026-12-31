@@ -130,14 +130,17 @@ class SummaryController extends Controller
             $workValue += (float) $wo->subtotal;
         }
 
+        $sales = Invoice::salesBetween($start->toDateString(), $end->toDateString())->sum(fn ($i) => (float) $i->net_sale);
+
         return [
             'bookings' => (clone $bookings)->count(),
             'bookings_cancelled' => (clone $bookings)->where('status', 'cancelled')->count(),
             'cars_in' => WorkOrder::whereBetween('opened_at', [$start, $end])->count(),
             'cars_done' => $closed->count(),
-            'new_customers' => Customer::whereBetween('created_at', [$start, $end])->count(),
+            'new_customers' => Customer::whereBetween('created_at', [$start, $end])->where('phone', '!=', '')->count(),
             // قيمة الشغل اللي خلص في الفترة (قبل الضريبة)، والفلوس اللي دخلت فعلًا
             'work_value' => Money::fmt($workValue),
+            'direct_sales' => Money::fmt($sales),
             'collected' => Money::fmt((float) InvoicePayment::whereBetween('paid_at', [$start, $end])->sum('amount')),
             'invoices' => Invoice::whereBetween('created_at', [$start, $end])->where('status', '!=', Invoice::STATUS_VOID)->count(),
         ];
@@ -153,12 +156,19 @@ class SummaryController extends Controller
             ->groupBy('services.name_ar')->orderByDesc('count')->limit(5)->get()
             ->map(fn ($r) => ['name' => $r->name, 'count' => (int) $r->count])->values();
 
-        $parts = PartUsage::whereBetween('part_usages.created_at', [$start, $end])
+        // على أوامر الشغل، ومعاها اللي اتباع مباشر
+        $used = PartUsage::whereBetween('part_usages.created_at', [$start, $end])
             ->whereNull('returned_at')
             ->join('parts', 'parts.id', '=', 'part_usages.part_id')
             ->selectRaw('parts.name_ar as name, SUM(part_usages.quantity) as quantity')
-            ->groupBy('parts.name_ar')->orderByDesc('quantity')->limit(5)->get()
-            ->map(fn ($r) => ['name' => $r->name, 'quantity' => (int) $r->quantity])->values();
+            ->groupBy('parts.name_ar')->pluck('quantity', 'name')->map(fn ($q) => (int) $q)->all();
+        foreach (Invoice::salesBetween($start->toDateString(), $end->toDateString()) as $sale) {
+            foreach ($sale->lines->whereNotNull('part_id') as $line) {
+                $used[$line->part->name_ar] = ($used[$line->part->name_ar] ?? 0) + (int) $line->quantity;
+            }
+        }
+        $parts = collect($used)->sortDesc()->take(5)
+            ->map(fn ($q, $name) => ['name' => $name, 'quantity' => $q])->values();
 
         $sources = Booking::whereBetween('created_at', [$start, $end])
             ->selectRaw("COALESCE(NULLIF(source, ''), 'direct') as source, COUNT(id) as count")

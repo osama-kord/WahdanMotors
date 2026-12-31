@@ -31,10 +31,11 @@ class Invoice extends Model
     protected $fillable = [
         'number', 'public_token', 'work_order_id', 'customer_id', 'vehicle_id',
         'issued_at', 'due_at', 'status', 'tax_rate', 'discount', 'amount_paid',
-        'notes', 'source', 'utm_medium', 'utm_campaign', 'quotation_id',
+        'notes', 'source', 'utm_medium', 'utm_campaign', 'quotation_id', 'direct_sale',
     ];
 
     protected $casts = [
+        'direct_sale' => 'boolean',
         'issued_at' => 'date:Y-m-d',
         'due_at' => 'date:Y-m-d',
         'tax_rate' => 'decimal:2',
@@ -64,6 +65,20 @@ class Invoice extends Model
                 }
             }
         });
+    }
+
+    /** فواتير البيع المباشر المحسوبة في الفترة (مش مسودة ولا ملغية)، ومعاها بنودها وقطعها */
+    public static function salesBetween(string $from, string $to): Collection
+    {
+        return static::with('lines.part')->where('direct_sale', true)
+            ->whereNotIn('status', [self::STATUS_DRAFT, self::STATUS_VOID])
+            ->whereDate('issued_at', '>=', $from)->whereDate('issued_at', '<=', $to)->get();
+    }
+
+    /** قيمة البيع قبل الضريبة وبعد الخصم، زي WorkOrder::subtotal */
+    public function getNetSaleAttribute(): string
+    {
+        return Money::sub($this->subtotal, $this->discount ?? 0);
     }
 
     public function quotation(): BelongsTo

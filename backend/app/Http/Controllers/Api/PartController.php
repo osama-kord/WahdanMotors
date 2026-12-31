@@ -142,7 +142,10 @@ class PartController extends Controller
             return response()->json($validator->errors()->toArray(), 400);
         }
 
-        $part->fill($validator->validated());
+        // خانة اتمسحت بتوصل null، والأعمدة مبتقبلهاش: بترجع لنفس قيم الإضافة
+        $defaults = ['name_en' => '', 'unit' => 'قطعة', 'cost_price' => 0, 'sale_price' => 0,
+            'reorder_level' => 3, 'warranty_days' => 0, 'location' => '', 'is_active' => true];
+        $part->fill(collect($validator->validated())->map(fn ($v, $k) => $v ?? $defaults[$k] ?? null)->all());
         $part->save();
 
         return response()->json(Serializers::part($part));

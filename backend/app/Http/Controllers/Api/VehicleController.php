@@ -73,7 +73,13 @@ class VehicleController extends Controller
     public function destroy(Request $request, Vehicle $vehicle): JsonResponse
     {
         $label = $vehicle->label ?: 'عربية من غير بيانات';
-        $vehicle->delete();
+        try {
+            $vehicle->delete();
+        } catch (QueryException) {
+            return response()->json(['detail' => UiLang::tr($request,
+                'مش ممكن نحذف العربية دي لأن عليها فحوصات مسجلة.',
+                'This car has inspections on record, so it cannot be deleted.')], 400);
+        }
         $this->audit->log($request, 'delete', $vehicle, $label, ['label' => $label],
             objectType: 'vehicle', objectId: $vehicle->id);
 
@@ -130,6 +136,13 @@ class VehicleController extends Controller
         foreach (['year', 'mileage', 'last_service_mileage'] as $field) {
             if (array_key_exists($field, $out) && ($out[$field] === '' || $out[$field] === null)) {
                 $out[$field] = null;
+            }
+        }
+
+        // Laravel بيحوّل الخانة الفاضية لـ null، والأعمدة دي نص ومبتقبلش null
+        foreach (['make', 'model', 'plate_number', 'vin', 'color', 'vehicle_type', 'notes'] as $field) {
+            if (array_key_exists($field, $out)) {
+                $out[$field] ??= '';
             }
         }
 

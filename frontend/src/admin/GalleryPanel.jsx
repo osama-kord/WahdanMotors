@@ -171,9 +171,9 @@ export default function GalleryPanel() {
     if (!await askConfirm(t('gallery.confirmDelete', { name: item.title_ar }))) return
     const snapshot = items
     setItems((list) => list.filter((row) => row.id !== item.id))
-    showToast(isAr ? 'تم حذف العنصر' : 'Item deleted')
     try {
       await api.delete(`/admin/gallery/${item.id}/`)
+      showToast(isAr ? 'تم حذف العنصر' : 'Item deleted')
     } catch {
       setItems(snapshot)
       showToast(isAr ? 'مش قادرين نحذف العنصر' : 'Could not delete the item', 'error')

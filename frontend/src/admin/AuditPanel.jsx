@@ -199,11 +199,15 @@ export default function AuditPanel({ initialFrom = '', initialTo = '' }) {
     ar: { draft: 'مسودة', sent: 'مرسلة', paid: 'مدفوعة', void: 'ملغية', open: 'مفتوح', in_progress: 'جاري الشغل',
       done: 'خلصت', delivered: 'اتسلّمت', cancelled: 'ملغي', pending: 'جديد', confirmed: 'مؤكد', completed: 'اتنفّذ',
       true: 'أيوه', false: 'لأ', approved: 'موافق', rejected: 'مرفوض', partial: 'معتمدة جزئيًا',
-      link: 'من لينك العميل', intake: 'استلام العربية', diagnosis: 'فحص وتشخيص', handover: 'تسليم العربية', phone: 'تليفون', in_person: 'شخصيًا', whatsapp: 'واتساب' },
-    en: { true: 'Yes', false: 'No', in_person: 'In person', link: 'Customer link', pass: 'Passed', fail: 'Failed' },
+      link: 'من لينك العميل', intake: 'استلام العربية', diagnosis: 'فحص وتشخيص', handover: 'تسليم العربية', phone: 'تليفون', in_person: 'شخصيًا', whatsapp: 'واتساب',
+      in: 'إضافة', out: 'صرف', adjust: 'جرد' },
+    en: { true: 'Yes', false: 'No', in_person: 'In person', link: 'Customer link', pass: 'Passed', fail: 'Failed', in: 'Added', out: 'Taken out', adjust: 'Stock count' },
   }
   const val = (v) => {
     if (v === null || v === undefined || v === '') return '—'
+    // قيم متداخلة (زي بنود الفاتورة أو نصوص الصفحة): بتتكتب كلام بدل [object Object]
+    if (Array.isArray(v)) return v.map(val).join('، ')
+    if (typeof v === 'object') return Object.entries(v).map(([k, x]) => `${L[k] || k}: ${val(x)}`).join('، ')
     return VALUES[isAr ? 'ar' : 'en'][String(v)] || String(v)
   }
   const show = (obj) =>
@@ -233,11 +237,11 @@ export default function AuditPanel({ initialFrom = '', initialTo = '' }) {
             ))}
           </select>
         </label>
-        <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        <label className="col-span-2 text-xs font-bold text-slate-500 lg:col-span-1 dark:text-slate-400">
           {L.dateFrom}
           <DateSelect className="mt-1" value={filters.from} onChange={(v) => setFilters((f) => ({ ...f, from: v }))} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>
-        <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        <label className="col-span-2 text-xs font-bold text-slate-500 lg:col-span-1 dark:text-slate-400">
           {L.dateTo}
           <DateSelect className="mt-1" value={filters.to} onChange={(v) => setFilters((f) => ({ ...f, to: v }))} isAr={isAr} labels={dateSelectLabels(isAr)} minYear={new Date().getFullYear() - 3} maxYear={new Date().getFullYear() + 1} />
         </label>

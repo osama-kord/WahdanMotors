@@ -110,6 +110,27 @@ class StatsController extends Controller
             }
         }
 
+        // متوسط أمر الشغل بيتحسب من أوامر الشغل بس
+        $ordersRevenue = $revenue;
+        foreach (Invoice::salesBetween($start->toDateString(), Carbon::today()->toDateString()) as $sale) {
+            $rev = (float) $sale->net_sale;
+            $revenue += $rev;
+            $day = $sale->issued_at->toDateString();
+            $byDay[$day] = ($byDay[$day] ?? 0) + $rev;
+            foreach ($sale->lines as $line) {
+                if (! $line->part_id) {
+                    $laborRev += (float) $line->total;
+                    continue;
+                }
+                $partsRev += (float) $line->total;
+                $partsCost += (float) $line->cost_total;
+                $pname = $line->part?->name_ar ?? '';
+                $parts[$pname] ??= ['quantity' => 0, 'revenue' => 0.0];
+                $parts[$pname]['quantity'] += (int) $line->quantity;
+                $parts[$pname]['revenue'] += (float) $line->total;
+            }
+        }
+
         $payments = (float) InvoicePayment::where('paid_at', '>=', $startDt)->sum('amount');
         $closedCount = $closed->count();
 
@@ -176,7 +197,7 @@ class StatsController extends Controller
             'parts_revenue' => Money::fmt($partsRev),
             'parts_cost' => Money::fmt($partsCost),
             'profit' => Money::fmt($revenue - $partsCost),
-            'average_order' => $closedCount ? Money::fmt($revenue / $closedCount) : '0.00',
+            'average_order' => $closedCount ? Money::fmt($ordersRevenue / $closedCount) : '0.00',
             'collected' => Money::fmt($payments),
             'revenue_by_day' => collect($byDay)->map(fn ($v, $d) => ['date' => $d, 'revenue' => Money::fmt($v)])->values(),
             'top_services' => collect(array_slice($servicesList, 0, 5))->map(fn ($s) => [

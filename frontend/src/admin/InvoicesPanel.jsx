@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAddons } from './addons'
 import api from '../api/client'
+import SaleDrawer from './SaleDrawer'
 import ThermalReceipt from '../components/ThermalReceipt'
 import { askConfirm, openSheet } from '../components/ActionSheet'
 import { showToast } from '../components/Toast'
@@ -10,8 +11,6 @@ import { formatDate } from '../utils/dates'
 import { Num } from '../utils/bidi'
 import { fmtMoney } from '../utils/money'
 import { VehicleTag } from '../components/Plate'
-import Drawer, { Field } from '../components/Drawer'
-import { drawerBtn, fieldClass } from '../components/drawerStyles'
 
 const METHODS = { cash: ['كاش', 'Cash'], card: ['كارت / فيزا', 'Card'], transfer: ['تحويل بنكي', 'Bank transfer'], wallet: ['محفظة إلكترونية', 'E-wallet'], other: ['أخرى', 'Other'] }
 const inputClass =
@@ -20,7 +19,13 @@ const inputClass =
 const T = {
   ar: {
     title: 'الفواتير',
-    subtitle: 'فواتير أوامر الشغل، المدفوع والمتبقي، وتسجيل الدفعات.',
+    subtitle: 'فواتير أوامر الشغل والبيع المباشر، المدفوع والمتبقي، وتسجيل الدفعات.',
+    directSale: 'بيع مباشر',
+    pickPart: 'اختار قطعة من المخزن',
+    orWrite: 'بند مكتوب (من غير مخزن)',
+    stock: 'الرصيد',
+    voidSaleConfirm: 'هتلغي الفاتورة وقطعها هترجع المخزن. الفاتورة الملغية مش بترجع تاني.',
+    lineSaleConfirm: 'تحذف البند ده؟ لو قطعة هترجع المخزن.',
     number: 'رقم الفاتورة',
     customer: 'العميل',
     order: 'أمر الشغل',
@@ -73,10 +78,6 @@ const T = {
     delete: 'حذف',
     paidDone: 'تم تسجيل الدفع',
     newInvoice: 'فاتورة جديدة',
-    pickCustomer: 'اختار العميل',
-    save: 'حفظ',
-    cancel: 'إلغاء',
-    required: 'العميل مطلوب',
     filters: { draft: 'مسودة', sent: 'مرسلة', paid: 'مدفوعة', void: 'ملغية' },
     print: 'عرض وطباعة',
     receiptPrint: 'طباعة ريسيت',
@@ -89,7 +90,13 @@ const T = {
   },
   en: {
     title: 'Invoices',
-    subtitle: 'Work-order invoices, paid and outstanding balances, payment recording.',
+    subtitle: 'Work-order and direct sale invoices, paid and outstanding balances, payment recording.',
+    directSale: 'Direct sale',
+    pickPart: 'Pick a part from stock',
+    orWrite: 'Written line (no stock)',
+    stock: 'Stock',
+    voidSaleConfirm: 'The invoice will be voided and its parts go back to stock. A void invoice cannot be reopened.',
+    lineSaleConfirm: 'Delete this line? If it is a part, it goes back to stock.',
     number: 'Invoice #',
     customer: 'Customer',
     order: 'Work order',
@@ -142,10 +149,6 @@ const T = {
     delete: 'Delete',
     paidDone: 'Payment recorded',
     newInvoice: 'New invoice',
-    pickCustomer: 'Pick the customer',
-    save: 'Save',
-    cancel: 'Cancel',
-    required: 'Customer is required',
     filters: { draft: 'Draft', sent: 'Sent', paid: 'Paid', void: 'Void' },
     print: 'View & print',
     receiptPrint: 'Print receipt',
@@ -179,8 +182,8 @@ export default function InvoicesPanel() {
   const [selected, setSelected] = useState(null)
   const [customers, setCustomers] = useState([])
   const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState({ customer: '', tax_rate: 14 })
-  const [lineForm, setLineForm] = useState({ description: '', quantity: 1, unit_price: '' })
+  const [parts, setParts] = useState([])
+  const [lineForm, setLineForm] = useState({ part: '', description: '', quantity: 1, unit_price: '' })
   const [showReceipt, setShowReceipt] = useState(false)
 
   const load = useCallback(() => {
@@ -198,9 +201,14 @@ export default function InvoicesPanel() {
     load()
   }, [load])
 
+  const loadParts = useCallback(() => {
+    api.get('/admin/parts/').then((r) => setParts(r.data.filter((p) => p.is_active))).catch(() => {})
+  }, [])
+
   useEffect(() => {
     api.get('/admin/customers/').then((r) => setCustomers(r.data)).catch(() => {})
-  }, [])
+    loadParts()
+  }, [loadParts])
 
   const open = (inv) => {
     setShowReceipt(false)
@@ -214,41 +222,31 @@ export default function InvoicesPanel() {
   const refresh = () => {
     if (selected) api.get(`/admin/invoices/${selected.id}/`).then((r) => setSelected(r.data)).catch(() => {})
     load()
+    loadParts()
   }
 
-  const createInvoice = async (e) => {
-    e.preventDefault()
-    if (!form.customer) {
-      showToast(L.required, 'error')
-      return
-    }
-    try {
-      const res = await api.post('/admin/invoices/', {
-        customer: form.customer,
-        tax_rate: form.tax_rate || 0,
-        status: 'draft',
-      })
-      setShowForm(false)
-      load()
-      setSelected(res.data)
-    } catch {
-      showToast(L.error, 'error')
-    }
+  const saleSaved = (inv) => {
+    setShowForm(false)
+    setSelected(inv)
+    setFilter('')
+    load()
+    loadParts()
+    setShowReceipt(true)
   }
 
   const addLine = async () => {
-    if (!lineForm.description.trim()) return
+    if (!lineForm.part && !lineForm.description.trim()) return
     try {
       await api.post(`/admin/invoices/${selected.id}/lines/`, {
         invoice: selected.id,
-        description: lineForm.description,
+        ...(lineForm.part ? { part: lineForm.part } : { description: lineForm.description }),
         quantity: lineForm.quantity,
         unit_price: lineForm.unit_price || 0,
       })
-      setLineForm({ description: '', quantity: 1, unit_price: '' })
+      setLineForm({ part: '', description: '', quantity: 1, unit_price: '' })
       refresh()
-    } catch {
-      showToast(L.error, 'error')
+    } catch (err) {
+      showToast(apiErrorMessage(err, L.error), 'error')
     }
   }
 
@@ -270,8 +268,8 @@ export default function InvoicesPanel() {
   }
 
   const removeLine = async (id) => {
-    if (!await askConfirm(L.lineConfirm)) return
-    await api.delete(`/admin/invoices/${selected.id}/lines/${id}/`).catch(() => {})
+    if (!await askConfirm(selected.direct_sale ? L.lineSaleConfirm : L.lineConfirm)) return
+    await api.delete(`/admin/invoices/${selected.id}/lines/${id}/`).catch((err) => showToast(apiErrorMessage(err, L.error), 'error'))
     refresh()
   }
 
@@ -331,7 +329,7 @@ export default function InvoicesPanel() {
   const voidInvoice = async () => {
     const ok = await openSheet({
       title: `${L.voidTitle} · ${selected.number}`,
-      description: L.voidConfirm,
+      description: selected.direct_sale ? L.voidSaleConfirm : L.voidConfirm,
       tone: 'danger',
       submitLabel: L.voidTitle,
       fields: [],
@@ -344,7 +342,10 @@ export default function InvoicesPanel() {
         }
       },
     })
-    if (ok) showToast(L.voidDone)
+    if (ok) {
+      showToast(L.voidDone)
+      loadParts()
+    }
   }
 
   const statusError = (err) => {
@@ -392,8 +393,22 @@ export default function InvoicesPanel() {
           </table></div>
           {selected.status !== 'draft' && <p className="mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">{L.locked}</p>}
           <div className={`mt-2 flex flex-wrap gap-2 ${selected.status !== 'draft' ? 'hidden' : ''}`}>
-            <input className={`${inputClass} sm:w-64`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
-            <input className={`${inputClass} w-24`} type="number" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
+            {selected.direct_sale && (
+              <select
+                className={`${inputClass} sm:w-64`}
+                aria-label={L.pickPart}
+                value={lineForm.part}
+                onChange={(e) => {
+                  const p = parts.find((x) => String(x.id) === e.target.value)
+                  setLineForm({ ...lineForm, part: e.target.value, unit_price: p ? Number(p.sale_price) : '' })
+                }}
+              >
+                <option value="">{L.orWrite}</option>
+                {parts.map((p) => <option key={p.id} value={p.id} disabled={p.stock_qty < 1}>{p.name_ar} — {L.stock} {p.stock_qty}</option>)}
+              </select>
+            )}
+            <input className={`${inputClass} sm:w-64 ${lineForm.part ? 'hidden' : ''}`} placeholder={L.description} value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
+            <input className={`${inputClass} w-24`} type="number" min="0.5" step="0.5" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
             <input className={`${inputClass} w-28`} type="number" placeholder={L.price} value={lineForm.unit_price} onChange={(e) => setLineForm({ ...lineForm, unit_price: e.target.value })} />
             <button onClick={addLine} className="rounded-xl bg-plate-700 px-4 py-2 text-xs font-bold text-white dark:bg-band dark:text-slate-950">{L.addLine}</button>
           </div>
@@ -465,32 +480,7 @@ export default function InvoicesPanel() {
         </button>
       </div>
 
-      <Drawer
-        open={showForm}
-        onClose={() => setShowForm(false)}
-        title={L.newInvoice}
-        onSubmit={createInvoice}
-        footer={
-          <>
-            <button type="submit" className={drawerBtn.primary}>{L.save}</button>
-            <button type="button" onClick={() => setShowForm(false)} className={drawerBtn.secondary}>{L.cancel}</button>
-          </>
-        }
-      >
-        <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
-          <Field label={L.customer} required>
-            <select className={fieldClass} value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
-              <option value="">{L.pickCustomer}</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name} — {c.phone}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label={`${L.tax} (%)`} hint={isAr ? 'سيبها ٠ لو من غير ضريبة' : '0 for no tax'}>
-            <input className={fieldClass} type="number" min="0" max="100" step="0.01" inputMode="decimal" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} />
-          </Field>
-        </div>
-      </Drawer>
+      {showForm && <SaleDrawer isAr={isAr} parts={parts} customers={customers} onClose={() => setShowForm(false)} onSaved={saleSaved} />}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {['', 'draft', 'sent', 'paid', 'void'].map((f) => (
@@ -516,6 +506,7 @@ export default function InvoicesPanel() {
                 <span className="mx-2 text-slate-500 dark:text-slate-400">|</span>
                 <span className="font-semibold">{inv.customer_name}</span>
                 {inv.work_order_number && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({inv.work_order_number})</span>}
+                {inv.direct_sale && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">({L.directSale})</span>}
                 {addons.quotations && inv.quotation_label && <span className="ms-2 text-xs text-slate-500 dark:text-slate-400">· {inv.quotation_label}</span>}
                 {inv.vehicle_label && <VehicleTag label={inv.vehicle_label} plate={inv.vehicle_plate} />}
                 <span aria-hidden="true" className="mx-2 text-xs text-slate-500 dark:text-slate-400">·</span><span className="inline-block whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{formatDate(inv.issued_at, isAr)}</span>
@@ -571,7 +562,7 @@ export default function InvoicesPanel() {
               <Fragment key={inv.id}>
                 <tr className="border-t border-slate-100 align-middle dark:border-slate-800">
                   <td className="px-3 py-3"><div className="whitespace-nowrap font-extrabold">{inv.number}</div><span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{formatDate(inv.issued_at, isAr)}</span></td>
-                  <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{inv.work_order_number && <div className="text-xs text-slate-500 dark:text-slate-400">{inv.work_order_number}</div>}</td>
+                  <td className="px-3 py-3"><div className="font-semibold">{inv.customer_name}</div>{(inv.work_order_number || inv.direct_sale) && <div className="text-xs text-slate-500 dark:text-slate-400">{inv.work_order_number || L.directSale}</div>}</td>
                   <td className="px-3 py-3"><VehicleTag label={inv.vehicle_label} plate={inv.vehicle_plate} /></td>
                   <td className="px-3 py-3"><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[inv.status] || ''}`}>{statusText(inv)}</span></td>
                   <td className="px-3 py-3 font-bold whitespace-nowrap"><Num>{fmtMoney(inv.total)} EGP</Num></td>

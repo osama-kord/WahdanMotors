@@ -63,7 +63,7 @@ class ServiceController extends Controller
             'description_ar' => ['nullable', 'string'],
             'description_en' => ['nullable', 'string'],
             'duration_minutes' => ['nullable', 'integer', 'min:0'],
-            'price' => ['nullable', 'numeric'],
+            'price' => ['nullable', 'numeric', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
@@ -100,7 +100,7 @@ class ServiceController extends Controller
             'description_ar' => ['sometimes', 'nullable', 'string'],
             'description_en' => ['sometimes', 'nullable', 'string'],
             'duration_minutes' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'price' => ['sometimes', 'nullable', 'numeric'],
+            'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'is_active' => ['sometimes', 'nullable', 'boolean'],
             'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
         ]);
@@ -109,10 +109,12 @@ class ServiceController extends Controller
             return response()->json($validator->errors()->toArray(), 400);
         }
 
+        // خانة اتمسحت بترجع لنفس قيمة الإضافة
+        $defaults = ['name_en' => '', 'description_ar' => '', 'description_en' => '', 'duration_minutes' => 60, 'is_active' => true, 'sort_order' => 0];
         $v = $validator->validated();
         foreach (['name_ar', 'name_en', 'description_ar', 'description_en', 'duration_minutes', 'price', 'is_active', 'sort_order'] as $field) {
             if (array_key_exists($field, $v)) {
-                $service->{$field} = $v[$field] ?? (in_array($field, ['name_en', 'description_ar', 'description_en'], true) ? '' : $v[$field]);
+                $service->{$field} = $v[$field] ?? $defaults[$field] ?? null;
             }
         }
         $service->save();

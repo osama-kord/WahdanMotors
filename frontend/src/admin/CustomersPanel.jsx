@@ -55,6 +55,7 @@ const T = {
     savingCar: 'جاري الحفظ...',
     carsCount: 'عدد العربيات',
     unpaid: 'مستحق',
+    directSales: 'مشتريات من غير أمر شغل',
   },
   en: {
     cars: 'Customer cars',
@@ -84,6 +85,7 @@ const T = {
     savingCar: 'Saving...',
     carsCount: 'Cars',
     unpaid: 'Unpaid',
+    directSales: 'Bought without a work order',
   },
 }
 
@@ -187,6 +189,21 @@ export default function CustomersPanel() {
       setFormError('')
       return
     }
+    // العربية بتتراجع قبل الحفظ، عشان العميل ميتسجلش لوحده وبعدين نقول فشل
+    const make = firstCar.make.trim()
+    const model = firstCar.model.trim()
+    const interval = parseInterval(firstCar, isAr)
+    if (!editingId) {
+      const carTyped = make || model || firstCar.plate_number.trim() || firstCar.year || firstCar.mileage
+      if (carTyped && !(make && model)) {
+        setFormError(isAr ? 'اكتب ماركة العربية وموديلها، أو سيب بيانات العربية كلها فاضية.' : 'Enter the car make and model, or leave all car details empty.')
+        return
+      }
+      if (make && interval.error) {
+        setFormError(interval.error)
+        return
+      }
+    }
     setPhoneError('')
     setSaving(true)
     setFormError('')
@@ -198,13 +215,12 @@ export default function CustomersPanel() {
       } else {
         const res = await api.post('/admin/customers/', payload)
         const newId = res.data?.id
-        const hasCar = firstCar.make.trim() && firstCar.model.trim()
-        const interval = parseInterval(firstCar, isAr)
+        const hasCar = make && model
         if (newId && hasCar) {
           const carPayload = {
             customer: newId,
-            make: firstCar.make.trim(),
-            model: firstCar.model.trim(),
+            make,
+            model,
             year: firstCar.year || null,
             plate_number: firstCar.plate_number.trim(),
             mileage: firstCar.mileage === '' ? null : Number(firstCar.mileage),
@@ -219,12 +235,13 @@ export default function CustomersPanel() {
             const dupCar = carErr?.response?.data?.duplicate_vehicle
             if (dupCar && await askConfirm(`${carErr.response.data.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
               await api.post('/admin/vehicles/', { ...carPayload, confirm_duplicate: true })
-            } else if (dupCar) {
-              setFormError(isAr ? 'العميل اتسجّل من غير العربية، لأن اللوحة متسجلة قبل كده. ضيفها من صفحة العميل لو عايز.' : 'The customer was saved without the car because the plate already exists. Add it from the customer page if needed.')
-              setShowForm(false); setForm(emptyForm); setFirstCar(emptyCar); load()
-              return
             } else {
-              throw carErr
+              // العميل اتسجل خلاص: بنقفل الفورم عشان محدش يحفظه مرتين
+              setShowForm(false); setForm(emptyForm); setFirstCar(emptyCar); load()
+              showToast(dupCar
+                ? (isAr ? 'العميل اتسجّل من غير العربية، لأن اللوحة متسجلة قبل كده.' : 'The customer was saved without the car because the plate already exists.')
+                : (isAr ? 'العميل اتسجّل، بس العربية لأ. ضيفها من صفحة العميل.' : 'The customer was saved, but the car was not. Add it from the customer page.'), 'error')
+              return
             }
           }
         }
@@ -268,9 +285,9 @@ export default function CustomersPanel() {
       setDetail(null)
       setDetailFor(null)
     }
-    showToast(isAr ? 'تم حذف العميل' : 'Customer deleted')
     try {
       await api.delete(`/admin/customers/${c.id}/`)
+      showToast(isAr ? 'تم حذف العميل' : 'Customer deleted')
     } catch (err) {
       setCustomers(snapshot)
       const detail = err?.response?.data?.detail
@@ -495,6 +512,17 @@ export default function CustomersPanel() {
                             </div>
                           )
                         })}
+                        {detail.sales?.length > 0 && (
+                          <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                            <h5 className="text-sm font-bold">{L.directSales}</h5>
+                            {detail.sales.map((i) => (
+                              <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm last:border-0 dark:border-slate-800">
+                                <span><b>{i.number}</b> — {i.lines.map((l) => l.description).join('، ')}</span>
+                                <span className="text-xs text-slate-500 dark:text-slate-400">{invoiceStatusText(i, i18n.language)} · <Num>{fmtMoney(i.total)} EGP</Num> · {formatDate(i.issued_at, isAr)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </>
                     )}
 
@@ -728,7 +756,7 @@ export default function CustomersPanel() {
                             </a>
                           ) : (
                             <span className="whitespace-nowrap rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                              {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
+                              {!c.phone ? (isAr ? 'من غير رقم' : 'No phone number') : c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
                             </span>
                           )}
                           <button onClick={() => openEdit(c)} className="min-h-9 whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{t('customers.edit')}</button>
@@ -822,7 +850,7 @@ export default function CustomersPanel() {
                     </a>
                   ) : (
                     <span className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                      {c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
+                      {!c.phone ? (isAr ? 'من غير رقم' : 'No phone number') : c.phone_needs_review ? t('customers.noWhatsappReview') : t('customers.noWhatsapp')}
                     </span>
                   )}
                   <button

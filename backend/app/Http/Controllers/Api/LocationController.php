@@ -144,7 +144,7 @@ class LocationController extends Controller
         $stringFields = ['name_en', 'address_en', 'phone', 'mobile', 'whatsapp', 'google_maps_url', 'facebook_url'];
         foreach (['name_ar', 'name_en', 'address_ar', 'address_en', 'phone', 'mobile', 'whatsapp', 'latitude', 'longitude', 'google_maps_url', 'facebook_url', 'is_active', 'sort_order'] as $field) {
             if (array_key_exists($field, $v)) {
-                $location->{$field} = $v[$field] ?? (in_array($field, $stringFields, true) ? '' : null);
+                $location->{$field} = $v[$field] ?? (in_array($field, $stringFields, true) ? '' : ['is_active' => true, 'sort_order' => 0][$field] ?? null);
             }
         }
         $location->save();

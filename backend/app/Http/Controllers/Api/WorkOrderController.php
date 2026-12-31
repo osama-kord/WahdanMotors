@@ -70,7 +70,7 @@ class WorkOrderController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = WorkOrder::with(WorkOrder::LIST_RELATIONS)->withCount('invoices')
+        $query = WorkOrder::with([...WorkOrder::LIST_RELATIONS, 'invoices.lines'])->withCount('invoices')
             ->orderByDesc('opened_at')->orderByDesc('id');
         $status = $request->query('status');
         if (in_array($status, WorkOrder::STATUSES, true)) {
@@ -108,7 +108,7 @@ class WorkOrderController extends Controller
             'diagnosis' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
             'discount' => ['nullable', 'numeric', 'min:0'],
-            'tax_rate' => ['nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
         $errors = $validator->errors()->toArray();
 
@@ -246,7 +246,7 @@ class WorkOrderController extends Controller
             'diagnosis' => ['sometimes', 'nullable', 'string'],
             'notes' => ['sometimes', 'nullable', 'string'],
             'discount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
         ]);
         $errors = $validator->errors()->toArray();
         if ($errors) {
@@ -373,7 +373,7 @@ class WorkOrderController extends Controller
         $validator = Validator::make($this->normalizedData($request), [
             'service_id' => ['nullable', 'integer', 'exists:services,id'],
             'description' => ['required', 'string', 'max:200'],
-            'quantity' => ['nullable', 'numeric'],
+            'quantity' => ['nullable', 'numeric', 'gt:0'],
             'unit_price' => ['nullable', 'numeric', 'min:0'],
             'warranty_days' => ['nullable', 'integer', 'min:0'],
         ]);
@@ -517,7 +517,7 @@ class WorkOrderController extends Controller
 
     public function invoiceStore(Request $request, WorkOrder $workOrder): JsonResponse
     {
-        $existing = $workOrder->invoices()->orderBy('id')->first();
+        $existing = $workOrder->invoices()->where('status', '!=', Invoice::STATUS_VOID)->orderBy('id')->first();
         if ($existing) {
             return response()->json(['detail' => $this->tr($request,
                 "فيه فاتورة بالفعل لأمر الشغل ده: {$existing->number}",

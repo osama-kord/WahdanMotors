@@ -266,7 +266,8 @@ class AuthController extends Controller
 
         $password = (string) $request->input('password', '');
         $confirm = (string) ($request->input('confirm_password') ?? $request->input('password_confirmation') ?? '');
-        $found = PasswordRules::errorsFor($user, $password, $confirm === '' ? "\0" : $confirm, $lang);
+        // اللي ناسي ممكن يكتب نفس كلمة المرور الحالية: أثبت إنه صاحب الحساب، فمبنرفضهاش
+        $found = PasswordRules::errorsFor($user, $password, $confirm === '' ? "\0" : $confirm, $lang, allowCurrent: true);
         if ($found) {
             return response()->json(['errors' => ['password' => $found]], 400);
         }
@@ -509,7 +510,7 @@ class AuthController extends Controller
             ]], 400);
         }
 
-        $found = PasswordRules::errorsFor($user, $password, $confirm, $lang);
+        $found = PasswordRules::errorsFor($user, $password, $confirm, $lang, allowCurrent: true);
         if ($found) {
             return response()->json(['errors' => ['password' => $found]], 400);
         }

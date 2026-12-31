@@ -124,9 +124,9 @@ export default function BookingsPanel({ onOpenWorkOrder, initialFilter = 'all', 
     const previous = bookings.find((b) => b.id === id)?.status
     // الحالة بتتغير في الكارت على طول، والطلب بيمشي في الخلفية
     setBookings((list) => list.map((b) => (b.id === id ? { ...b, status } : b)))
-    showToast(isAr ? 'تم تحديث حالة الحجز' : 'Booking status updated')
     try {
       await api.patch(`/admin/bookings/${id}/`, { status })
+      showToast(isAr ? 'تم تحديث حالة الحجز' : 'Booking status updated')
       load({ silent: true })
     } catch {
       setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: previous } : b)))
@@ -351,7 +351,7 @@ export default function BookingsPanel({ onOpenWorkOrder, initialFilter = 'all', 
                   <dt className={labelClass}>{t('admin.appointment')}</dt>
                   <dd className="mt-0.5 whitespace-nowrap">
                     {formatDate(b.preferred_date, isAr)}
-                    <Ltr className="ms-1 text-slate-500 dark:text-slate-400">{formatClock(b.preferred_time, isAr)}</Ltr>
+                    {' '}<Ltr className="text-slate-500 dark:text-slate-400">{formatClock(b.preferred_time, isAr)}</Ltr>
                   </dd>
                 </div>
                 <div>

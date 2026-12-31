@@ -13,6 +13,18 @@ return [
     'in' => 'قيمة حقل :attribute غير صالحة',
     'image' => 'حقل :attribute يجب أن يكون صورة',
     'after_or_equal' => 'حقل :attribute يجب أن يكون :date أو بعده',
+    'array' => 'حقل :attribute غير صالح',
+    'regex' => 'صيغة حقل :attribute غير صحيحة',
+    'url' => 'حقل :attribute لازم يكون لينك صحيح',
+    'date_format' => 'حقل :attribute غير صحيح',
+    'file' => 'حقل :attribute لازم يكون ملف',
+    'mimes' => 'حقل :attribute لازم يكون ملف من نوع: :values',
+    'mimetypes' => 'حقل :attribute لازم يكون ملف من نوع: :values',
+    'uploaded' => 'الملف ما اترفعش. جرّب ملف أصغر',
+    'confirmed' => 'تأكيد حقل :attribute مش مطابق',
+    'gt' => [
+        'numeric' => 'حقل :attribute لازم يكون أكبر من :value',
+    ],
     'max' => [
         'string' => 'حقل :attribute لا يجب أن يتجاوز :max حرفًا',
         'numeric' => 'حقل :attribute لا يجب أن يتجاوز :max',
@@ -33,6 +45,13 @@ return [
     ],
 
     'attributes' => [
+        'quantity' => 'الكمية',
+        'unit_price' => 'سعر الوحدة',
+        'tax_rate' => 'نسبة الضريبة',
+        'discount' => 'الخصم',
+        'warranty_days' => 'أيام الضمان',
+        'description' => 'الوصف',
+        'complaint' => 'الشكوى',
         'username' => 'اسم المستخدم',
         'email' => 'الإيميل',
         'phone' => 'رقم الهاتف',

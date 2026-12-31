@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use App\Models\InvoicePayment;
+use App\Models\Part;
+use App\Models\StockMovement;
 use App\Services\AuditLogger;
 use App\Support\Money;
 use App\Support\Serializers;
@@ -14,9 +17,13 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
+    /** عميل البيع من غير بيانات: زبون خد القطعة ومشي */
+    private const WALK_IN = 'زبون نقدي';
+
     public function __construct(private AuditLogger $audit)
     {
     }
@@ -66,6 +73,10 @@ class InvoiceController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($request->has('lines')) {
+            return $this->storeSale($request);
+        }
+
         $validator = Validator::make($this->normalizedData($request), [
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
             'vehicle_id' => ['nullable', 'integer', 'exists:vehicles,id'],
@@ -73,7 +84,7 @@ class InvoiceController extends Controller
             'issued_at' => ['nullable', 'date'],
             'due_at' => ['nullable', 'date'],
             'status' => ['nullable', 'string', 'in:'.implode(',', Invoice::STATUSES)],
-            'tax_rate' => ['nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string'],
         ]);
@@ -99,6 +110,128 @@ class InvoiceController extends Controller
         return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])), 201);
     }
 
+    /**
+     * بيع مباشر من غير أمر شغل: الفاتورة والخصم من المخزن والدفع في خطوة واحدة،
+     * ولو أي جزء فشل (رصيد مش كفاية مثلًا) مفيش حاجة بتتسجل.
+     */
+    private function storeSale(Request $request): JsonResponse
+    {
+        $validator = Validator::make($this->normalizedData($request), [
+            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string'],
+            'payment_method' => ['nullable', 'string', 'in:'.implode(',', InvoicePayment::METHODS)],
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
+            'lines.*' => ['array'],
+        ], ['lines.*' => $this->tr($request, 'ضيف قطعة أو بند واحد على الأقل', 'Add at least one part or line')]);
+        if ($validator->fails()) {
+            return response()->json($validator->errors()->toArray(), 400);
+        }
+        $v = $validator->validated();
+        // validated() بيسيب مفاتيح العناصر اللي ليها قواعد بس، فالبنود بتتقرا من الطلب وبتتراجع في saleLine
+        $lines = array_values($request->input('lines'));
+
+        try {
+            $invoice = DB::transaction(function () use ($request, $v, $lines) {
+                $customerId = $v['customer_id'] ?? Customer::firstOrCreate(['name' => self::WALK_IN, 'phone' => ''])->id;
+                $invoice = Invoice::create([
+                    'direct_sale' => true,
+                    'customer_id' => $customerId,
+                    'status' => Invoice::STATUS_SENT,
+                    'tax_rate' => $v['tax_rate'] ?? 0,
+                    'discount' => $v['discount'] ?? 0,
+                    'notes' => $v['notes'] ?? '',
+                ]);
+                foreach ($lines as $line) {
+                    $this->saleLine($request, $invoice, $line);
+                }
+                $total = $invoice->total;
+                if ((float) $total < 0) {
+                    throw ValidationException::withMessages(['discount' => $this->tr($request,
+                        'الخصم أكبر من إجمالي الفاتورة', 'The discount is more than the invoice total')]);
+                }
+                $this->audit->log($request, 'invoice_create', $invoice, "{$invoice->number} · {$invoice->customer->name}",
+                    null, ['total' => $total]);
+
+                if (! empty($v['payment_method']) && (float) $total > 0) {
+                    InvoicePayment::create(['invoice_id' => $invoice->id, 'amount' => $total, 'method' => $v['payment_method']]);
+                    $invoice->recalcAmountPaid();
+                    $this->audit->log($request, 'payment_create', $invoice, $invoice->number,
+                        ['amount_paid' => '0.00', 'status' => Invoice::STATUS_SENT],
+                        ['amount_paid' => Money::fmt($invoice->amount_paid), 'status' => $invoice->status,
+                            'payment' => $total, 'method' => $v['payment_method']]);
+                }
+
+                return $invoice;
+            });
+        } catch (ValidationException $e) {
+            return response()->json($e->errors(), 400);
+        }
+
+        return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])), 201);
+    }
+
+    /** بند بيع مباشر: قطعة من المخزن (part)، أو بند مكتوب (description). */
+    private function saleLine(Request $request, Invoice $invoice, array $data): InvoiceLine
+    {
+        $isPart = ! empty($data['part']);
+        $v = Validator::make($data, [
+            'part' => ['nullable', 'integer', 'exists:parts,id'],
+            'description' => [$isPart ? 'nullable' : 'required', 'string', 'max:200'],
+            // القطع بالعدد الصحيح زي المخزن
+            'quantity' => $isPart ? ['nullable', 'integer', 'min:1'] : ['nullable', 'numeric', 'gt:0'],
+            'unit_price' => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'description.required' => $this->tr($request, 'اختار القطعة أو اكتب وصف البند', 'Pick a part or describe the line'),
+            'quantity.*' => $this->tr($request, 'الكمية غير صحيحة', 'Invalid quantity'),
+            'unit_price.*' => $this->tr($request, 'السعر غير صحيح', 'Invalid price'),
+        ])->validate();
+        $qty = $v['quantity'] ?? 1;
+
+        if (! $isPart) {
+            return InvoiceLine::create(['invoice_id' => $invoice->id, 'description' => $v['description'],
+                'quantity' => $qty, 'unit_price' => $v['unit_price'] ?? 0]);
+        }
+
+        $part = Part::lockForUpdate()->findOrFail($v['part']);
+        if ($part->stock_qty < $qty) {
+            throw ValidationException::withMessages(['quantity' => $this->tr($request,
+                "{$part->name_ar}: الرصيد المتاح {$part->stock_qty} فقط",
+                "{$part->name_ar}: only {$part->stock_qty} left in stock")]);
+        }
+        $line = InvoiceLine::create([
+            'invoice_id' => $invoice->id,
+            'part_id' => $part->id,
+            'description' => mb_substr("{$part->name_ar} ({$part->code})", 0, 200),
+            'quantity' => $qty,
+            'unit_price' => $v['unit_price'] ?? $part->sale_price,
+            // تكلفة وقت البيع، عشان الربح ميتغيرش لو سعر الشراء اتغير بعدين
+            'unit_cost' => $part->cost_price,
+        ]);
+        $this->moveStock($request, $part, 'out', (int) $qty, "بيع مباشر {$invoice->number}");
+
+        return $line;
+    }
+
+    private function moveStock(Request $request, Part $part, string $kind, int $qty, string $reason): void
+    {
+        $before = $part->stock_qty;
+        $part->stock_qty += $kind === 'in' ? $qty : -$qty;
+        $part->save();
+        StockMovement::create(['part_id' => $part->id, 'kind' => $kind, 'quantity' => $qty, 'reason' => $reason]);
+        $this->audit->log($request, 'stock_change', $part, $part->name_ar, ['stock_qty' => $before],
+            ['stock_qty' => $part->stock_qty, 'kind' => $kind, 'quantity' => $qty, 'reason' => $reason]);
+    }
+
+    private function returnToStock(Request $request, Invoice $invoice, InvoiceLine $line): void
+    {
+        if ($line->part_id) {
+            $this->moveStock($request, Part::lockForUpdate()->findOrFail($line->part_id), 'in',
+                (int) $line->quantity, "إرجاع من بيع مباشر {$invoice->number}");
+        }
+    }
+
     public function show(Invoice $invoice): JsonResponse
     {
         return response()->json(Serializers::invoice($invoice->load(['customer', 'vehicle', 'workOrder'])));
@@ -119,6 +252,17 @@ class InvoiceController extends Controller
         }
 
         $newStatus = $data['status'] ?? null;
+        if ($invoice->direct_sale && ! empty($data['work_order_id'])) {
+            return response()->json(['detail' => $this->tr($request,
+                'دي فاتورة بيع مباشر، فمينفعش تتربط بأمر شغل.',
+                'This is a direct sale invoice, so it cannot be linked to a work order.')], 400);
+        }
+        // الإلغاء رجّع القطع للمخزن، فالفاتورة مينفعش ترجع تشتغل من غير ما تتخصم تاني
+        if ($invoice->direct_sale && $invoice->status === Invoice::STATUS_VOID && $newStatus !== null && $newStatus !== Invoice::STATUS_VOID) {
+            return response()->json(['detail' => $this->tr($request,
+                'الفاتورة اتلغت وقطعها رجعت المخزن. اعمل فاتورة جديدة.',
+                'This invoice was voided and its parts went back to stock. Create a new invoice.')], 400);
+        }
         if ($newStatus === Invoice::STATUS_SENT && ! $invoice->lines()->exists()) {
             return response()->json(['detail' => $this->tr($request,
                 'الفاتورة فاضية. ضيف بند واحد على الأقل قبل ما تعلّمها مرسلة.',
@@ -154,7 +298,7 @@ class InvoiceController extends Controller
             'issued_at' => ['sometimes', 'nullable', 'date'],
             'due_at' => ['sometimes', 'nullable', 'date'],
             'status' => ['sometimes', 'string', 'in:'.implode(',', Invoice::STATUSES)],
-            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'discount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string'],
         ]);
@@ -167,8 +311,22 @@ class InvoiceController extends Controller
             ['status', 'issued_at', 'due_at', 'tax_rate', 'discount', 'notes', 'customer_id', 'vehicle_id', 'work_order_id'],
             array_keys($validator->validated())));
         $old = $invoice->only($tracked);
-        $invoice->fill($validator->validated());
-        $invoice->save();
+        $defaults = ['notes' => '', 'tax_rate' => 0, 'discount' => 0];
+        $invoice->fill(collect($validator->validated())->map(fn ($v, $k) => $v ?? $defaults[$k] ?? null)->all());
+        // إجمالي بالسالب بيبوّظ المديونيات والتقارير
+        if (($invoice->isDirty('discount') || $newStatus === Invoice::STATUS_SENT) && (float) $invoice->total < 0) {
+            return response()->json(['discount' => [$this->tr($request,
+                'الخصم أكبر من إجمالي الفاتورة', 'The discount is larger than the invoice total')]], 400);
+        }
+        $voided = $invoice->direct_sale && $invoice->isDirty('status') && $invoice->status === Invoice::STATUS_VOID;
+        DB::transaction(function () use ($request, $invoice, $voided) {
+            $invoice->save();
+            if ($voided) {
+                foreach ($invoice->lines()->get() as $line) {
+                    $this->returnToStock($request, $invoice, $line);
+                }
+            }
+        });
 
         $changed = array_keys(array_intersect_key($invoice->getChanges(), array_flip($tracked)));
         if (in_array('status', $changed, true)) {
@@ -196,10 +354,21 @@ class InvoiceController extends Controller
         if ($invoice->status !== Invoice::STATUS_DRAFT) {
             return response()->json(['detail' => $this->lockedMessage($request)], 400);
         }
+        if ($invoice->direct_sale) {
+            try {
+                $line = DB::transaction(fn () => $this->saleLine($request, $invoice, $request->all()));
+            } catch (ValidationException $e) {
+                return response()->json($e->errors(), 400);
+            }
+            $this->audit->log($request, 'invoice_edit', $invoice, "{$invoice->number}: إضافة بند {$line->description}",
+                null, ['quantity' => Money::fmt($line->quantity), 'unit_price' => Money::fmt($line->unit_price)]);
+
+            return response()->json(Serializers::invoiceLine($line), 201);
+        }
 
         $validator = Validator::make($request->all(), [
             'description' => ['required', 'string', 'max:200'],
-            'quantity' => ['nullable', 'numeric'],
+            'quantity' => ['nullable', 'numeric', 'gt:0'],
             'unit_price' => ['nullable', 'numeric', 'min:0'],
         ]);
         if ($validator->fails()) {
@@ -227,7 +396,10 @@ class InvoiceController extends Controller
         }
         $label = "{$invoice->number}: {$row->description}";
         $before = ['label' => $label, 'quantity' => Money::fmt($row->quantity), 'unit_price' => Money::fmt($row->unit_price)];
-        $row->delete();
+        DB::transaction(function () use ($request, $invoice, $row) {
+            $this->returnToStock($request, $invoice, $row);
+            $row->delete();
+        });
         $this->audit->log($request, 'delete', $row, $label, $before,
             objectType: 'invoiceline', objectId: $row->id);
 
