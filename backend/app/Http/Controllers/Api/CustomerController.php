@@ -210,14 +210,25 @@ class CustomerController extends Controller
             ];
         }
 
+        // البيع المباشر مش على عربية، فبيتحسب للعميل نفسه
+        $sales = Invoice::with(['customer', 'lines', 'payments'])->where('customer_id', $customer->id)
+            ->where('direct_sale', true)->whereNull('vehicle_id')->orderBy('id')->get();
+        foreach ($sales as $inv) {
+            if (! in_array($inv->status, [Invoice::STATUS_VOID, Invoice::STATUS_DRAFT], true)) {
+                $totalSpent += (float) $inv->total;
+                $unpaid += (float) $inv->balance;
+            }
+        }
+
         return response()->json([
             'customer' => Serializers::customer($customer),
+            'sales' => $sales->map(fn ($i) => Serializers::invoice($i))->values(),
             'vehicles' => $blocks,
             'totals' => [
                 'total_spent' => Money::fmt($totalSpent),
                 'open_work_orders' => $openOrders,
                 'work_orders' => collect($blocks)->sum(fn ($b) => count($b['work_orders'])),
-                'invoices' => collect($blocks)->sum(fn ($b) => count($b['invoices'])),
+                'invoices' => collect($blocks)->sum(fn ($b) => count($b['invoices'])) + $sales->count(),
                 'unpaid' => Money::fmt($unpaid),
             ],
         ]);

@@ -48,7 +48,7 @@ class Permissions
         ['#^(customers|vehicles)/#', ['customers'], []],
         ['#^reminders/#', ['reminders'], []],
         ['#^send-whatsapp/#', ['reminders', 'customers', 'bookings', 'quotations', 'invoices', 'inspections'], []],
-        ['#^parts/$#', ['parts'], ['workOrders', 'quotations', 'accounting']],
+        ['#^parts/$#', ['parts'], ['workOrders', 'quotations', 'accounting', 'invoices']],
         ['#^parts/#', ['parts'], []],
         ['#^work-orders/\d+/profit/#', ['accounting'], []],
         ['#^work-orders/\d+/(warranty|link-origin|warranty-claims)/#', ['workOrders', 'warranty'], []],

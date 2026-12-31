@@ -211,6 +211,7 @@ class Serializers
             'quantity' => Money::fmt($l->quantity),
             'unit_price' => Money::fmt($l->unit_price),
             'total' => $l->total,
+            'part' => $l->part_id,
         ];
     }
 
@@ -236,6 +237,7 @@ class Serializers
             'public_token' => $inv->public_token,
             'work_order' => $inv->work_order_id,
             'work_order_number' => $inv->workOrder?->number ?? '',
+            'direct_sale' => (bool) $inv->direct_sale,
             'customer' => $inv->customer_id,
             'customer_name' => $inv->customer?->name,
             'customer_phone' => $inv->customer?->phone,

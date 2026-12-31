@@ -19,7 +19,7 @@ const T = {
     customHint: 'اختار تاريخ البداية والنهاية',
     kpi: {
       bookings: 'حجوزات جديدة', cars_in: 'عربيات دخلت', cars_done: 'عربيات خلصت', new_customers: 'عملاء جداد',
-      collected: 'فلوس دخلت', work_value: 'قيمة الشغل اللي خلص', invoices: 'فواتير اتعملت',
+      collected: 'فلوس دخلت', work_value: 'قيمة الشغل اللي خلص', direct_sales: 'بيع مباشر', invoices: 'فواتير اتعملت',
     },
     cancelledOf: (n) => `منهم ${n} اتلغى`,
     now: 'دلوقتي',
@@ -50,7 +50,7 @@ const T = {
     customHint: 'Pick a start and end date',
     kpi: {
       bookings: 'New bookings', cars_in: 'Cars in', cars_done: 'Cars finished', new_customers: 'New customers',
-      collected: 'Money in', work_value: 'Finished work value', invoices: 'Invoices made',
+      collected: 'Money in', work_value: 'Finished work value', direct_sales: 'Direct sales', invoices: 'Invoices made',
     },
     cancelledOf: (n) => `${n} cancelled`,
     now: 'Right now',
@@ -80,7 +80,7 @@ const STATUS_AR = {
   completed: 'اتنفّذ', converted: 'اتحوّل لأمر شغل',
 }
 const SOURCE_AR = { direct: 'مباشر', facebook: 'فيسبوك', instagram: 'إنستجرام', whatsapp: 'واتساب', google: 'جوجل' }
-const MONEY_KPIS = ['collected', 'work_value']
+const MONEY_KPIS = ['collected', 'work_value', 'direct_sales']
 
 // لون النقطة في الخط الزمني حسب نوع اللي حصل
 function dotClass(action) {
@@ -232,7 +232,7 @@ export default function SummaryPanel({ onNavigate, onOpenAudit }) {
           <p className="mt-4 text-sm font-bold text-slate-800 dark:text-slate-200">{rangeText(data.from, data.to)}</p>
 
           <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {['bookings', 'cars_in', 'cars_done', 'new_customers', 'collected', 'work_value', 'invoices'].map((k) => {
+            {['bookings', 'cars_in', 'cars_done', 'new_customers', 'collected', 'work_value', 'direct_sales', 'invoices'].map((k) => {
               const d = delta(k)
               const isMoney = MONEY_KPIS.includes(k)
               return (

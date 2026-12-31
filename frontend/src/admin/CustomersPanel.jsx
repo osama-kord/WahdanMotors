@@ -55,6 +55,7 @@ const T = {
     savingCar: 'جاري الحفظ...',
     carsCount: 'عدد العربيات',
     unpaid: 'مستحق',
+    directSales: 'مشتريات من غير أمر شغل',
   },
   en: {
     cars: 'Customer cars',
@@ -84,6 +85,7 @@ const T = {
     savingCar: 'Saving...',
     carsCount: 'Cars',
     unpaid: 'Unpaid',
+    directSales: 'Bought without a work order',
   },
 }
 
@@ -495,6 +497,17 @@ export default function CustomersPanel() {
                             </div>
                           )
                         })}
+                        {detail.sales?.length > 0 && (
+                          <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                            <h5 className="text-sm font-bold">{L.directSales}</h5>
+                            {detail.sales.map((i) => (
+                              <div key={i.id} className="mt-1 flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1.5 text-sm last:border-0 dark:border-slate-800">
+                                <span><b>{i.number}</b> — {i.lines.map((l) => l.description).join('، ')}</span>
+                                <span className="text-xs text-slate-500 dark:text-slate-400">{invoiceStatusText(i, i18n.language)} · <Num>{fmtMoney(i.total)} EGP</Num> · {formatDate(i.issued_at, isAr)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </>
                     )}
 
