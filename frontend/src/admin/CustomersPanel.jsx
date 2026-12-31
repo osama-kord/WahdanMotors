@@ -189,6 +189,21 @@ export default function CustomersPanel() {
       setFormError('')
       return
     }
+    // العربية بتتراجع قبل الحفظ، عشان العميل ميتسجلش لوحده وبعدين نقول فشل
+    const make = firstCar.make.trim()
+    const model = firstCar.model.trim()
+    const interval = parseInterval(firstCar, isAr)
+    if (!editingId) {
+      const carTyped = make || model || firstCar.plate_number.trim() || firstCar.year || firstCar.mileage
+      if (carTyped && !(make && model)) {
+        setFormError(isAr ? 'اكتب ماركة العربية وموديلها، أو سيب بيانات العربية كلها فاضية.' : 'Enter the car make and model, or leave all car details empty.')
+        return
+      }
+      if (make && interval.error) {
+        setFormError(interval.error)
+        return
+      }
+    }
     setPhoneError('')
     setSaving(true)
     setFormError('')
@@ -200,13 +215,12 @@ export default function CustomersPanel() {
       } else {
         const res = await api.post('/admin/customers/', payload)
         const newId = res.data?.id
-        const hasCar = firstCar.make.trim() && firstCar.model.trim()
-        const interval = parseInterval(firstCar, isAr)
+        const hasCar = make && model
         if (newId && hasCar) {
           const carPayload = {
             customer: newId,
-            make: firstCar.make.trim(),
-            model: firstCar.model.trim(),
+            make,
+            model,
             year: firstCar.year || null,
             plate_number: firstCar.plate_number.trim(),
             mileage: firstCar.mileage === '' ? null : Number(firstCar.mileage),
@@ -221,12 +235,13 @@ export default function CustomersPanel() {
             const dupCar = carErr?.response?.data?.duplicate_vehicle
             if (dupCar && await askConfirm(`${carErr.response.data.plate_number?.[0] || ''}\n${isAr ? 'تسجّلها برضه؟' : 'Save it anyway?'}`)) {
               await api.post('/admin/vehicles/', { ...carPayload, confirm_duplicate: true })
-            } else if (dupCar) {
-              setFormError(isAr ? 'العميل اتسجّل من غير العربية، لأن اللوحة متسجلة قبل كده. ضيفها من صفحة العميل لو عايز.' : 'The customer was saved without the car because the plate already exists. Add it from the customer page if needed.')
-              setShowForm(false); setForm(emptyForm); setFirstCar(emptyCar); load()
-              return
             } else {
-              throw carErr
+              // العميل اتسجل خلاص: بنقفل الفورم عشان محدش يحفظه مرتين
+              setShowForm(false); setForm(emptyForm); setFirstCar(emptyCar); load()
+              showToast(dupCar
+                ? (isAr ? 'العميل اتسجّل من غير العربية، لأن اللوحة متسجلة قبل كده.' : 'The customer was saved without the car because the plate already exists.')
+                : (isAr ? 'العميل اتسجّل، بس العربية لأ. ضيفها من صفحة العميل.' : 'The customer was saved, but the car was not. Add it from the customer page.'), 'error')
+              return
             }
           }
         }

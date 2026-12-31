@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -17,7 +16,8 @@ class WhatsAppService
             return false;
         }
 
-        $phone = PhoneNumber::clean($phone);
+        // الخدمة دي عايزة الرقم بكود البلد زي ما هو في .env
+        $phone = str_replace([' ', '-'], '', $phone);
 
         try {
             $response = Http::timeout(10)->get('https://api.callmebot.com/whatsapp.php', [

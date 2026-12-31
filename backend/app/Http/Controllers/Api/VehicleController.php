@@ -133,6 +133,13 @@ class VehicleController extends Controller
             }
         }
 
+        // Laravel بيحوّل الخانة الفاضية لـ null، والأعمدة دي نص ومبتقبلش null
+        foreach (['make', 'model', 'plate_number', 'vin', 'color', 'vehicle_type', 'notes'] as $field) {
+            if (array_key_exists($field, $out)) {
+                $out[$field] ??= '';
+            }
+        }
+
         return $out;
     }
 

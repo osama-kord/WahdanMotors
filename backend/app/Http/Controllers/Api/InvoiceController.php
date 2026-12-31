@@ -311,7 +311,8 @@ class InvoiceController extends Controller
             ['status', 'issued_at', 'due_at', 'tax_rate', 'discount', 'notes', 'customer_id', 'vehicle_id', 'work_order_id'],
             array_keys($validator->validated())));
         $old = $invoice->only($tracked);
-        $invoice->fill($validator->validated());
+        $defaults = ['notes' => '', 'tax_rate' => 0, 'discount' => 0];
+        $invoice->fill(collect($validator->validated())->map(fn ($v, $k) => $v ?? $defaults[$k] ?? null)->all());
         $voided = $invoice->direct_sale && $invoice->isDirty('status') && $invoice->status === Invoice::STATUS_VOID;
         DB::transaction(function () use ($request, $invoice, $voided) {
             $invoice->save();

@@ -49,7 +49,7 @@ class CustomerController extends Controller
 
     private function duplicateError(Request $request, string $phone, ?int $excludeId): ?JsonResponse
     {
-        $existing = Customer::where('phone', $phone)
+        $existing = Customer::whereIn('phone', PhoneNumber::variants($phone))
             ->when($excludeId, fn ($q) => $q->whereKeyNot($excludeId))
             ->orderBy('id')->first();
 

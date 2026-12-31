@@ -14,10 +14,13 @@ export function phoneKind(canonical) {
   return ''
 }
 
+// ٠١٠ و ۰۱۰ ← 010
+const latinDigits = (text) => text.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) % 16))
+
 // بيقبل 01012345678 / 1012345678 / +201012345678 / 00201012345678 / بمسافات أو شرطات
 // ويرجّع +20XXXXXXXXXX، أو '' لو الرقم مش رقم مصري صحيح.
 export function normalizePhone(phone) {
-  const raw = String(phone ?? '').replace(/\D/g, '')
+  const raw = latinDigits(String(phone ?? '')).replace(/\D/g, '')
   if (!raw) return ''
   const digits = raw.startsWith('00') ? raw.slice(2) : raw
   let candidate
