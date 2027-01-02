@@ -94,14 +94,26 @@ class SiteContentDefaults
         'cars_text_en' => '2006 models and newer',
     ];
 
+    /** makes: الماركات، بينها فاصلة */
     public const CARS = [
         ['name_ar' => 'صيني', 'name_en' => 'Chinese',
+            'makes_ar' => 'شيري، إم جي، بي واي دي، جيلي، شانجان، هافال، جيتور، بايك، جاك، بريليانس',
+            'makes_en' => 'Chery, MG, BYD, Geely, Changan, Haval, Jetour, BAIC, JAC, Brilliance',
             'work_ar' => 'كل أنواع العربيات الملاكي، بنزين وكهرباء.',
             'work_en' => 'All passenger cars, petrol and electric.'],
-        ['name_ar' => 'كوري وياباني', 'name_en' => 'Korean and Japanese',
+        ['name_ar' => 'كوري', 'name_en' => 'Korean',
+            'makes_ar' => 'هيونداي، كيا، دايو، سانج يونج',
+            'makes_en' => 'Hyundai, Kia, Daewoo, SsangYong',
+            'work_ar' => 'صيانة وعفشة وكل الشغل اللي العربية محتاجاه.',
+            'work_en' => 'Servicing, suspension and all the work your car needs.'],
+        ['name_ar' => 'ياباني', 'name_en' => 'Japanese',
+            'makes_ar' => 'تويوتا، نيسان، ميتسوبيشي، هوندا، مازدا، سوزوكي، سوبارو',
+            'makes_en' => 'Toyota, Nissan, Mitsubishi, Honda, Mazda, Suzuki, Subaru',
             'work_ar' => 'صيانة وعفشة وكل الشغل اللي العربية محتاجاه.',
             'work_en' => 'Servicing, suspension and all the work your car needs.'],
         ['name_ar' => 'ألماني', 'name_en' => 'German',
+            'makes_ar' => 'مرسيدس، بي إم دبليو، أودي، فولكس فاجن، أوبل',
+            'makes_en' => 'Mercedes-Benz, BMW, Audi, Volkswagen, Opel',
             'work_ar' => 'صيانة بس.',
             'work_en' => 'Servicing only.'],
     ];

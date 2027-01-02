@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import Reveal from './Reveal'
 import { pick } from '../utils/siteInfo'
 
+const makesOf = (row, isAr) => pick(row, 'makes', isAr).split(/[,،\n]/).map((m) => m.trim()).filter(Boolean)
+
 // أنواع العربيات وشغلنا في كل نوع. الكلام من لوحة التحكم، والقسم بيختفي لو القايمة فاضية.
 export default function Cars({ content, isAr }) {
   const cars = content.cars || []
@@ -24,9 +26,18 @@ export default function Cars({ content, isAr }) {
         </Reveal>
         <Reveal as="ul" delay={100} className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
           {cars.map((c, i) => (
-            <li key={`${c.name_ar}-${i}`} className="grid gap-1 p-5 sm:grid-cols-[11rem_1fr] sm:items-baseline sm:gap-6 sm:p-6">
+            <li key={`${c.name_ar}-${i}`} className="grid gap-1 p-5 sm:grid-cols-[7rem_1fr] sm:items-baseline sm:gap-6 sm:p-6">
               <h3 className="font-display text-xl font-extrabold text-slate-950 dark:text-white">{pick(c, 'name', isAr)}</h3>
-              <p className="leading-relaxed text-slate-600 dark:text-slate-300">{pick(c, 'work', isAr)}</p>
+              <div>
+                {makesOf(c, isAr).length > 0 && (
+                  <ul className="mb-3 mt-2 flex flex-wrap gap-2 sm:mt-0">
+                    {makesOf(c, isAr).map((m) => (
+                      <li key={m} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-100">{m}</li>
+                    ))}
+                  </ul>
+                )}
+                <p className="leading-relaxed text-slate-600 dark:text-slate-300">{pick(c, 'work', isAr)}</p>
+              </div>
             </li>
           ))}
         </Reveal>

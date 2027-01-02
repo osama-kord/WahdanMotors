@@ -241,6 +241,8 @@ export default function SiteContentPanel({ onNavigate }) {
         fields={[
           { key: 'name_ar', label: isAr ? 'النوع (عربي)' : 'Type (Arabic)', placeholder: 'كوري' },
           { key: 'name_en', label: isAr ? 'النوع (English اختياري)' : 'Type (English, optional)', placeholder: 'Korean' },
+          { key: 'makes_ar', label: isAr ? 'الماركات (عربي)' : 'Makes (Arabic)', hint: isAr ? 'حط فاصلة بين كل ماركة والتانية' : 'Separate makes with commas', placeholder: 'هيونداي، كيا', wide: true },
+          { key: 'makes_en', label: isAr ? 'الماركات (English اختياري)' : 'Makes (English, optional)', placeholder: 'Hyundai, Kia', wide: true },
           { key: 'work_ar', label: isAr ? 'الشغل (عربي)' : 'Work (Arabic)', placeholder: 'صيانة وعفشة' },
           { key: 'work_en', label: isAr ? 'الشغل (English اختياري)' : 'Work (English, optional)', placeholder: 'Servicing and suspension' },
         ]}

@@ -34,7 +34,7 @@ class SiteContent extends Model
             'label_ar' => 'الأسئلة الشائعة', 'label_en' => 'FAQ'],
         'oils' => ['keys' => ['image', 'name', 'specs', 'type_ar', 'type_en'], 'required' => 'name', 'also' => ['image', 'type_ar'], 'max' => 12, 'len' => 120,
             'label_ar' => 'الزيوت', 'label_en' => 'oils'],
-        'cars' => ['keys' => ['name_ar', 'name_en', 'work_ar', 'work_en'], 'required' => 'name_ar', 'also' => ['work_ar'], 'max' => 8, 'len' => 200,
+        'cars' => ['keys' => ['name_ar', 'name_en', 'makes_ar', 'makes_en', 'work_ar', 'work_en'], 'required' => 'name_ar', 'also' => ['work_ar'], 'max' => 8, 'len' => 400,
             'label_ar' => 'أنواع العربيات', 'label_en' => 'car types'],
     ];
 
