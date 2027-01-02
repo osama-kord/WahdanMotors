@@ -87,9 +87,29 @@ class SiteContentDefaults
         ['image' => 'mixed-oils-coolant', 'name' => 'Total · Mobil · Nile', 'specs' => 'Quartz 3000 · Super XHP · Mobil 1', 'type_ar' => 'زيوت موتور ومياه تبريد', 'type_en' => 'Engine oils and coolant'],
     ];
 
+    public const CARS_TEXT = [
+        'cars_title_ar' => 'العربيات اللي بنشتغل عليها',
+        'cars_title_en' => 'Cars we work on',
+        'cars_text_ar' => 'موديلات 2006 وأحدث',
+        'cars_text_en' => '2006 models and newer',
+    ];
+
+    public const CARS = [
+        ['name_ar' => 'صيني', 'name_en' => 'Chinese',
+            'work_ar' => 'كل أنواع العربيات الملاكي، بنزين وكهرباء.',
+            'work_en' => 'All passenger cars, petrol and electric.'],
+        ['name_ar' => 'كوري وياباني', 'name_en' => 'Korean and Japanese',
+            'work_ar' => 'صيانة وعفشة وكل الشغل اللي العربية محتاجاه.',
+            'work_en' => 'Servicing, suspension and all the work your car needs.'],
+        ['name_ar' => 'ألماني', 'name_en' => 'German',
+            'work_ar' => 'صيانة بس.',
+            'work_en' => 'Servicing only.'],
+    ];
+
     public static function attributes(): array
     {
-        return array_merge(self::HERO, self::SPOTLIGHT, self::FOOTER, self::OILS_TEXT, [
+        return array_merge(self::HERO, self::SPOTLIGHT, self::FOOTER, self::OILS_TEXT, self::CARS_TEXT, [
+            'cars' => self::CARS,
             'oils' => self::OILS,
             'trust_items' => self::TRUST_ITEMS,
             'strip_items' => self::STRIP_ITEMS,
