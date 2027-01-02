@@ -87,9 +87,41 @@ class SiteContentDefaults
         ['image' => 'mixed-oils-coolant', 'name' => 'Total · Mobil · Nile', 'specs' => 'Quartz 3000 · Super XHP · Mobil 1', 'type_ar' => 'زيوت موتور ومياه تبريد', 'type_en' => 'Engine oils and coolant'],
     ];
 
+    public const CARS_TEXT = [
+        'cars_title_ar' => 'العربيات اللي بنشتغل عليها',
+        'cars_title_en' => 'Cars we work on',
+        'cars_text_ar' => 'موديلات 2006 وأحدث',
+        'cars_text_en' => '2006 models and newer',
+    ];
+
+    /** makes: الماركات، بينها فاصلة */
+    public const CARS = [
+        ['name_ar' => 'صيني', 'name_en' => 'Chinese',
+            'makes_ar' => 'شيري، إم جي، بي واي دي، جيلي، شانجان، هافال، جيتور، بايك، جاك، بريليانس',
+            'makes_en' => 'Chery, MG, BYD, Geely, Changan, Haval, Jetour, BAIC, JAC, Brilliance',
+            'work_ar' => 'كل أنواع العربيات الملاكي، بنزين وكهرباء.',
+            'work_en' => 'All passenger cars, petrol and electric.'],
+        ['name_ar' => 'كوري', 'name_en' => 'Korean',
+            'makes_ar' => 'هيونداي، كيا، دايو، سانج يونج',
+            'makes_en' => 'Hyundai, Kia, Daewoo, SsangYong',
+            'work_ar' => 'صيانة وعفشة وكل الشغل اللي العربية محتاجاه.',
+            'work_en' => 'Servicing, suspension and all the work your car needs.'],
+        ['name_ar' => 'ياباني', 'name_en' => 'Japanese',
+            'makes_ar' => 'تويوتا، نيسان، ميتسوبيشي، هوندا، مازدا، سوزوكي، سوبارو',
+            'makes_en' => 'Toyota, Nissan, Mitsubishi, Honda, Mazda, Suzuki, Subaru',
+            'work_ar' => 'صيانة وعفشة وكل الشغل اللي العربية محتاجاه.',
+            'work_en' => 'Servicing, suspension and all the work your car needs.'],
+        ['name_ar' => 'ألماني', 'name_en' => 'German',
+            'makes_ar' => 'مرسيدس، بي إم دبليو، أودي، فولكس فاجن، أوبل',
+            'makes_en' => 'Mercedes-Benz, BMW, Audi, Volkswagen, Opel',
+            'work_ar' => 'صيانة بس.',
+            'work_en' => 'Servicing only.'],
+    ];
+
     public static function attributes(): array
     {
-        return array_merge(self::HERO, self::SPOTLIGHT, self::FOOTER, self::OILS_TEXT, [
+        return array_merge(self::HERO, self::SPOTLIGHT, self::FOOTER, self::OILS_TEXT, self::CARS_TEXT, [
+            'cars' => self::CARS,
             'oils' => self::OILS,
             'trust_items' => self::TRUST_ITEMS,
             'strip_items' => self::STRIP_ITEMS,

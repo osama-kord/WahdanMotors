@@ -28,6 +28,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 import api from '../api/client'
+import Cars from '../components/Cars'
 import Gallery from '../components/Gallery'
 import HeroPhoto from '../components/HeroPhoto'
 import Offers from '../components/Offers'
@@ -264,6 +265,8 @@ export default function Home() {
       )}
 
       <BrandsMarquee brands={content.brands} isAr={isAr} />
+
+      <Cars content={content} isAr={isAr} />
 
       <Reveal><Offers /></Reveal>
 

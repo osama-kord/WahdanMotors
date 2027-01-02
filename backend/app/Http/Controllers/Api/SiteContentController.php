@@ -27,6 +27,8 @@ class SiteContentController extends Controller
         'footer_text_ar' => 300, 'footer_text_en' => 300,
         'oils_title_ar' => 120, 'oils_title_en' => 120,
         'oils_text_ar' => 300, 'oils_text_en' => 300,
+        'cars_title_ar' => 120, 'cars_title_en' => 120,
+        'cars_text_ar' => 300, 'cars_text_en' => 300,
     ];
 
     public function show(): JsonResponse

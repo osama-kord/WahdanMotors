@@ -226,6 +226,29 @@ export default function SiteContentPanel({ onNavigate }) {
         fields={PAIR} items={data.spotlight_bullets} onChange={setList('spotlight_bullets')} />
 
       <div className={cardClass}>
+        <h3 className="font-extrabold">{isAr ? 'قسم العربيات: العنوان والموديلات' : 'Cars section: title and model years'}</h3>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {text('cars_title_ar', label('title', 'ar'))}
+          {text('cars_title_en', label('title', 'en'))}
+          {text('cars_text_ar', isAr ? 'الموديلات (عربي)' : 'Model years (Arabic)')}
+          {text('cars_text_en', isAr ? 'الموديلات (English)' : 'Model years (English)')}
+        </div>
+      </div>
+      <ListEditor
+        title={isAr ? 'أنواع العربيات اللي بتشتغلوا عليها' : 'Car types you work on'}
+        hint={isAr ? 'لكل نوع اكتب بتعملوا فيه إيه. لو مسحت كل الأنواع القسم هيختفي من الرئيسية.' : 'Say what you do for each type. Remove them all to hide the section.'}
+        max={8} addLabel={isAr ? 'إضافة نوع' : 'Add a type'}
+        fields={[
+          { key: 'name_ar', label: isAr ? 'النوع (عربي)' : 'Type (Arabic)', placeholder: 'كوري' },
+          { key: 'name_en', label: isAr ? 'النوع (English اختياري)' : 'Type (English, optional)', placeholder: 'Korean' },
+          { key: 'makes_ar', label: isAr ? 'الماركات (عربي)' : 'Makes (Arabic)', hint: isAr ? 'حط فاصلة بين كل ماركة والتانية' : 'Separate makes with commas', placeholder: 'هيونداي، كيا', wide: true },
+          { key: 'makes_en', label: isAr ? 'الماركات (English اختياري)' : 'Makes (English, optional)', placeholder: 'Hyundai, Kia', wide: true },
+          { key: 'work_ar', label: isAr ? 'الشغل (عربي)' : 'Work (Arabic)', placeholder: 'صيانة وعفشة' },
+          { key: 'work_en', label: isAr ? 'الشغل (English اختياري)' : 'Work (English, optional)', placeholder: 'Servicing and suspension' },
+        ]}
+        items={data.cars || []} onChange={setList('cars')} />
+
+      <div className={cardClass}>
         <h3 className="font-extrabold">{isAr ? 'قسم الزيوت: العنوان والكلام' : 'Oils section: title and text'}</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {text('oils_title_ar', label('title', 'ar'))}
